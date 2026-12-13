@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PWA Zoo — Public Gallery</title>
+  <style>
+    :root {
+      --bg: #161616;
+      --card-bg: #262626;
+      --text: #f4f4f4;
+      --text-muted: #c6c6c6;
+      --accent: #0f62fe;
+      --border: #393939;
+    }
+    body {
+      margin: 0;
+      padding: 2rem 1.5rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    p.subtitle {
+      color: var(--text-muted);
+      margin-top: 0;
+      margin-bottom: 2rem;
+    }
+    h2 {
+      font-size: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+      margin-top: 2rem;
+      color: var(--accent);
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+    li a {
+      display: block;
+      background: var(--card-bg);
+      padding: 1rem;
+      border-radius: 4px;
+      color: var(--text);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    li a:hover {
+      border-color: var(--accent);
+      background: #333333;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>PWA Zoo</h1>
+    <p class="subtitle">Interactive gallery of standalone progressive web apps and simulations.</p>
+
+    <h2>Atari & Retro</h2>
+    <ul>
+      <li><a href="./atari-and-retro/atari_800_xl_pac_man_pwa.html">Atari 800 XL Pac-Man</a></li>
+      <li><a href="./atari-and-retro/rescue_on_fractalus_atari_800_xl_pwa.html">Rescue on Fractalus (800 XL)</a></li>
+      <li><a href="./atari-and-retro/agent-usa-atari800xl-pwa.html">Agent USA (800 XL)</a></li>
+      <li><a href="./atari-and-retro/ack_ack_doom_self_contained_pwa.html">Ack Ack Doom</a></li>
+      <li><a href="./atari-and-retro/Atari Turbo Basic XL.html">Atari Turbo Basic XL</a></li>
+    </ul>
+
+    <h2>Mandelbrot & Vice 3D</h2>
+    <ul>
+      <li><a href="./mandelbrot-and-vice/mandelbrot-universe-ai-3d-pwa.html">Mandelbrot Universe AI 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/mandelbrot-live-commentators-3d-pwa.html">Mandelbrot Live Commentators 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/mandel_mars_psychedelic_cosmos_3d.html">Mandel Mars Psychedelic Cosmos 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/mandel_turing_cosmos_3d.html">Mandel Turing Cosmos 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_3d.html">Vice Miami Mandel VI Ocean Drive 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_vocal_radio_3d.html">Vice Miami Mandel VI Vocal Radio 3D</a></li>
+      <li><a href="./mandelbrot-and-vice/vice_mandel_vi_west_coast_mars_invasion_3d.html">Vice Mandel VI West Coast Mars Invasion 3D</a></li>
+    </ul>
+
+    <h2>Simulations</h2>
+    <ul>
+      <li><a href="./simulations/3d_solar_system_galaxy_simulator_pwa.html">3D Solar System Galaxy Simulator</a></li>
+      <li><a href="./simulations/daisyworld_gaia_3d_webgl2_planetary_climate_feedback_pwa.html">Daisyworld Gaia 3D Climate Simulator</a></li>
+      <li><a href="./simulations/particle_life_primordial_cosmos_3d.html">Particle Life Primordial Cosmos 3D</a></li>
+      <li><a href="./simulations/pelagic_vortex_3d_webgl2_volumetric_flocking_apex_predation.html">Pelagic Vortex Volumetric Flocking 3D</a></li>
+      <li><a href="./simulations/physarum_mycelial_nexus_3d.html">Physarum Mycelial Nexus 3D</a></li>
+      <li><a href="./simulations/morphogenesis_3d_turing_sculpture.html">Morphogenesis 3D Turing Sculpture</a></li>
+      <li><a href="./simulations/morphogenesis_turing_studio.html">Morphogenesis Turing Studio</a></li>
+      <li><a href="./simulations/wa_tor_abyss_3d_3d_toroidal_ocean_pwa.html">Wa-Tor Abyss 3D Toroidal Ocean</a></li>
+      <li><a href="./simulations/wa_tor_abyss_predator_prey_ocean_pwa.html">Wa-Tor Abyss Predator Prey Ocean</a></li>
+    </ul>
+  </div>
+</body>
+</html>
