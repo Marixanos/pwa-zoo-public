@@ -86,7 +86,8 @@ Large 3D worlds built on WebGL2. Their descriptions share a few ideas: a **Mande
 | [`mandel_mars_psychedelic_cosmos_3d.html`](mandelbrot-and-vice/mandel_mars_psychedelic_cosmos_3d.html) | MANDEL-MARS: PSYCHEDELIC COSMOS 3D. Adds a shooter against flying saucers and seven music styles |
 | [`vice_mandel_vi_west_coast_mars_invasion_3d.html`](mandelbrot-and-vice/vice_mandel_vi_west_coast_mars_invasion_3d.html) | VICE MANDEL VI: WEST-COAST MARS INVASION 3D. 138 KB |
 | [`vice_miami_mandel_vi_ocean_drive_gangsters_3d.html`](mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_3d.html) | VICE MIAMI MANDEL VI: Ocean Drive, Gangsters and Party Dancers 3D. 154 KB, with 3-minute procedural soundtracks |
-| [`vice_miami_mandel_vi_ocean_drive_gangsters_vocal_radio_3d.html`](mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_vocal_radio_3d.html) | VICE MIAMI MANDEL VI: Ocean Drive, Gangsters and Vocal Radio 3D. 189 KB, the largest file of the collection. Ten radio stations with synthesised singing; the only file in this folder with a speech-synthesis hit |
+| [`vice_miami_mandel_vi_ocean_drive_gangsters_vocal_radio_3d.html`](mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_vocal_radio_3d.html)
+- [Vice Miami Mandel VI Local LLM Vocal Radio 3D](./mandelbrot-and-vice/vice_miami_mandel_vi_ocean_drive_gangsters_local_llm_vocal_radio_3d.html) | VICE MIAMI MANDEL VI: Ocean Drive, Gangsters and Vocal Radio 3D. 189 KB, the largest file of the collection. Ten radio stations with synthesised singing; the only file in this folder with a speech-synthesis hit |
 
 ### [`simulations/`](simulations/)
 
