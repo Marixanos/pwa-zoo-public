@@ -1,5 +1,13 @@
 # PWA Zoo
 
+[![GitHub Pages](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0f62fe?style=flat&logo=github)](https://marixanos.github.io/pwa-zoo-public/)
+
+> **Live Gallery:** All Progressive Web Apps in this repository are hosted and directly runnable at:  
+> **[https://marixanos.github.io/pwa-zoo-public/](https://marixanos.github.io/pwa-zoo-public/)**
+
+---
+
+
 A collection of single-file web apps, each one a self-contained HTML page. Almost all of them present themselves as Progressive Web Apps (PWAs). 
 This all had been done just experimental - feel free to use the apps and have fun.
 
