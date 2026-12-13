@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1712" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PAC-MAN — Atari 800 XL Edition (PWA)</title>
+  <style>
+    /* =========================================================================
+       ATARI 800 XL CHASSIS, CRT BEZEL & CONSOLE KEYBOARD STYLING
+       Zero external fonts or assets — pure CSS retro hardware aesthetic
+       ========================================================================= */
+    :root {
+      --xl-brown-dark: #211914;
+      --xl-brown-mid: #332720;
+      --xl-brown-light: #4a392f;
+      --xl-cream: #d8d0c0;
+      --xl-cream-shadow: #9b9382;
+      --xl-silver-top: #e8eaed;
+      --xl-silver-mid: #b6bcc4;
+      --xl-silver-bot: #7c828a;
+      --atari-blue: #2c58d6;
+      --atari-yellow: #f7db3c;
+      --crt-black: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 20%, #2a211b 0%, #120d0a 100%);
+      color: #f0ebe1;
+      font-family: "Courier New", Courier, "Lucida Console", monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 10px 8px 18px;
+    }
+
+    /* Main Atari 800 XL Monitor & Console Unit */
+    .xl-cabinet {
+      width: 100%;
+      max-width: 780px;
+      background: linear-gradient(180deg, var(--xl-brown-mid) 0%, var(--xl-brown-dark) 100%);
+      border: 3px solid #140f0c;
+      border-radius: 16px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.8),
+        inset 0 2px 2px rgba(255, 255, 255, 0.12),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.7);
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Top Atari 800 XL Brushed Metal Badge Bar */
+    .xl-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #d7dce2 0%, #a5adb7 55%, #848c96 100%);
+      border: 2px solid #1b1410;
+      border-radius: 6px;
+      padding: 5px 12px;
+      color: #181310;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .xl-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      font-size: clamp(0.75rem, 2.2vw, 0.95rem);
+      text-transform: uppercase;
+    }
+
+    .xl-fuji {
+      width: 20px;
+      height: 16px;
+      display: inline-block;
+    }
+
+    .xl-model-tag {
+      background: #1c1612;
+      color: #e8e0d0;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .xl-power-led {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .led-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ff2a2a;
+      box-shadow: 0 0 8px #ff2a2a, inset 0 1px 2px #ff9b9b;
+      border: 1px solid #5a0000;
+    }
+
+    /* 4:3 CRT Bezel & Screen Wrapper */
+    .crt-bezel {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #0d0a08;
+      border-radius: 14px;
+      padding: clamp(6px, 1.5vw, 12px);
+      box-shadow:
+        inset 0 6px 18px rgba(0, 0, 0, 0.95),
+        0 2px 0 rgba(255, 255, 255, 0.08);
+      border: 2px solid #4a3b30;
+    }
+
+    .crt-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: var(--crt-black);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.9);
+      touch-action: none;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Optional CRT Scanlines & Phosphor Vignette */
+    .crt-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 10px;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.24) 0px,
+          rgba(0, 0, 0, 0.24) 1px,
+          rgba(255, 255, 255, 0.02) 2px,
+          rgba(0, 0, 0, 0) 3px
+        ),
+        radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.48) 100%);
+      box-shadow: inset 0 0 36px rgba(44, 88, 214, 0.14);
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .crt-overlay.off {
+      opacity: 0;
+    }
+
+    /* Toast Notification inside CRT */
+    .crt-toast {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: rgba(15, 24, 52, 0.92);
+      border: 1px solid #4477ff;
+      color: #f7db3c;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 5px 12px;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      z-index: 5;
+    }
+
+    .crt-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Iconic Atari 800 XL Silver Console Keys Strip */
+    .xl-console-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+      background: #17120e;
+      border: 2px solid #44352b;
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    @media (max-width: 560px) {
+      .xl-console-strip {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .xl-key {
+      appearance: none;
+      background: linear-gradient(180deg, var(--xl-silver-top) 0%, var(--xl-silver-mid) 58%, var(--xl-silver-bot) 100%);
+      color: #171412;
+      border: 1px solid #120e0b;
+      border-radius: 5px;
+      padding: 8px 4px;
+      font-family: inherit;
+      font-size: clamp(0.64rem, 1.8vw, 0.74rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow:
+        0 3px 0 #3f342d,
+        0 4px 6px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 40px;
+    }
+
+    .xl-key:hover {
+      filter: brightness(1.06);
+    }
+
+    .xl-key:active,
+    .xl-key.pressed {
+      transform: translateY(2px);
+      box-shadow:
+        0 1px 0 #3f342d,
+        0 1px 3px rgba(0, 0, 0, 0.6),
+        inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .xl-key .sub {
+      font-size: 0.56rem;
+      font-weight: 700;
+      color: #3d3834;
+      letter-spacing: 0.04em;
+    }
+
+    .xl-key.active-toggle {
+      background: linear-gradient(180deg, #fff3b0 0%, #f0c94d 55%, #b8911e 100%);
+      color: #1c1408;
+    }
+
+    /* Atari CX40-Inspired Touch Controls (Always usable on mobile/tablet, compact on desktop) */
+    .controls-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+
+    .cx40-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 5px;
+      margin: 0 auto;
+    }
+
+    .dpad-btn {
+      background: linear-gradient(180deg, #3c342e 0%, #1f1a17 100%);
+      border: 2px solid #5a4c42;
+      border-radius: 8px;
+      color: #f7db3c;
+      font-size: 1.15rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 0 #0d0a08, inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      touch-action: manipulation;
+    }
+
+    .dpad-btn:active,
+    .dpad-btn.active {
+      transform: translateY(2px);
+      background: linear-gradient(180deg, #2c58d6 0%, #1b388c 100%);
+      border-color: #6b96ff;
+      color: #ffffff;
+      box-shadow: 0 1px 0 #0d0a08;
+    }
+
+    .dpad-center {
+      background: radial-gradient(circle, #c92424 0%, #7d1111 100%);
+      border: 2px solid #3f1515;
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      margin: auto;
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+    }
+
+    .kbd-hints {
+      flex: 1;
+      min-width: 220px;
+      font-size: 0.7rem;
+      line-height: 1.55;
+      color: #b8afa2;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid #3d3027;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    .kbd-hints strong {
+      color: #f7db3c;
+    }
+
+    .kbd-hints .keycap {
+      display: inline-block;
+      background: #2f2620;
+      border: 1px solid #635347;
+      border-radius: 3px;
+      padding: 0 5px;
+      color: #f4eee4;
+      font-weight: 700;
+      font-size: 0.66rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="xl-cabinet" aria-label="Atari 800 XL Pac-Man Console">
+    <!-- Atari 800 XL Brushed Aluminum Top Strip -->
+    <header class="xl-header">
+      <div class="xl-brand">
+        <!-- Inline SVG Atari-inspired Fuji Emblem -->
+        <svg class="xl-fuji" viewBox="0 0 32 24" aria-hidden="true">
+          <rect x="14.5" y="2" width="3" height="20" fill="#181310" />
+          <path d="M12.5 2 L12.5 10 C12.5 16 9 20 3 22 L3 18.5 C7.5 17 9.5 14 9.5 9.5 L9.5 2 Z" fill="#181310" />
+          <path d="M19.5 2 L19.5 10 C19.5 16 23 20 29 22 L29 18.5 C24.5 17 22.5 14 22.5 9.5 L22.5 2 Z" fill="#181310" />
+        </svg>
+        <span>ATARI 800XL</span>
+        <span class="xl-model-tag">PAC-MAN 1982</span>
+      </div>
+      <div class="xl-power-led">
+        <span class="led-dot" aria-hidden="true"></span>
+        <span>POKEY AUDIO</span>
+      </div>
+    </header>
+
+    <!-- 4:3 CRT Monitor Bezel -->
+    <section class="crt-bezel" aria-label="CRT Display">
+      <div class="crt-screen" id="crtScreen">
+        <canvas id="gameCanvas" aria-label="Atari 800 XL Pac-Man Game Screen"></canvas>
+        <div class="crt-overlay" id="crtOverlay"></div>
+        <div class="crt-toast" id="crtToast" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Atari 800 XL Silver Console Keys -->
+    <nav class="xl-console-strip" aria-label="Atari Console Keys">
+      <button class="xl-key" id="btnStart" title="Start Game (Space / Enter)">
+        <span>START</span>
+        <span class="sub">SPACE</span>
+      </button>
+      <button class="xl-key" id="btnSelect" title="Select Starting Fruit Level (S)">
+        <span>SELECT</span>
+        <span class="sub">LEVEL</span>
+      </button>
+      <button class="xl-key active-toggle" id="btnOption" title="Toggle CRT Scanlines (O)">
+        <span>OPTION</span>
+        <span class="sub">CRT: ON</span>
+      </button>
+      <button class="xl-key active-toggle" id="btnSound" title="Toggle POKEY Audio (M)">
+        <span>SOUND</span>
+        <span class="sub">ON</span>
+      </button>
+      <button class="xl-key" id="btnPause" title="Pause / Resume (P)">
+        <span>PAUSE</span>
+        <span class="sub">KEY P</span>
+      </button>
+      <button class="xl-key" id="btnSave" title="Download Self-Contained PWA HTML">
+        <span>SAVE</span>
+        <span class="sub">.HTML</span>
+      </button>
+    </nav>
+
+    <!-- CX40 Touch D-Pad + Keyboard Legend -->
+    <footer class="controls-footer">
+      <div class="cx40-pad" aria-label="Touch Directional Pad">
+        <div></div>
+        <button class="dpad-btn" data-dir="UP" aria-label="Move Up">&#9650;</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="LEFT" aria-label="Move Left">&#9664;</button>
+        <button class="dpad-center" id="btnFireStart" title="Start / Pause" aria-label="Start or Pause"></button>
+        <button class="dpad-btn" data-dir="RIGHT" aria-label="Move Right">&#9654;</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="DOWN" aria-label="Move Down">&#9660;</button>
+        <div></div>
+      </div>
+
+      <div class="kbd-hints">
+        <div><strong>STEER:</strong> <span class="keycap">&#8593;</span> <span class="keycap">&#8595;</span> <span class="keycap">&#8592;</span> <span class="keycap">&#8594;</span> or <span class="keycap">WASD</span> &bull; Swipe on screen</div>
+        <div><strong>CONSOLE:</strong> <span class="keycap">SPACE</span> Start &bull; <span class="keycap">S</span> Select Fruit &bull; <span class="keycap">O</span> CRT &bull; <span class="keycap">P</span> Pause &bull; <span class="keycap">M</span> Mute</div>
+        <div><strong>BONUS:</strong> Extra Pac-Man at <strong>10,000</strong> pts &bull; Intermission after Level 2</div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =======================================================================
+         1. SELF-CONTAINED PWA BOOTSTRAP (Inline Manifest + Offline SW + Save)
+         ======================================================================= */
+      function initPWA() {
+        try {
+          const svgIcon = [
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">',
+            '<rect width="256" height="256" rx="40" fill="#000000"/>',
+            '<rect x="14" y="14" width="228" height="228" rx="28" fill="none" stroke="#2c58d6" stroke-width="10"/>',
+            '<path d="M128 128 L208 82 A92 92 0 1 0 208 174 Z" fill="#f7db3c"/>',
+            '<circle cx="198" cy="128" r="10" fill="#f2b880"/>',
+            '<circle cx="224" cy="128" r="7" fill="#f2b880"/>',
+            '</svg>'
+          ].join('');
+
+          const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+
+          const manifest = {
+            name: 'Atari 800 XL Pac-Man',
+            short_name: 'Atari Pac-Man',
+            description: 'Self-contained 1982 Atari 800 XL Pac-Man PWA with POKEY Web Audio.',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#1e1712',
+            theme_color: '#1e1712',
+            icons: [
+              { src: iconUrl, sizes: '256x256', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestLink = document.createElement('link');
+          manifestLink.rel = 'manifest';
+          manifestLink.href = URL.createObjectURL(manifestBlob);
+          document.head.appendChild(manifestLink);
+
+          const faviconLink = document.createElement('link');
+          faviconLink.rel = 'icon';
+          faviconLink.type = 'image/svg+xml';
+          faviconLink.href = iconUrl;
+          document.head.appendChild(faviconLink);
+
+          if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            const swSource = `
+              const CACHE = 'atari-800xl-pacman-v1';
+              self.addEventListener('install', e => {
+                self.skipWaiting();
+              });
+              self.addEventListener('activate', e => {
+                e.waitUntil(self.clients.claim());
+              });
+              self.addEventListener('fetch', e => {
+                if (e.request.method !== 'GET') return;
+                e.respondWith(
+                  fetch(e.request).then(res => {
+                    const copy = res.clone();
+                    caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+                    return res;
+                  }).catch(() => caches.match(e.request))
+                );
+              });
+            `;
+            const swBlob = new Blob([swSource], { type: 'application/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+          }
+        } catch (err) {
+          // Non-fatal in sandboxed iframes
+        }
+      }
+
+      /* =======================================================================
+         2. ATARI 800 XL POKEY SOUND CHIP SYNTHESIZER (Web Audio API)
+         ======================================================================= */
+      class PokeyAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.wakaFlip = false;
+          this.sirenOsc = null;
+          this.sirenGain = null;
+          this.sirenMode = 'off'; // 'off' | 'normal' | 'fright' | 'eyes'
+          this.sirenPhase = 0;
+        }
+
+        ensure() {
+          if (this.muted) return false;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return true;
+        }
+
+        setMuted(m) {
+          this.muted = m;
+          if (m) this.stopSiren();
+        }
+
+        tone(freq, dur, type = 'square', vol = 0.08, delay = 0, slideTo = null) {
+          if (!this.ensure()) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.01);
+        }
+
+        playStartJingle() {
+          if (!this.ensure()) return;
+          // Classic Pac-Man startup jingle arranged for dual-voice POKEY square/triangle
+          const melody = [
+            [493.88, 0.00, 0.11], [987.77, 0.12, 0.11], [739.99, 0.24, 0.11], [622.25, 0.36, 0.11],
+            [987.77, 0.48, 0.08], [739.99, 0.58, 0.16], [622.25, 0.76, 0.20],
+            [523.25, 1.00, 0.11], [1046.5, 1.12, 0.11], [783.99, 1.24, 0.11], [659.25, 1.36, 0.11],
+            [1046.5, 1.48, 0.08], [783.99, 1.58, 0.16], [659.25, 1.76, 0.20],
+            [493.88, 2.00, 0.11], [987.77, 2.12, 0.11], [739.99, 2.24, 0.11], [622.25, 2.36, 0.11],
+            [987.77, 2.48, 0.08], [739.99, 2.58, 0.16], [622.25, 2.76, 0.20],
+            [622.25, 3.00, 0.09], [659.25, 3.10, 0.09], [698.46, 3.20, 0.12],
+            [698.46, 3.36, 0.09], [739.99, 3.46, 0.09], [783.99, 3.56, 0.12],
+            [783.99, 3.72, 0.09], [830.61, 3.82, 0.09], [880.00, 3.92, 0.12], [987.77, 4.08, 0.22]
+          ];
+          const bass = [
+            [123.47, 0.00, 0.35], [185.00, 0.48, 0.35],
+            [130.81, 1.00, 0.35], [196.00, 1.48, 0.35],
+            [123.47, 2.00, 0.35], [185.00, 2.48, 0.35],
+            [185.00, 3.00, 0.24], [196.00, 3.36, 0.24], [220.00, 3.72, 0.24], [246.94, 4.08, 0.24]
+          ];
+          melody.forEach(([f, t, d]) => this.tone(f, d, 'square', 0.075, t));
+          bass.forEach(([f, t, d]) => this.tone(f, d, 'triangle', 0.09, t));
+        }
+
+        playWaka() {
+          this.wakaFlip = !this.wakaFlip;
+          if (this.wakaFlip) {
+            this.tone(240, 0.075, 'square', 0.065, 0, 390);
+          } else {
+            this.tone(380, 0.075, 'square', 0.065, 0, 210);
+          }
+        }
+
+        playEatGhost() {
+          this.tone(260, 0.22, 'square', 0.09, 0, 920);
+          this.tone(520, 0.16, 'triangle', 0.07, 0.12, 1280);
+        }
+
+        playEatFruit() {
+          this.tone(523.25, 0.08, 'square', 0.08, 0.00);
+          this.tone(659.25, 0.08, 'square', 0.08, 0.08);
+          this.tone(783.99, 0.08, 'square', 0.08, 0.16);
+          this.tone(1046.5, 0.18, 'square', 0.09, 0.24);
+        }
+
+        playExtraLife() {
+          const notes = [659.25, 1318.5, 987.77, 1318.5, 659.25, 1318.5];
+          notes.forEach((f, i) => this.tone(f, 0.1, 'square', 0.085, i * 0.11));
+        }
+
+        playDeath() {
+          this.stopSiren();
+          const steps = 11;
+          for (let i = 0; i < steps; i++) {
+            const startF = 620 - i * 42;
+            this.tone(startF, 0.09, 'sawtooth', 0.075, i * 0.095, startF * 0.72);
+          }
+          this.tone(140, 0.22, 'square', 0.08, steps * 0.095, 55);
+        }
+
+        playSelectClick() {
+          this.tone(660, 0.045, 'square', 0.06, 0);
+        }
+
+        startSiren() {
+          if (this.muted || !this.ensure()) return;
+          if (this.sirenOsc) return;
+          this.sirenOsc = this.ctx.createOscillator();
+          this.sirenGain = this.ctx.createGain();
+          this.sirenOsc.type = 'triangle';
+          this.sirenOsc.frequency.setValueAtTime(180, this.ctx.currentTime);
+          this.sirenGain.gain.setValueAtTime(0.032, this.ctx.currentTime);
+          this.sirenOsc.connect(this.sirenGain);
+          this.sirenGain.connect(this.ctx.destination);
+          this.sirenOsc.start();
+        }
+
+        updateSiren(dt, mode, dotsRemaining, totalDots) {
+          if (this.muted || mode === 'off') {
+            this.stopSiren();
+            return;
+          }
+          if (!this.sirenOsc) this.startSiren();
+          if (!this.sirenOsc || !this.ctx) return;
+
+          this.sirenPhase += dt;
+          const progress = 1 - (dotsRemaining / Math.max(1, totalDots));
+
+          if (mode === 'eyes') {
+            this.sirenOsc.type = 'square';
+            const f = 760 + Math.sin(this.sirenPhase * 34) * 180;
+            this.sirenOsc.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.02);
+            this.sirenGain.gain.setTargetAtTime(0.028, this.ctx.currentTime, 0.03);
+          } else if (mode === 'fright') {
+            this.sirenOsc.type = 'square';
+            const f = 220 + Math.sin(this.sirenPhase * 22) * 75;
+            this.sirenOsc.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.02);
+            this.sirenGain.gain.setTargetAtTime(0.032, this.ctx.currentTime, 0.03);
+          } else {
+            this.sirenOsc.type = 'triangle';
+            const base = 155 + progress * 145;
+            const speed = 7 + progress * 8;
+            const f = base + Math.sin(this.sirenPhase * speed) * (35 + progress * 25);
+            this.sirenOsc.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.02);
+            this.sirenGain.gain.setTargetAtTime(0.038, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        stopSiren() {
+          if (this.sirenOsc) {
+            try { this.sirenOsc.stop(); } catch (_) {}
+            try { this.sirenOsc.disconnect(); } catch (_) {}
+            this.sirenOsc = null;
+          }
+          if (this.sirenGain) {
+            try { this.sirenGain.disconnect(); } catch (_) {}
+            this.sirenGain = null;
+          }
+        }
+      }
+
+      /* =======================================================================
+         3. GAME CONSTANTS, ATARI 800 XL PALETTE & 28x22 SYMMETRIC MAZE
+         ======================================================================= */
+      const LOGIC_W = 560; // 4:3 internal resolution (560x420)
+      const LOGIC_H = 420;
+      const COLS = 28;
+      const ROWS = 22;
+      const TILE = 16; // 28 * 16 = 448px wide, 22 * 16 = 352px tall
+      const MAZE_OX = (LOGIC_W - COLS * TILE) / 2; // 56px left/right border
+      const MAZE_OY = 34; // Top HUD area
+
+      const STORAGE_KEY = 'atari_800xl_pacman_highscore_v1';
+
+      // Authentic Atari 800 XL Fruit Progression
+      const FRUITS = [
+        { name: 'CHERRY',   pts: 100,  color: '#e83b3b', accent: '#48c748' },
+        { name: 'STRAWBERRY', pts: 300, color: '#ff3b5c', accent: '#5be35b' },
+        { name: 'ORANGE',   pts: 500,  color: '#ff9426', accent: '#48c748' },
+        { name: 'APPLE',    pts: 700,  color: '#e83b3b', accent: '#62d962' },
+        { name: 'GRAPES',   pts: 1000, color: '#b462ff', accent: '#48c748' },
+        { name: 'GALAXIAN', pts: 2000, color: '#f7db3c', accent: '#4477ff' },
+        { name: 'BELL',     pts: 3000, color: '#f7db3c', accent: '#4dd0e1' },
+        { name: 'KEY',      pts: 5000, color: '#4dd0e1', accent: '#f7db3c' }
+      ];
+
+      // 28x22 Symmetric Atari 800 XL Proportioned Classic Maze
+      // # = wall, . = dot, o = energizer, ' ' = empty, - = ghost gate, H = ghost house
+      const MAZE_TEMPLATE = [
+        '############################',
+        '#............##............#',
+        '#.####.#####.##.#####.####.#',
+        '#o####.#####.##.#####.####o#',
+        '#..........................#',
+        '#.####.##.########.##.####.#',
+        '#......##....##....##......#',
+        '######.##### ## #####.######',
+        '     #.##          ##.#     ',
+        '######.## ###--### ##.######',
+        '      .   #HHHHHH#   .      ',
+        '######.## ######## ##.######',
+        '     #.##          ##.#     ',
+        '######.## ######## ##.######',
+        '#............##............#',
+        '#.####.#####.##.#####.####.#',
+        '#o..##.......  .......##..o#',
+        '###.##.##.########.##.##.###',
+        '#......##....##....##......#',
+        '#.##########.##.##########.#',
+        '#..........................#',
+        '############################'
+      ];
+
+      const DIRS = {
+        UP:    { x: 0,  y: -1, angle: -Math.PI / 2, opp: 'DOWN'  },
+        DOWN:  { x: 0,  y: 1,  angle:  Math.PI / 2, opp: 'UP'    },
+        LEFT:  { x: -1, y: 0,  angle:  Math.PI,     opp: 'RIGHT' },
+        RIGHT: { x: 1,  y: 0,  angle:  0,           opp: 'LEFT'  }
+      };
+      const DIR_LIST = ['UP', 'LEFT', 'DOWN', 'RIGHT'];
+
+      /* =======================================================================
+         4. CANVAS, UI & STATE
+         ======================================================================= */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const crtOverlay = document.getElementById('crtOverlay');
+      const crtToast = document.getElementById('crtToast');
+
+      const btnStart = document.getElementById('btnStart');
+      const btnSelect = document.getElementById('btnSelect');
+      const btnOption = document.getElementById('btnOption');
+      const btnSound = document.getElementById('btnSound');
+      const btnPause = document.getElementById('btnPause');
+      const btnSave = document.getElementById('btnSave');
+      const btnFireStart = document.getElementById('btnFireStart');
+
+      const audio = new PokeyAudio();
+
+      let toastTimer = null;
+      function showToast(msg) {
+        crtToast.textContent = msg;
+        crtToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => crtToast.classList.remove('show'), 1800);
+      }
+
+      // Game State
+      let state = 'TITLE'; // TITLE | READY | PLAYING | EAT_PAUSE | DYING | LEVEL_CLEAR | INTERMISSION | GAME_OVER
+      let paused = false;
+      let crtEnabled = true;
+
+      let score = 0;
+      let highScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+      let extraLifeAwarded = false;
+      let lives = 3;
+      let selectedStartLevel = 0; // 0..7 (Cherry..Key)
+      let level = 0;
+
+      let maze = [];
+      let totalDots = 0;
+      let dotsRemaining = 0;
+      let dotsEaten = 0;
+
+      let stateTimer = 0;
+      let globalTime = 0;
+      let modeTimer = 0;
+      let modeIndex = 0;
+      let globalGhostMode = 'SCATTER'; // SCATTER | CHASE
+      let frightTimer = 0;
+      let ghostCombo = 0;
+
+      // Floating score popups (e.g., 200, 400, 800, 1600, fruit points)
+      let popups = [];
+
+      // Bonus fruit state
+      let fruit = { active: false, timer: 0, spawnedCount: 0, x: 13.5, y: 12 };
+
+      // Pac-Man entity
+      let pac = {
+        x: 13.5, y: 16,
+        dir: 'LEFT',
+        nextDir: 'LEFT',
+        mouthPhase: 0,
+        moving: false
+      };
+
+      // Ghost entities
+      let ghosts = [];
+
+      // Intermission animation state
+      let intermission = {
+        phase: 0,
+        pacX: LOGIC_W + 24,
+        blinkyX: LOGIC_W + 68
+      };
+
+      /* =======================================================================
+         5. MAZE & ENTITY INITIALIZATION
+         ======================================================================= */
+      function buildMaze() {
+        maze = [];
+        totalDots = 0;
+        for (let r = 0; r < ROWS; r++) {
+          const row = [];
+          for (let c = 0; c < COLS; c++) {
+            const ch = MAZE_TEMPLATE[r][c];
+            row.push(ch);
+            if (ch === '.' || ch === 'o') totalDots++;
+          }
+          maze.push(row);
+        }
+        dotsRemaining = totalDots;
+        dotsEaten = 0;
+        fruit = { active: false, timer: 0, spawnedCount: 0, x: 13.5, y: 12 };
+      }
+
+      function resetEntities() {
+        pac = {
+          x: 13.5,
+          y: 16,
+          dir: 'LEFT',
+          nextDir: 'LEFT',
+          mouthPhase: 0,
+          moving: false
+        };
+
+        ghosts = [
+          {
+            id: 'blinky', name: 'BLINKY', color: '#e83b3b',
+            x: 13.5, y: 8, dir: 'LEFT',
+            homeX: 13.5, homeY: 10, scatterX: 25, scatterY: 0,
+            mode: 'NORMAL', inHouse: false, releaseDelay: 0
+          },
+          {
+            id: 'pinky', name: 'PINKY', color: '#f48fb1',
+            x: 13.5, y: 10, dir: 'UP',
+            homeX: 13.5, homeY: 10, scatterX: 2, scatterY: 0,
+            mode: 'NORMAL', inHouse: true, releaseDelay: 1.5
+          },
+          {
+            id: 'inky', name: 'INKY', color: '#4dd0e1',
+            x: 11.5, y: 10, dir: 'UP',
+            homeX: 11.5, homeY: 10, scatterX: 27, scatterY: 21,
+            mode: 'NORMAL', inHouse: true, releaseDelay: 4.5
+          },
+          {
+            id: 'clyde', name: 'CLYDE', color: '#ff9800',
+            x: 15.5, y: 10, dir: 'UP',
+            homeX: 15.5, homeY: 10, scatterX: 0, scatterY: 21,
+            mode: 'NORMAL', inHouse: true, releaseDelay: 7.5
+          }
+        ];
+
+        frightTimer = 0;
+        ghostCombo = 0;
+        modeTimer = 0;
+        modeIndex = 0;
+        globalGhostMode = 'SCATTER';
+        popups = [];
+      }
+
+      function startNewGame() {
+        score = 0;
+        lives = 3;
+        extraLifeAwarded = false;
+        level = selectedStartLevel;
+        paused = false;
+        updatePauseButton();
+        buildMaze();
+        resetEntities();
+        state = 'READY';
+        stateTimer = 4.35; // Matches startup jingle length
+        audio.stopSiren();
+        audio.playStartJingle();
+      }
+
+      function addScore(pts) {
+        score += pts;
+        if (score > highScore) {
+          highScore = score;
+          try { localStorage.setItem(STORAGE_KEY, String(highScore)); } catch (_) {}
+        }
+        if (!extraLifeAwarded && score >= 10000) {
+          extraLifeAwarded = true;
+          lives++;
+          audio.playExtraLife();
+          showToast('1UP! EXTRA PAC-MAN!');
+        }
+      }
+
+      /* =======================================================================
+         6. TILE HELPERS & MOVEMENT ENGINE
+         ======================================================================= */
+      function getTile(col, row) {
+        if (row < 0 || row >= ROWS) return '#';
+        const wrappedCol = ((col % COLS) + COLS) % COLS;
+        return maze[row][wrappedCol];
+      }
+
+      function isWalkable(col, row, allowGate = false, allowHouse = false) {
+        const t = getTile(col, row);
+        if (t === '#') return false;
+        if (t === '-' && !allowGate) return false;
+        if (t === 'H' && !allowHouse) return false;
+        return true;
+      }
+
+      function canTurn(entity, dirName, allowGate = false, allowHouse = false) {
+        const d = DIRS[dirName];
+        const cx = Math.round(entity.x);
+        const cy = Math.round(entity.y);
+        return isWalkable(cx + d.x, cy + d.y, allowGate, allowHouse);
+      }
+
+      function movePac(dt) {
+        const speed = 6.2 + Math.min(level, 6) * 0.22; // Tiles per second
+        const step = speed * dt;
+
+        // Allow immediate 180-degree reversal
+        if (pac.nextDir === DIRS[pac.dir].opp) {
+          pac.dir = pac.nextDir;
+        }
+
+        const cx = Math.round(pac.x);
+        const cy = Math.round(pac.y);
+        const distToCenter = Math.hypot(pac.x - cx, pac.y - cy);
+
+        // Snap and turn smoothly when near tile center
+        if (pac.nextDir !== pac.dir && distToCenter <= step + 0.14) {
+          if (canTurn({ x: cx, y: cy }, pac.nextDir, false, false)) {
+            pac.x = cx;
+            pac.y = cy;
+            pac.dir = pac.nextDir;
+          }
+        }
+
+        const d = DIRS[pac.dir];
+        const nextX = pac.x + d.x * step;
+        const nextY = pac.y + d.y * step;
+
+        // Check wall ahead
+        const aheadCol = Math.floor(nextX + (d.x > 0 ? 0.5 : d.x < 0 ? -0.5 : 0) + 0.5);
+        const aheadRow = Math.floor(nextY + (d.y > 0 ? 0.5 : d.y < 0 ? -0.5 : 0) + 0.5);
+
+        if (isWalkable(aheadCol, aheadRow, false, false)) {
+          pac.x = nextX;
+          pac.y = nextY;
+          // Align perpendicular axis to corridor center
+          if (d.x !== 0) pac.y += (cy - pac.y) * Math.min(1, dt * 18);
+          if (d.y !== 0) pac.x += (cx - pac.x) * Math.min(1, dt * 18);
+          pac.moving = true;
+          pac.mouthPhase += dt * 15;
+        } else {
+          // Stop cleanly at tile center
+          pac.x = cx;
+          pac.y = cy;
+          pac.moving = false;
+        }
+
+        // Horizontal wrap-around tunnel
+        if (pac.x < -0.5) pac.x += COLS;
+        if (pac.x >= COLS - 0.5) pac.x -= COLS;
+
+        // Eat dots / energizers
+        const tc = ((Math.round(pac.x) % COLS) + COLS) % COLS;
+        const tr = Math.round(pac.y);
+        if (tr >= 0 && tr < ROWS) {
+          const cell = maze[tr][tc];
+          if (cell === '.' || cell === 'o') {
+            maze[tr][tc] = ' ';
+            dotsRemaining--;
+            dotsEaten++;
+
+            if (cell === '.') {
+              addScore(10);
+              audio.playWaka();
+            } else {
+              addScore(50);
+              audio.playWaka();
+              triggerFrightened();
+            }
+
+            // Spawn bonus fruit twice per level
+            if ((dotsEaten === 50 || dotsEaten === 120) && fruit.spawnedCount < 2) {
+              fruit.active = true;
+              fruit.timer = 9.5;
+              fruit.spawnedCount++;
+            }
+
+            // Check level clear
+            if (dotsRemaining <= 0) {
+              state = 'LEVEL_CLEAR';
+              stateTimer = 2.4;
+              audio.stopSiren();
+            }
+          }
+        }
+
+        // Check bonus fruit collision
+        if (fruit.active && Math.hypot(pac.x - fruit.x, pac.y - fruit.y) < 0.7) {
+          const fInfo = FRUITS[Math.min(level, FRUITS.length - 1)];
+          addScore(fInfo.pts);
+          fruit.active = false;
+          audio.playEatFruit();
+          popups.push({ text: String(fInfo.pts), x: fruit.x, y: fruit.y, color: '#f48fb1', timer: 1.2 });
+        }
+      }
+
+      function triggerFrightened() {
+        const dur = Math.max(2.0, 6.5 - level * 0.55);
+        frightTimer = dur;
+        ghostCombo = 0;
+        for (const g of ghosts) {
+          if (g.mode !== 'EATEN') {
+            g.mode = 'FRIGHTENED';
+            if (!g.inHouse) {
+              g.dir = DIRS[g.dir].opp;
+            }
+          }
+        }
+      }
+
+      /* =======================================================================
+         7. AUTHENTIC GHOST AI (Blinky, Pinky, Inky, Clyde)
+         ======================================================================= */
+      function getGhostTarget(g) {
+        if (g.mode === 'EATEN') {
+          return { x: 13.5, y: 10 };
+        }
+        if (globalGhostMode === 'SCATTER') {
+          return { x: g.scatterX, y: g.scatterY };
+        }
+        // CHASE targeting
+        const pd = DIRS[pac.dir];
+        if (g.id === 'blinky') {
+          return { x: pac.x, y: pac.y };
+        }
+        if (g.id === 'pinky') {
+          return { x: pac.x + pd.x * 4, y: pac.y + pd.y * 4 };
+        }
+        if (g.id === 'inky') {
+          const blinky = ghosts[0];
+          const pivotX = pac.x + pd.x * 2;
+          const pivotY = pac.y + pd.y * 2;
+          return {
+            x: pivotX + (pivotX - blinky.x),
+            y: pivotY + (pivotY - blinky.y)
+          };
+        }
+        // Clyde: chase when far, retreat to scatter corner within 6 tiles
+        const dist = Math.hypot(g.x - pac.x, g.y - pac.y);
+        if (dist > 6) {
+          return { x: pac.x, y: pac.y };
+        }
+        return { x: g.scatterX, y: g.scatterY };
+      }
+
+      function moveGhosts(dt) {
+        // Scatter / Chase schedule
+        const schedule = [7, 20, 7, 20, 5, 20, 5, 9999];
+        if (frightTimer > 0) {
+          frightTimer -= dt;
+          if (frightTimer <= 0) {
+            frightTimer = 0;
+            for (const g of ghosts) {
+              if (g.mode === 'FRIGHTENED') g.mode = 'NORMAL';
+            }
+          }
+        } else {
+          modeTimer += dt;
+          if (modeTimer >= schedule[modeIndex]) {
+            modeTimer = 0;
+            modeIndex = Math.min(schedule.length - 1, modeIndex + 1);
+            globalGhostMode = modeIndex % 2 === 0 ? 'SCATTER' : 'CHASE';
+            for (const g of ghosts) {
+              if (g.mode === 'NORMAL' && !g.inHouse) {
+                g.dir = DIRS[g.dir].opp;
+              }
+            }
+          }
+        }
+
+        for (const g of ghosts) {
+          // Staggered ghost house exit
+          if (g.inHouse) {
+            g.releaseDelay -= dt;
+            if (g.releaseDelay > 0) {
+              // Gentle bobbing inside pen
+              g.y = g.homeY + Math.sin(globalTime * 7 + g.homeX) * 0.16;
+              continue;
+            }
+            // Move horizontally to center (13.5), then up through gate to row 8
+            const exitSpeed = 4.2 * dt;
+            if (Math.abs(g.x - 13.5) > 0.08) {
+              g.x += Math.sign(13.5 - g.x) * Math.min(exitSpeed, Math.abs(13.5 - g.x));
+              g.dir = g.x < 13.5 ? 'RIGHT' : 'LEFT';
+            } else {
+              g.x = 13.5;
+              g.y -= exitSpeed;
+              g.dir = 'UP';
+              if (g.y <= 8) {
+                g.y = 8;
+                g.inHouse = false;
+                g.dir = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+              }
+            }
+            continue;
+          }
+
+          // Determine speed
+          let speed = 5.5 + Math.min(level, 6) * 0.24;
+          const inTunnel = Math.round(g.y) === 10 && (g.x < 5 || g.x > 22);
+          if (g.mode === 'EATEN') {
+            speed = 10.5;
+          } else if (g.mode === 'FRIGHTENED') {
+            speed = 3.2;
+          } else if (inTunnel) {
+            speed *= 0.58;
+          }
+
+          const step = speed * dt;
+          const cx = Math.round(g.x);
+          const cy = Math.round(g.y);
+          const distToCenter = Math.hypot(g.x - cx, g.y - cy);
+
+          // Returning eyes re-enter ghost pen at gate (row 8, col 13/14)
+          if (g.mode === 'EATEN' && cy === 8 && Math.abs(g.x - 13.5) < 0.45) {
+            g.x = 13.5;
+            g.y = 10;
+            g.mode = 'NORMAL';
+            g.inHouse = true;
+            g.releaseDelay = 0.6;
+            continue;
+          }
+
+          // Choose direction at intersections
+          if (distToCenter <= step + 0.05) {
+            const allowGate = g.mode === 'EATEN';
+            const options = [];
+            for (const dirName of DIR_LIST) {
+              if (dirName === DIRS[g.dir].opp) continue;
+              const d = DIRS[dirName];
+              if (isWalkable(cx + d.x, cy + d.y, allowGate, allowGate)) {
+                options.push(dirName);
+              }
+            }
+
+            if (options.length > 0) {
+              let chosen = options[0];
+              if (g.mode === 'FRIGHTENED') {
+                chosen = options[(Math.random() * options.length) | 0];
+              } else {
+                const target = getGhostTarget(g);
+                let bestDist = Infinity;
+                for (const opt of options) {
+                  const d = DIRS[opt];
+                  const dist = Math.hypot((cx + d.x) - target.x, (cy + d.y) - target.y);
+                  if (dist < bestDist) {
+                    bestDist = dist;
+                    chosen = opt;
+                  }
+                }
+              }
+              if (chosen !== g.dir) {
+                g.x = cx;
+                g.y = cy;
+                g.dir = chosen;
+              }
+            }
+          }
+
+          const d = DIRS[g.dir];
+          g.x += d.x * step;
+          g.y += d.y * step;
+
+          if (g.x < -0.5) g.x += COLS;
+          if (g.x >= COLS - 0.5) g.x -= COLS;
+        }
+
+        // Check Pac-Man vs Ghost collisions
+        for (const g of ghosts) {
+          if (g.inHouse || g.mode === 'EATEN') continue;
+          const dist = Math.hypot(g.x - pac.x, g.y - pac.y);
+          if (dist < 0.68) {
+            if (g.mode === 'FRIGHTENED') {
+              g.mode = 'EATEN';
+              ghostCombo++;
+              const pts = 200 * Math.pow(2, Math.min(3, ghostCombo - 1));
+              addScore(pts);
+              audio.playEatGhost();
+              popups.push({ text: String(pts), x: g.x, y: g.y, color: '#4dd0e1', timer: 0.95 });
+              state = 'EAT_PAUSE';
+              stateTimer = 0.45;
+              return;
+            } else {
+              state = 'DYING';
+              stateTimer = 1.5;
+              audio.playDeath();
+              return;
+            }
+          }
+        }
+      }
+
+      /* =======================================================================
+         8. MAIN UPDATE LOOP
+         ======================================================================= */
+      function update(dt) {
+        globalTime += dt;
+
+        // Update floating score popups
+        for (let i = popups.length - 1; i >= 0; i--) {
+          popups[i].timer -= dt;
+          if (popups[i].timer <= 0) popups.splice(i, 1);
+        }
+
+        if (paused) {
+          audio.updateSiren(dt, 'off', dotsRemaining, totalDots);
+          return;
+        }
+
+        if (state === 'TITLE' || state === 'GAME_OVER') {
+          audio.updateSiren(dt, 'off', dotsRemaining, totalDots);
+          return;
+        }
+
+        if (state === 'READY') {
+          stateTimer -= dt;
+          if (stateTimer <= 0) {
+            state = 'PLAYING';
+          }
+          return;
+        }
+
+        if (state === 'EAT_PAUSE') {
+          stateTimer -= dt;
+          if (stateTimer <= 0) {
+            state = 'PLAYING';
+          }
+          return;
+        }
+
+        if (state === 'PLAYING') {
+          if (fruit.active) {
+            fruit.timer -= dt;
+            if (fruit.timer <= 0) fruit.active = false;
+          }
+          movePac(dt);
+          if (state === 'PLAYING') {
+            moveGhosts(dt);
+          }
+
+          // Update POKEY background siren
+          const anyEyes = ghosts.some(g => g.mode === 'EATEN');
+          const sirenMode = anyEyes ? 'eyes' : (frightTimer > 0 ? 'fright' : 'normal');
+          audio.updateSiren(dt, sirenMode, dotsRemaining, totalDots);
+          return;
+        }
+
+        if (state === 'DYING') {
+          stateTimer -= dt;
+          if (stateTimer <= 0) {
+            lives--;
+            if (lives <= 0) {
+              state = 'GAME_OVER';
+            } else {
+              resetEntities();
+              state = 'READY';
+              stateTimer = 1.6;
+            }
+          }
+          return;
+        }
+
+        if (state === 'LEVEL_CLEAR') {
+          stateTimer -= dt;
+          if (stateTimer <= 0) {
+            level++;
+            // Classic Atari 800 XL Intermission after Level 2 (when completing 2nd maze)
+            if (level === 2) {
+              state = 'INTERMISSION';
+              intermission = { phase: 0, pacX: LOGIC_W + 24, blinkyX: LOGIC_W + 76 };
+            } else {
+              buildMaze();
+              resetEntities();
+              state = 'READY';
+              stateTimer = 1.8;
+            }
+          }
+          return;
+        }
+
+        if (state === 'INTERMISSION') {
+          audio.updateSiren(dt, 'off', dotsRemaining, totalDots);
+          if (intermission.phase === 0) {
+            // Blinky chases Pac-Man right-to-left
+            intermission.pacX -= 135 * dt;
+            intermission.blinkyX -= 142 * dt;
+            if (intermission.blinkyX < -40) {
+              intermission.phase = 1;
+              intermission.blinkyX = -26;
+              intermission.pacX = -100;
+            }
+          } else {
+            // Giant Pac-Man chases frightened Blinky left-to-right
+            intermission.blinkyX += 118 * dt;
+            intermission.pacX += 132 * dt;
+            if (intermission.pacX > LOGIC_W + 60) {
+              buildMaze();
+              resetEntities();
+              state = 'READY';
+              stateTimer = 1.8;
+            }
+          }
+        }
+      }
+
+      /* =======================================================================
+         9. ATARI 800 XL RENDERER (Double-Line Blue Maze, Pixel Sprites, HUD)
+         ======================================================================= */
+      function drawMaze(flashWhite) {
+        const wallColor = flashWhite ? '#e8f0ff' : '#2c58d6';
+        const innerColor = flashWhite ? '#ffffff' : '#4477ff';
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const ch = maze[r][c];
+            const px = MAZE_OX + c * TILE;
+            const py = MAZE_OY + r * TILE;
+
+            if (ch === '#') {
+              // Atari 800 XL crisp double-outlined wall blocks
+              ctx.fillStyle = wallColor;
+              ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+              ctx.fillStyle = '#000000';
+              ctx.fillRect(px + 3, py + 3, TILE - 6, TILE - 6);
+              ctx.strokeStyle = innerColor;
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
+            } else if (ch === '-') {
+              // Ghost pen gate
+              ctx.fillStyle = '#f48fb1';
+              ctx.fillRect(px, py + 6, TILE, 4);
+            } else if (ch === '.') {
+              // Warm peach Atari dot
+              ctx.fillStyle = '#f2b880';
+              ctx.fillRect(px + 6, py + 6, 4, 4);
+            } else if (ch === 'o') {
+              // Flashing power energizer
+              if (Math.floor(globalTime * 6) % 2 === 0 || state === 'READY') {
+                ctx.fillStyle = '#f2b880';
+                ctx.beginPath();
+                ctx.arc(px + 8, py + 8, 5.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+      }
+
+      function drawPacMan(cx, cy, radius, dirName, mouthOpen, deathProgress = 0) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = '#f7db3c';
+
+        if (deathProgress > 0) {
+          // Radial Atari Pac-Man death animation
+          const startAngle = -Math.PI / 2 + deathProgress * Math.PI;
+          const endAngle = -Math.PI / 2 + Math.PI * 2 - deathProgress * Math.PI;
+          if (endAngle > startAngle + 0.05) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, radius, startAngle, endAngle);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+          return;
+        }
+
+        const dirAngle = DIRS[dirName] ? DIRS[dirName].angle : 0;
+        ctx.rotate(dirAngle);
+        const mouth = Math.max(0.04, mouthOpen * 0.78);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, mouth, Math.PI * 2 - mouth);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawGhost(g, overrideX = null, overrideY = null, forceFright = false) {
+        const cx = overrideX !== null ? overrideX : MAZE_OX + g.x * TILE + TILE / 2;
+        const cy = overrideY !== null ? overrideY : MAZE_OY + g.y * TILE + TILE / 2;
+        const r = 7.4;
+
+        const isFright = forceFright || g.mode === 'FRIGHTENED';
+        const isEaten = g.mode === 'EATEN';
+        const flashWhite = isFright && frightTimer > 0 && frightTimer < 2.0 && Math.floor(globalTime * 9) % 2 === 0;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        if (!isEaten) {
+          ctx.fillStyle = isFright ? (flashWhite ? '#e8f0ff' : '#2448e8') : g.color;
+          ctx.beginPath();
+          ctx.arc(0, -1, r, Math.PI, 0, false);
+          ctx.lineTo(r, r);
+          // Animated skirt wave
+          const wave = Math.floor(globalTime * 10) % 2 === 0 ? 0 : 1.5;
+          ctx.lineTo(r * 0.5, r - 2.5 + wave);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.5, r - 2.5 + wave);
+          ctx.lineTo(-r, r);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (isFright && !isEaten) {
+          // Frightened face
+          const faceColor = flashWhite ? '#e83b3b' : '#f2b880';
+          ctx.fillStyle = faceColor;
+          ctx.fillRect(-3.5, -2.5, 2.2, 2.2);
+          ctx.fillRect(1.5, -2.5, 2.2, 2.2);
+          ctx.strokeStyle = faceColor;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-4, 3);
+          ctx.lineTo(-2, 1.5);
+          ctx.lineTo(0, 3);
+          ctx.lineTo(2, 1.5);
+          ctx.lineTo(4, 3);
+          ctx.stroke();
+        } else {
+          // Classic eyes looking in movement direction
+          const d = DIRS[g.dir] || DIRS.LEFT;
+          const ex = d.x * 1.4;
+          const ey = d.y * 1.4;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(-2.8, -2, 2.3, 2.8, 0, 0, Math.PI * 2);
+          ctx.ellipse(2.8, -2, 2.3, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#142b8c';
+          ctx.beginPath();
+          ctx.arc(-2.8 + ex, -2 + ey, 1.25, 0, Math.PI * 2);
+          ctx.arc(2.8 + ex, -2 + ey, 1.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawFruitIcon(idx, cx, cy, scale = 1) {
+        const f = FRUITS[Math.min(idx, FRUITS.length - 1)];
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        if (idx === 0) {
+          // Cherry
+          ctx.strokeStyle = f.accent;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-3, 2); ctx.quadraticCurveTo(0, -6, 4, -6);
+          ctx.moveTo(3, 3); ctx.quadraticCurveTo(2, -4, 4, -6);
+          ctx.stroke();
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.arc(-3.5, 3, 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(3, 4, 3.2, 0, Math.PI * 2); ctx.fill();
+        } else if (idx === 1) {
+          // Strawberry
+          ctx.fillStyle = f.color;
+          ctx.beginPath();
+          ctx.moveTo(0, 6); ctx.quadraticCurveTo(-6, 0, -4, -4);
+          ctx.lineTo(4, -4); ctx.quadraticCurveTo(6, 0, 0, 6); ctx.fill();
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-4, -6, 8, 2.5);
+        } else if (idx === 2 || idx === 3) {
+          // Orange / Apple
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.arc(0, 1, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-1, -7, 2.5, 3);
+        } else if (idx === 4) {
+          // Grapes
+          ctx.fillStyle = f.color;
+          [[-3,-2],[0,-2],[3,-2],[-1.5,1],[1.5,1],[0,4]].forEach(([gx, gy]) => {
+            ctx.beginPath(); ctx.arc(gx, gy, 2.2, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-1, -6, 2, 3);
+        } else if (idx === 5) {
+          // Galaxian Flagship
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, 4); ctx.lineTo(-6, 4); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-4, 0, 8, 2.5);
+        } else if (idx === 6) {
+          // Bell
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.arc(0, -1, 5, Math.PI, 0); ctx.lineTo(6, 5); ctx.lineTo(-6, 5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-2, 5, 4, 2);
+        } else {
+          // Key
+          ctx.fillStyle = f.color;
+          ctx.beginPath(); ctx.arc(0, -3.5, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = f.accent;
+          ctx.fillRect(-1.2, 0, 2.4, 7);
+          ctx.fillRect(1, 3, 2.8, 1.6);
+          ctx.fillRect(1, 5.4, 2.8, 1.6);
+        }
+
+        ctx.restore();
+      }
+
+      function drawHUD() {
+        ctx.font = 'bold 14px "Courier New", monospace';
+        ctx.textBaseline = 'top';
+
+        // 1UP Score
+        ctx.fillStyle = '#f7db3c';
+        ctx.textAlign = 'left';
+        ctx.fillText('1UP', MAZE_OX, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(score).padStart(6, '0'), MAZE_OX + 42, 4);
+
+        // HIGH SCORE
+        ctx.fillStyle = '#f48fb1';
+        ctx.textAlign = 'center';
+        ctx.fillText('HIGH SCORE', LOGIC_W / 2, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(highScore).padStart(6, '0'), LOGIC_W / 2, 18);
+
+        // Level Indicator
+        ctx.fillStyle = '#4dd0e1';
+        ctx.textAlign = 'right';
+        ctx.fillText('LVL ' + (level + 1), LOGIC_W - MAZE_OX, 4);
+
+        // Bottom Bar: Lives & Level Fruits
+        const botY = MAZE_OY + ROWS * TILE + 17;
+        for (let i = 0; i < Math.max(0, lives - 1); i++) {
+          drawPacMan(MAZE_OX + 12 + i * 22, botY, 7.5, 'RIGHT', 0.45);
+        }
+
+        // Show recent fruits on bottom right
+        const startF = Math.max(0, level - 5);
+        let slot = 0;
+        for (let f = startF; f <= level; f++) {
+          drawFruitIcon(Math.min(f, FRUITS.length - 1), LOGIC_W - MAZE_OX - 12 - slot * 22, botY, 1.0);
+          slot++;
+        }
+      }
+
+      function drawTitleScreen() {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+        // Classic Atari Blue Outer Border
+        ctx.strokeStyle = '#2c58d6';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(20, 18, LOGIC_W - 40, LOGIC_H - 36);
+        ctx.strokeStyle = '#4477ff';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(26, 24, LOGIC_W - 52, LOGIC_H - 48);
+
+        // Top High Score
+        ctx.font = 'bold 14px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f2b880';
+        ctx.fillText('HIGH SCORE  ' + String(highScore).padStart(6, '0'), LOGIC_W / 2, 40);
+
+        // Bold Atari-Style PAC-MAN Banner
+        ctx.fillStyle = '#2c58d6';
+        ctx.fillRect(92, 66, LOGIC_W - 184, 64);
+        ctx.strokeStyle = '#f7db3c';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(92, 66, LOGIC_W - 184, 64);
+
+        ctx.font = '900 46px "Courier New", monospace';
+        ctx.fillStyle = '#f7db3c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PAC-MAN', LOGIC_W / 2, 100);
+
+        // Animated Chase Parade on Title Screen
+        const paradeX = ((globalTime * 80) % (LOGIC_W + 140)) - 70;
+        const mouth = (Math.sin(globalTime * 16) + 1) * 0.35;
+        drawPacMan(paradeX, 168, 11, 'RIGHT', mouth);
+        const demoColors = ['#e83b3b', '#f48fb1', '#4dd0e1', '#ff9800'];
+        demoColors.forEach((col, i) => {
+          drawGhost({ color: col, dir: 'RIGHT', mode: 'NORMAL' }, paradeX - 32 - i * 24, 168);
+        });
+
+        // 1 PLAYER & Selectable Starting Fruit
+        ctx.textBaseline = 'top';
+        ctx.font = 'bold 16px "Courier New", monospace';
+        ctx.fillStyle = '#4dd0e1';
+        ctx.fillText('1 PLAYER  -  ATARI 800 XL', LOGIC_W / 2, 206);
+
+        const selFruit = FRUITS[selectedStartLevel];
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px "Courier New", monospace';
+        ctx.fillText('STARTING MAZE (PRESS SELECT):', LOGIC_W / 2, 240);
+
+        drawFruitIcon(selectedStartLevel, LOGIC_W / 2 - 74, 274, 1.5);
+        ctx.fillStyle = '#f7db3c';
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 16px "Courier New", monospace';
+        ctx.fillText(`${selFruit.name} (${selFruit.pts} PTS)`, LOGIC_W / 2 - 48, 266);
+
+        // Blinking Press Start Prompt
+        ctx.textAlign = 'center';
+        if (Math.floor(globalTime * 2.5) % 2 === 0) {
+          ctx.fillStyle = '#f7db3c';
+          ctx.font = 'bold 18px "Courier New", monospace';
+          ctx.fillText('PRESS START OR SPACE', LOGIC_W / 2, 320);
+        }
+
+        ctx.fillStyle = '#8b9dc3';
+        ctx.font = 'bold 12px "Courier New", monospace';
+        ctx.fillText('ATARI 8-BIT EDITION  *  POKEY SYNTH', LOGIC_W / 2, 360);
+      }
+
+      function drawIntermission() {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+        drawHUD();
+
+        ctx.font = 'bold 16px "Courier New", monospace';
+        ctx.fillStyle = '#4dd0e1';
+        ctx.textAlign = 'center';
+        ctx.fillText('INTERMISSION', LOGIC_W / 2, 120);
+
+        const mouth = (Math.sin(globalTime * 18) + 1) * 0.36;
+        if (intermission.phase === 0) {
+          drawPacMan(intermission.pacX, 220, 12, 'LEFT', mouth);
+          drawGhost({ color: '#e83b3b', dir: 'LEFT', mode: 'NORMAL' }, intermission.blinkyX, 220);
+        } else {
+          drawGhost({ color: '#e83b3b', dir: 'RIGHT', mode: 'FRIGHTENED' }, intermission.blinkyX, 220, true);
+          drawPacMan(intermission.pacX, 220, 32, 'RIGHT', mouth);
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, LOGIC_W, LOGIC_H);
+
+        if (state === 'TITLE') {
+          drawTitleScreen();
+          return;
+        }
+
+        if (state === 'INTERMISSION') {
+          drawIntermission();
+          return;
+        }
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+        const flashMaze = state === 'LEVEL_CLEAR' && Math.floor(globalTime * 8) % 2 === 0;
+        drawMaze(flashMaze);
+        drawHUD();
+
+        // Bonus fruit in maze
+        if (fruit.active) {
+          const fx = MAZE_OX + fruit.x * TILE + TILE / 2;
+          const fy = MAZE_OY + fruit.y * TILE + TILE / 2;
+          drawFruitIcon(Math.min(level, FRUITS.length - 1), fx, fy, 1.15);
+        }
+
+        // Draw Pac-Man
+        const px = MAZE_OX + pac.x * TILE + TILE / 2;
+        const py = MAZE_OY + pac.y * TILE + TILE / 2;
+        if (state === 'DYING') {
+          const progress = Math.min(1, 1 - stateTimer / 1.5);
+          drawPacMan(px, py, 7.8, pac.dir, 0, progress);
+        } else if (state !== 'GAME_OVER') {
+          const mouth = pac.moving ? (Math.sin(pac.mouthPhase) + 1) * 0.35 : 0.28;
+          drawPacMan(px, py, 7.8, pac.dir, mouth);
+        }
+
+        // Draw Ghosts
+        if (state !== 'DYING' && state !== 'LEVEL_CLEAR') {
+          for (const g of ghosts) {
+            drawGhost(g);
+          }
+        }
+
+        // Floating Score Popups
+        ctx.font = 'bold 12px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const p of popups) {
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, MAZE_OX + p.x * TILE + TILE / 2, MAZE_OY + p.y * TILE + TILE / 2);
+        }
+
+        // READY! Banner
+        if (state === 'READY') {
+          ctx.fillStyle = '#f7db3c';
+          ctx.font = 'bold 16px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('READY!', LOGIC_W / 2, MAZE_OY + 12 * TILE + 8);
+        }
+
+        // PAUSED Banner
+        if (paused && (state === 'PLAYING' || state === 'READY')) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.fillRect(LOGIC_W / 2 - 90, LOGIC_H / 2 - 26, 180, 52);
+          ctx.strokeStyle = '#f7db3c';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(LOGIC_W / 2 - 90, LOGIC_H / 2 - 26, 180, 52);
+          ctx.fillStyle = '#f7db3c';
+          ctx.font = 'bold 18px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('PAUSED', LOGIC_W / 2, LOGIC_H / 2);
+        }
+
+        // GAME OVER Banner
+        if (state === 'GAME_OVER') {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+          ctx.fillRect(LOGIC_W / 2 - 125, LOGIC_H / 2 - 38, 250, 76);
+          ctx.strokeStyle = '#e83b3b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(LOGIC_W / 2 - 125, LOGIC_H / 2 - 38, 250, 76);
+          ctx.fillStyle = '#e83b3b';
+          ctx.font = 'bold 20px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('GAME OVER', LOGIC_W / 2, LOGIC_H / 2 - 10);
+          ctx.fillStyle = '#f7db3c';
+          ctx.font = 'bold 12px "Courier New", monospace';
+          ctx.fillText('PRESS START OR SPACE', LOGIC_W / 2, LOGIC_H / 2 + 16);
+        }
+      }
+
+      /* =======================================================================
+         10. CONTROLS, CONSOLE BUTTONS & RESPONSIVE CANVAS
+         ======================================================================= */
+      function setDirection(dirName) {
+        if (state === 'TITLE' || state === 'GAME_OVER') return;
+        pac.nextDir = dirName;
+      }
+
+      function updatePauseButton() {
+        btnPause.classList.toggle('active-toggle', paused);
+        btnPause.querySelector('.sub').textContent = paused ? 'PAUSED' : 'KEY P';
+      }
+
+      function handleStart() {
+        audio.ensure();
+        startNewGame();
+      }
+
+      function handleSelect() {
+        audio.ensure();
+        audio.playSelectClick();
+        selectedStartLevel = (selectedStartLevel + 1) % FRUITS.length;
+        const f = FRUITS[selectedStartLevel];
+        showToast(`START LEVEL: ${f.name} (${f.pts} PTS)`);
+        if (state !== 'TITLE') {
+          state = 'TITLE';
+          audio.stopSiren();
+        }
+      }
+
+      function handleOption() {
+        crtEnabled = !crtEnabled;
+        crtOverlay.classList.toggle('off', !crtEnabled);
+        btnOption.classList.toggle('active-toggle', crtEnabled);
+        btnOption.querySelector('.sub').textContent = crtEnabled ? 'CRT: ON' : 'CRT: OFF';
+        showToast(crtEnabled ? 'CRT SCANLINES: ON' : 'CRT SCANLINES: OFF');
+      }
+
+      function handleSound() {
+        const nextMuted = !audio.muted;
+        audio.setMuted(nextMuted);
+        btnSound.classList.toggle('active-toggle', !nextMuted);
+        btnSound.querySelector('.sub').textContent = nextMuted ? 'MUTED' : 'ON';
+        showToast(nextMuted ? 'POKEY AUDIO: MUTED' : 'POKEY AUDIO: ON');
+      }
+
+      function handlePause() {
+        if (state === 'PLAYING' || state === 'READY') {
+          paused = !paused;
+          updatePauseButton();
+          showToast(paused ? 'GAME PAUSED' : 'RESUMED');
+        }
+      }
+
+      function handleSaveHtml() {
+        try {
+          const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'atari-800xl-pacman-pwa.html';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('SAVED atari-800xl-pacman-pwa.html');
+        } catch (err) {
+          showToast('SAVE FAILED');
+        }
+      }
+
+      btnStart.addEventListener('click', handleStart);
+      btnSelect.addEventListener('click', handleSelect);
+      btnOption.addEventListener('click', handleOption);
+      btnSound.addEventListener('click', handleSound);
+      btnPause.addEventListener('click', handlePause);
+      btnSave.addEventListener('click', handleSaveHtml);
+      btnFireStart.addEventListener('click', () => {
+        if (state === 'TITLE' || state === 'GAME_OVER') handleStart();
+        else handlePause();
+      });
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+          e.preventDefault();
+        }
+        if (k === 'arrowup' || k === 'w') setDirection('UP');
+        else if (k === 'arrowdown' || k === 's' && state === 'PLAYING') setDirection('DOWN');
+        else if (k === 'arrowleft' || k === 'a') setDirection('LEFT');
+        else if (k === 'arrowright' || k === 'd') setDirection('RIGHT');
+        else if (k === ' ' || k === 'enter') {
+          if (state === 'TITLE' || state === 'GAME_OVER') handleStart();
+        } else if (k === 's' && state !== 'PLAYING') {
+          handleSelect();
+        } else if (k === 'o') {
+          handleOption();
+        } else if (k === 'p') {
+          handlePause();
+        } else if (k === 'm') {
+          handleSound();
+        }
+      });
+
+      // On-Screen CX40 D-Pad Controls
+      document.querySelectorAll('.dpad-btn').forEach((btn) => {
+        const dir = btn.dataset.dir;
+        const trigger = (e) => {
+          e.preventDefault();
+          audio.ensure();
+          btn.classList.add('active');
+          setDirection(dir);
+        };
+        const release = () => btn.classList.remove('active');
+        btn.addEventListener('pointerdown', trigger);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointerleave', release);
+        btn.addEventListener('pointercancel', release);
+      });
+
+      // Touch Swipe Gestures on CRT Screen
+      let touchStartX = 0;
+      let touchStartY = 0;
+      const crtScreen = document.getElementById('crtScreen');
+
+      crtScreen.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      crtScreen.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (Math.hypot(dx, dy) > 22) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            setDirection(dx > 0 ? 'RIGHT' : 'LEFT');
+          } else {
+            setDirection(dy > 0 ? 'DOWN' : 'UP');
+          }
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      // Responsive Canvas Sizing (maintaining crisp 560x420 internal coordinate space)
+      function resizeCanvas() {
+        canvas.width = LOGIC_W;
+        canvas.height = LOGIC_H;
+        render();
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      /* =======================================================================
+         11. BOOTSTRAP & ANIMATION LOOP
+         ======================================================================= */
+      let lastTime = 0;
+      function gameLoop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = () => {
+        initPWA();
+        buildMaze();
+        resetEntities();
+        resizeCanvas();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>

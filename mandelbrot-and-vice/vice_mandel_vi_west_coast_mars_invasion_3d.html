@@ -1,0 +1,2777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090414" />
+  <meta name="description" content="VICE MANDEL VI: WEST-COAST MARS INVASION 3D — Self-contained WebGL2 open-world West-Coast neon metropolis fused with an endless 3D Mandelbulb + Reaction-Diffusion cosmos and Mars Attacks! ego-shooter." />
+  <title>VICE MANDEL VI: WEST-COAST MARS INVASION 3D</title>
+  <style>
+    /* =========================================================================
+       1. VICE / WEST-COAST NEON OBSIDIAN DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --obsidian: #080312;
+      --glass-bg: rgba(10, 5, 24, 0.68);
+      --glass-strong: rgba(8, 4, 20, 0.90);
+      --glass-border: rgba(255, 110, 199, 0.24);
+      --glass-border-cyan: rgba(46, 242, 226, 0.45);
+      --text-primary: #fff8fc;
+      --text-secondary: #c4b0dc;
+      --text-muted: #7c689c;
+      --vice-pink: #ff2ea6;
+      --vice-cyan: #2ef2e2;
+      --vice-gold: #ffd166;
+      --vice-orange: #ff7b3a;
+      --martian-lime: #39ff14;
+      --police-red: #ff2a4b;
+      --police-blue: #2d7dff;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 50px rgba(0, 0, 0, 0.82);
+      --font-display: Impact, "Arial Black", "Trebuchet MS", sans-serif;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    #gl-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; cursor: crosshair; touch-action: none;
+    }
+
+    /* =========================================================================
+       2. FIRST-PERSON LOWRIDER HOVER-COUPE HOOD & RETICLE OVERLAY
+       ========================================================================= */
+    #hood-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+
+    #reticle {
+      position: fixed; left: 50%; top: 50%;
+      width: 54px; height: 54px;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 12;
+      transition: transform 0.06s ease-out;
+    }
+    #reticle.locked { filter: drop-shadow(0 0 10px var(--martian-lime)); }
+
+    body.hud-hidden .hud-layer,
+    body.hud-hidden #hood-canvas,
+    body.hud-hidden #reticle {
+      opacity: 0 !important; pointer-events: none !important;
+    }
+
+    .hud-layer { transition: opacity 0.3s ease, transform 0.3s ease; }
+
+    /* =========================================================================
+       3. GTA-6 STYLE TOP-RIGHT CRIMINAL PROFILE (STARS, CASH, ARMOR, RADIO)
+       ========================================================================= */
+    .gta-top-right {
+      position: fixed; top: 14px; right: 16px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+      pointer-events: none;
+    }
+    .gta-top-right > * { pointer-events: auto; }
+
+    .wanted-stars {
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+    .star {
+      font-size: 1.15rem; line-height: 1;
+      color: rgba(255, 255, 255, 0.16);
+      transition: all 0.2s ease;
+    }
+    .star.lit {
+      color: var(--vice-gold);
+      text-shadow: 0 0 12px var(--vice-gold), 0 0 22px var(--vice-pink);
+      transform: scale(1.1);
+    }
+    .star.flash {
+      animation: starPulse 0.45s ease-in-out infinite alternate;
+    }
+    @keyframes starPulse {
+      from { color: var(--police-red); text-shadow: 0 0 14px var(--police-red); }
+      to   { color: var(--police-blue); text-shadow: 0 0 14px var(--police-blue); }
+    }
+
+    .cash-display {
+      font-family: var(--font-display);
+      font-size: 1.65rem; letter-spacing: 0.05em;
+      color: #4ade80;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 18px rgba(74, 222, 128, 0.45);
+      line-height: 1;
+    }
+
+    .profile-card {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 9px 13px; min-width: 224px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .bar-row { display: flex; flex-direction: column; gap: 3px; }
+    .bar-meta {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 0.65rem;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-secondary);
+    }
+    .bar-track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.1s linear; }
+    #bar-hull  { background: linear-gradient(90deg, #ff2a4b, #4ade80); width: 100%; }
+    #bar-armor { background: linear-gradient(90deg, #38bdf8, #2ef2e2); width: 100%; }
+    #bar-nitro { background: linear-gradient(90deg, #ff7b3a, #ff2ea6); width: 100%; }
+
+    .radio-ticker {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 11px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border-cyan);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      cursor: pointer;
+    }
+    .radio-ticker:hover { border-color: var(--vice-pink); }
+    .radio-name {
+      font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700;
+      color: var(--vice-cyan); letter-spacing: 0.06em; white-space: nowrap;
+    }
+    #fft-canvas { width: 64px; height: 18px; display: block; border-radius: 3px; }
+
+    .quick-pills {
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    /* =========================================================================
+       4. TOP-LEFT MISSION / EVENT FEED & MARS ATTACKS! COMM-ALERT
+       ========================================================================= */
+    .gta-top-left {
+      position: fixed; top: 14px; left: 16px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none; max-width: 310px;
+    }
+    .gta-top-left > * { pointer-events: auto; }
+
+    .brand-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      width: fit-content;
+    }
+    .brand-title {
+      font-family: var(--font-display); font-size: 0.92rem; letter-spacing: 0.1em;
+      background: linear-gradient(90deg, var(--vice-gold), var(--vice-pink), var(--vice-cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .alt-badge {
+      font-family: var(--font-mono); font-size: 0.68rem; color: var(--vice-cyan);
+      padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    #event-feed {
+      display: flex; flex-direction: column; gap: 4px;
+      pointer-events: none;
+    }
+    .feed-msg {
+      padding: 6px 11px; border-radius: var(--radius-sm);
+      background: rgba(8, 4, 20, 0.78);
+      border-left: 3px solid var(--vice-cyan);
+      font-family: var(--font-mono); font-size: 0.7rem; color: #f6efff;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      animation: fadeSlide 0.25s ease-out;
+    }
+    .feed-msg.gold { border-left-color: var(--vice-gold); color: #fff3c4; }
+    .feed-msg.lime { border-left-color: var(--martian-lime); color: #d4ffda; }
+    .feed-msg.pink { border-left-color: var(--vice-pink); color: #ffd4ec; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(-14px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    #comm-alert {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      background: rgba(4, 24, 10, 0.90);
+      border: 2px solid var(--martian-lime);
+      border-radius: var(--radius-md);
+      box-shadow: 0 0 26px rgba(57, 255, 20, 0.42);
+      transform: translateX(-140%); opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+      pointer-events: none;
+    }
+    #comm-alert.show { transform: translateX(0); opacity: 1; }
+    #martian-canvas {
+      width: 56px; height: 56px; border-radius: 8px;
+      background: #021206; border: 1px solid rgba(57, 255, 20, 0.5); flex-shrink: 0;
+    }
+    .comm-text h3 {
+      font-family: var(--font-mono); font-size: 0.84rem;
+      color: var(--martian-lime); letter-spacing: 0.08em;
+      text-shadow: 0 0 8px var(--martian-lime);
+    }
+    .comm-text p { font-size: 0.66rem; color: #c7ffd0; margin-top: 2px; font-family: var(--font-mono); }
+
+    /* =========================================================================
+       5. BOTTOM-LEFT GTA GPS MINIMAP & BOTTOM-CENTER WEAPON DOCK
+       ========================================================================= */
+    .gta-bottom-left {
+      position: fixed; bottom: 16px; left: 16px; z-index: 20;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .minimap-frame {
+      padding: 5px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(46, 242, 226, 0.42);
+      border-radius: 14px;
+      box-shadow: 0 0 24px rgba(46, 242, 226, 0.16), var(--shadow-luxury);
+    }
+    #minimap-canvas { width: 148px; height: 112px; display: block; border-radius: 9px; }
+
+    .weapon-dock {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+    .wep-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-size: 0.7rem; font-weight: 600; cursor: pointer;
+      transition: all 0.14s ease; white-space: nowrap;
+    }
+    .wep-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+    .wep-btn.active {
+      background: rgba(46, 242, 226, 0.22);
+      border-color: var(--vice-cyan); color: #fff;
+      box-shadow: 0 0 12px rgba(46, 242, 226, 0.35);
+    }
+    .wep-btn.w2.active { background: rgba(255, 209, 102, 0.24); border-color: var(--vice-gold); }
+    .wep-btn.w3.active { background: rgba(255, 46, 166, 0.26); border-color: var(--vice-pink); }
+    .wep-key {
+      font-family: var(--font-mono); font-size: 0.62rem;
+      padding: 1px 5px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.14); color: #fff;
+    }
+
+    /* =========================================================================
+       6. BUTTONS & COLLAPSIBLE STUDIO / RADIO DRAWER
+       ========================================================================= */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 10px; border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-secondary);
+      font-family: var(--font-sans); font-size: 0.7rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: var(--vice-cyan); }
+    .btn.active { background: rgba(46, 242, 226, 0.22); border-color: var(--vice-cyan); color: #fff; }
+    .btn-gold { background: rgba(255, 209, 102, 0.16); border-color: rgba(255, 209, 102, 0.45); color: #fff0c2; }
+    .btn-rect { border-radius: var(--radius-sm); padding: 6px 8px; }
+
+    .studio-drawer {
+      position: fixed; top: 14px; right: 16px; bottom: 16px; width: 344px;
+      max-width: calc(100vw - 32px); z-index: 32;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .studio-drawer.collapsed { transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none; }
+
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 15px; border-bottom: 1px solid var(--glass-border);
+    }
+    .drawer-head h2 {
+      font-family: var(--font-display); font-size: 0.9rem; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--vice-gold);
+    }
+    .drawer-body {
+      flex: 1; overflow-y: auto; padding: 12px 15px 18px;
+      display: flex; flex-direction: column; gap: 13px;
+      scrollbar-width: thin; scrollbar-color: rgba(255, 46, 166, 0.4) transparent;
+    }
+    .section { display: flex; flex-direction: column; gap: 7px; padding-bottom: 11px; border-bottom: 1px solid rgba(255, 110, 199, 0.14); }
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+    .section-title { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--vice-cyan); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-meta { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); }
+    .slider-meta span { font-family: var(--font-mono); color: #fff; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 999px; background: rgba(255, 110, 199, 0.25); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 13px; height: 13px;
+      border-radius: 50%; background: var(--vice-gold); border: 2px solid #080312; cursor: pointer;
+    }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; color: var(--text-secondary); }
+    .switch { position: relative; display: inline-block; width: 34px; height: 18px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: rgba(255, 110, 199, 0.2); border: 1px solid var(--glass-border); cursor: pointer; transition: 0.2s;
+    }
+    .switch-track:before {
+      content: ""; position: absolute; width: 12px; height: 12px; left: 2px; bottom: 2px;
+      border-radius: 50%; background: #fff; transition: 0.2s;
+    }
+    input:checked + .switch-track { background: rgba(46, 242, 226, 0.35); border-color: var(--vice-cyan); }
+    input:checked + .switch-track:before { transform: translateX(16px); background: var(--vice-cyan); }
+
+    /* =========================================================================
+       7. GTA-6 / WEST-COAST NEON SPLASH OVERLAY & WASTED MODAL
+       ========================================================================= */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at center, rgba(24, 6, 42, 0.42) 0%, rgba(5, 2, 12, 0.82) 100%);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      transition: opacity 0.4s ease;
+    }
+    .modal-overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .splash-card {
+      max-width: 560px; width: 100%;
+      background: rgba(12, 5, 28, 0.86);
+      border: 1px solid rgba(255, 46, 166, 0.55);
+      border-radius: var(--radius-lg);
+      padding: 28px 26px;
+      box-shadow: 0 0 70px rgba(255, 46, 166, 0.3), 0 0 30px rgba(46, 242, 226, 0.2), var(--shadow-luxury);
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 13px;
+    }
+    .splash-tag {
+      font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--vice-cyan);
+    }
+    .splash-card h1 {
+      font-family: var(--font-display); font-size: 2.35rem; letter-spacing: 0.08em; line-height: 1.05;
+      background: linear-gradient(180deg, #fff6d6 0%, var(--vice-gold) 35%, var(--vice-pink) 75%, var(--vice-cyan) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 16px rgba(255, 46, 166, 0.45));
+    }
+    .splash-sub { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; }
+    .controls-grid {
+      width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+      text-align: left; font-size: 0.71rem; color: #e6dcf7;
+      background: rgba(255, 255, 255, 0.045); padding: 12px; border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 110, 199, 0.2);
+    }
+    .controls-grid b { color: var(--vice-gold); font-family: var(--font-mono); }
+
+    .btn-launch {
+      margin-top: 6px; padding: 13px 32px; font-size: 0.92rem; letter-spacing: 0.12em;
+      text-transform: uppercase; font-weight: 800; color: #080312;
+      background: linear-gradient(135deg, var(--vice-gold), var(--vice-pink), var(--vice-cyan));
+      border: none; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 0 30px rgba(255, 46, 166, 0.55);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-launch:hover { transform: scale(1.04); box-shadow: 0 0 42px rgba(46, 242, 226, 0.75); }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      display: none; position: fixed; bottom: 138px; left: 16px; right: 16px; z-index: 22;
+      justify-content: space-between; pointer-events: none;
+    }
+    .touch-btn {
+      pointer-events: auto; width: 58px; height: 58px; border-radius: 50%;
+      background: rgba(46, 242, 226, 0.24); border: 2px solid var(--vice-cyan);
+      color: #fff; font-weight: 800; font-size: 0.68rem;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .touch-btn.fire { background: rgba(255, 46, 166, 0.34); border-color: var(--vice-pink); width: 68px; height: 68px; }
+
+    #error-overlay {
+      position: fixed; inset: 0; z-index: 100; display: none;
+      align-items: center; justify-content: center; padding: 24px;
+      background: rgba(8, 3, 18, 0.96);
+    }
+    .error-card {
+      max-width: 540px; width: 100%; background: #140826;
+      border: 1px solid var(--police-red); border-radius: var(--radius-md); padding: 20px;
+    }
+    .error-card pre {
+      margin-top: 10px; background: #080312; padding: 12px; border-radius: 8px;
+      font-family: var(--font-mono); font-size: 0.72rem; color: #fda4af; white-space: pre-wrap;
+    }
+
+    @media (max-width: 860px) {
+      .hide-sm { display: none; }
+      .profile-card { min-width: 155px; padding: 7px 10px; }
+      #minimap-canvas { width: 112px; height: 86px; }
+      #touch-controls { display: flex; }
+      .wep-btn span.wep-name { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="VICE MANDEL VI: WEST-COAST MARS INVASION 3D"></canvas>
+  <canvas id="hood-canvas"></canvas>
+
+  <!-- Crosshair Reticle -->
+  <svg id="reticle" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(46,242,226,0.7)" stroke-width="1.5" stroke-dasharray="9 6" />
+    <circle cx="32" cy="32" r="3" fill="#ff2ea6" />
+    <line x1="32" y1="5" x2="32" y2="14" stroke="#ffd166" stroke-width="1.8" />
+    <line x1="32" y1="50" x2="32" y2="59" stroke="#ffd166" stroke-width="1.8" />
+    <line x1="5" y1="32" x2="14" y2="32" stroke="#ffd166" stroke-width="1.8" />
+    <line x1="50" y1="32" x2="59" y2="32" stroke="#ffd166" stroke-width="1.8" />
+  </svg>
+
+  <!-- Top-Left Brand, Altitude & Event Feed -->
+  <div class="gta-top-left hud-layer">
+    <div class="brand-pill">
+      <span class="brand-title">VICE MANDEL VI</span>
+      <span class="alt-badge" id="hud-alt">ALT 2m • BLVD</span>
+    </div>
+    <div id="comm-alert" role="status" aria-live="polite">
+      <canvas id="martian-canvas" width="112" height="112"></canvas>
+      <div class="comm-text">
+        <h3 id="comm-title">ACK! ACK! ACK!</h3>
+        <p id="comm-sub">MARTIAN SAUCER INBOUND</p>
+      </div>
+    </div>
+    <div id="event-feed"></div>
+  </div>
+
+  <!-- Top-Right Classic GTA Wanted Stars, Cash, Hull/Armor & Car Radio -->
+  <div class="gta-top-right hud-layer">
+    <div class="wanted-stars" id="wanted-stars" title="6-Star Wanted Level">
+      <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+      <span class="star">★</span><span class="star">★</span><span class="star">★</span>
+    </div>
+    <div class="cash-display" id="hud-cash">$0</div>
+    <div class="profile-card">
+      <div class="bar-row">
+        <div class="bar-meta"><span>Hull</span><span id="txt-hull">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-hull"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Armor</span><span id="txt-armor">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-armor"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Nitrous</span><span id="txt-nitro">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-nitro"></div></div>
+      </div>
+    </div>
+    <div class="radio-ticker" id="btn-next-radio" title="Click or press R to switch Car Radio Station">
+      <span class="radio-name" id="hud-radio">📻 WEST-COAST G-FUNK</span>
+      <canvas id="fft-canvas" width="128" height="36"></canvas>
+    </div>
+    <div class="quick-pills">
+      <button class="btn hide-sm" id="btn-ptr-lock" title="Lock Mouse for Full FPS Look">FPS Lock</button>
+      <button class="btn" id="btn-hud" title="Pure Cinema Mode (H)">H</button>
+      <button class="btn btn-gold" id="btn-studio" title="Open Studio & Radio (Tab)">Studio &amp; Radio</button>
+    </div>
+  </div>
+
+  <!-- Bottom-Left GTA GPS Minimap Radar -->
+  <div class="gta-bottom-left hud-layer">
+    <div class="minimap-frame" title="Vice Coast GPS Radar">
+      <canvas id="minimap-canvas" width="296" height="224"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom-Center 3-Weapon Dock -->
+  <nav class="weapon-dock hud-layer" aria-label="Weapons">
+    <button class="wep-btn active" data-wep="1"><span class="wep-key">1</span><span class="wep-name">Vice Plasma</span></button>
+    <button class="wep-btn w2" data-wep="2"><span class="wep-key">2</span><span class="wep-name">Bass Yodel</span></button>
+    <button class="wep-btn w3" data-wep="3"><span class="wep-key">3</span><span class="wep-name">Quantum Rail</span></button>
+    <button class="wep-btn" id="btn-bounce" title="West-Coast Lowrider Hydraulic Bounce (B)"><span class="wep-key">B</span><span class="wep-name">Bounce</span></button>
+  </nav>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls" class="hud-layer">
+    <button class="touch-btn" id="touch-fly">FLY</button>
+    <button class="touch-btn fire" id="touch-fire">FIRE</button>
+  </div>
+
+  <!-- Collapsible STUDIO & RADIO Drawer -->
+  <aside class="studio-drawer collapsed hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Studio &amp; Car Radio</h2>
+      <button class="btn" id="btn-close-studio" style="padding:4px 9px;">✕</button>
+    </div>
+    <div class="drawer-body">
+      <!-- 8 West-Coast & Psychedelic Radio Stations -->
+      <div class="section">
+        <div class="section-title">Car Radio (8 Procedural Stations • Key R)</div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-radio="0">1. West-Coast G-Funk</button>
+          <button class="btn btn-rect" data-radio="1">2. Vice Synthwave</button>
+          <button class="btn btn-rect" data-radio="2">3. L.A. Lo-Fi Beach</button>
+          <button class="btn btn-rect" data-radio="3">4. Goa Psytrance</button>
+          <button class="btn btn-rect" data-radio="4">5. Cyber Darksynth</button>
+          <button class="btn btn-rect" data-radio="5">6. Mars Theremin</button>
+          <button class="btn btn-rect" data-radio="6">7. West-Coast 808</button>
+          <button class="btn btn-rect" data-radio="7">8. Psybient Drift</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-vol">Radio &amp; SFX Volume</label><span id="v-vol">75%</span></div>
+          <input type="range" id="sl-vol" min="0" max="1" step="0.05" value="0.75" />
+        </div>
+      </div>
+
+      <!-- Time / Vibe Presets -->
+      <div class="section">
+        <div class="section-title">West-Coast Time &amp; Vibe</div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-vibe="0">Golden Sunset</button>
+          <button class="btn btn-rect" data-vibe="1">Vice Midnight</button>
+          <button class="btn btn-rect" data-vibe="2">DMT Overdrive</button>
+        </div>
+      </div>
+
+      <!-- Graphics & Psychedelic Optics -->
+      <div class="section">
+        <div class="section-title">Ultra Graphics &amp; Optics</div>
+        <div class="grid-3">
+          <button class="btn btn-rect" data-qual="0.65">0.65× Fast</button>
+          <button class="btn btn-rect active" data-qual="0.85">0.85× High</button>
+          <button class="btn btn-rect" data-qual="1.0">1.0× Ultra</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-bloom">HDR Neon Bloom</label><span id="v-bloom">0.95</span></div>
+          <input type="range" id="sl-bloom" min="0.0" max="1.6" step="0.05" value="0.95" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-rift">Mandel-Turing Rift</label><span id="v-rift">1.00</span></div>
+          <input type="range" id="sl-rift" min="0.2" max="1.8" step="0.05" value="1.00" />
+        </div>
+        <div class="grid-3" style="margin-top:2px;">
+          <button class="btn btn-rect active" data-kaleid="0">Kaleid Off</button>
+          <button class="btn btn-rect" data-kaleid="4">4× Acid</button>
+          <button class="btn btn-rect" data-kaleid="6">6× Acid</button>
+        </div>
+      </div>
+
+      <!-- Gameplay & Packaging -->
+      <div class="section">
+        <div class="section-title">Gameplay &amp; PWA</div>
+        <div class="toggle-row">
+          <span>Peaceful Cruise (No Police/Saucers)</span>
+          <label class="switch"><input type="checkbox" id="chk-peaceful" /><span class="switch-track"></span></label>
+        </div>
+        <div class="grid-2" style="margin-top:4px;">
+          <button class="btn btn-rect" id="btn-clear-heat">Clear Wanted</button>
+          <button class="btn btn-rect btn-gold" id="btn-save-pwa">Save PWA</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- GTA-6 / West-Coast Neon Splash Overlay -->
+  <div class="modal-overlay" id="splash-overlay">
+    <div class="splash-card">
+      <div class="splash-tag">WEST-COAST NEON METROPOLIS × 3D MANDELBULB COSMOS</div>
+      <h1>VICE MANDEL VI</h1>
+      <p class="splash-sub">
+        Cruise rain-soaked palm boulevards in your hydraulic Lowrider Hover-Coupe, snatch Heist Cash Crates, outrun 6-Star Vice Police, and blast straight into the living 3D Mandelbulb-Turing sky-rift to fight <em>Mars Attacks!</em> saucers.
+      </p>
+      <div class="controls-grid">
+        <div><b>WASD</b> Drive / Fly &nbsp; <b>Mouse</b> Look</div>
+        <div><b>SPACE / C</b> Ascend / Descend</div>
+        <div><b>Click / F</b> Fire &nbsp; <b>1 / 2 / 3</b> Weapons</div>
+        <div><b>SHIFT</b> Nitrous &nbsp; <b>B</b> Lowrider Bounce</div>
+        <div><b>R</b> Next Radio (8 Styles)</div>
+        <div><b>TAB</b> Studio &nbsp; <b>H</b> Cinema Mode</div>
+      </div>
+      <button class="btn-launch" id="btn-launch">CRUISE &amp; LAUNCH AUDIO</button>
+    </div>
+  </div>
+
+  <!-- Wasted / Busted Overlay -->
+  <div class="modal-overlay hidden" id="wasted-overlay">
+    <div class="splash-card">
+      <h1 style="background:linear-gradient(90deg,#ff2a4b,#ffd166);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">WASTED</h1>
+      <p class="splash-sub" id="wasted-stats">Your Lowrider Hover-Coupe was vaporized.</p>
+      <button class="btn-launch" id="btn-respawn">RESPAWN ON VICE BLVD</button>
+    </div>
+  </div>
+
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3 style="color:var(--police-red);">WebGL2 Initialization Notice</h3>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff2ea6"/><stop offset="50%" stop-color="#ffd166"/><stop offset="100%" stop-color="#080312"/></linearGradient></defs>
+            <rect width="512" height="512" rx="112" fill="#080312"/>
+            <circle cx="256" cy="240" r="145" fill="url(#g)"/>
+            <rect x="64" y="310" width="384" height="14" fill="#2ef2e2"/>
+            <ellipse cx="256" cy="170" rx="95" ry="26" fill="#cbd5e1" stroke="#39ff14" stroke-width="6"/>
+            <text x="256" y="420" text-anchor="middle" font-family="Impact,sans-serif" font-size="78" fill="#ffd166">VI</text>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          const manifest = {
+            name: "VICE MANDEL VI: WEST-COAST MARS INVASION 3D",
+            short_name: "Vice Mandel VI",
+            description: "West-Coast Neon Metropolis + Endless 3D Mandelbulb-Turing Cosmos & Mars Attacks! Shooter",
+            start_url: ".", display: "standalone",
+            background_color: "#080312", theme_color: "#080312",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. 8-STATION WEST-COAST & PSYCHEDELIC WEB AUDIO CAR RADIO + SFX
+         ========================================================================= */
+      const STATIONS = [
+        { name: "WEST-COAST G-FUNK",    bpm: 94,  id: "gfunk" },
+        { name: "VICE SUNSET SYNTH",    bpm: 116, id: "synthwave" },
+        { name: "L.A. LO-FI BEACH",     bpm: 82,  id: "lofi" },
+        { name: "GOA PSYTRANCE",        bpm: 138, id: "goa" },
+        { name: "CYBERPUNK DARKSYNTH",  bpm: 128, id: "darksynth" },
+        { name: "MARS SCI-FI THEREMIN", bpm: 114, id: "theremin" },
+        { name: "WEST-COAST 808 TRAP",  bpm: 140, id: "trap" },
+        { name: "PSYBIENT COSMIC DRIFT",bpm: 90,  id: "psybient" }
+      ];
+
+      class ViceRadioEngine {
+        constructor() {
+          this.ctx = null;
+          this.running = false;
+          this.stationIdx = 0;
+          this.volume = 0.75;
+          this.master = null; this.dry = null; this.fxSend = null;
+          this.analyser = null; this.fft = null;
+          this.stepIdx = 0; this.nextNote = 0; this.timerId = null;
+          this.bass = 0; this.mid = 0; this.treble = 0;
+        }
+
+        start() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this._buildBus();
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          if (this.running) return;
+          this.running = true;
+          this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.12);
+          this.nextNote = this.ctx.currentTime + 0.05;
+          this.timerId = setInterval(() => this._schedule(), 25);
+        }
+
+        setStation(idx) {
+          this.stationIdx = (idx + STATIONS.length) % STATIONS.length;
+          this.stepIdx = 0;
+          document.getElementById("hud-radio").textContent = "📻 " + STATIONS[this.stationIdx].name;
+          document.querySelectorAll("[data-radio]").forEach((b) =>
+            b.classList.toggle("active", parseInt(b.dataset.radio, 10) === this.stationIdx)
+          );
+          if (!this.running) this.start();
+        }
+
+        setVolume(v) {
+          this.volume = v;
+          if (this.master && this.running) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
+        }
+
+        _buildBus() {
+          const ctx = this.ctx;
+          this.master = ctx.createGain(); this.master.gain.value = 0;
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -13; comp.ratio.value = 6;
+
+          this.analyser = ctx.createAnalyser();
+          this.analyser.fftSize = 256; this.analyser.smoothingTimeConstant = 0.76;
+          this.fft = new Uint8Array(this.analyser.frequencyBinCount);
+
+          this.fxSend = ctx.createGain(); this.fxSend.gain.value = 0.32;
+          const dL = ctx.createDelay(1.0); dL.delayTime.value = 0.31;
+          const dR = ctx.createDelay(1.0); dR.delayTime.value = 0.46;
+          const fbL = ctx.createGain(); fbL.gain.value = 0.36;
+          const fbR = ctx.createGain(); fbR.gain.value = 0.36;
+          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+          this.fxSend.connect(dL); dL.connect(fbL); fbL.connect(lp); lp.connect(dR); dR.connect(fbR); fbR.connect(dL);
+          dL.connect(comp); dR.connect(comp);
+
+          this.dry = ctx.createGain(); this.dry.connect(comp);
+          comp.connect(this.master); this.master.connect(this.analyser); this.analyser.connect(ctx.destination);
+        }
+
+        _schedule() {
+          if (!this.running || !this.ctx) return;
+          const st = STATIONS[this.stationIdx];
+          const stepDur = (60 / st.bpm) / 4;
+          while (this.nextNote < this.ctx.currentTime + 0.12) {
+            this._triggerStep(st.id, this.stepIdx, this.nextNote, stepDur);
+            this.nextNote += stepDur;
+            this.stepIdx = (this.stepIdx + 1) % 64;
+          }
+        }
+
+        _kick(t, amp = 0.75, f0 = 155, f1 = 38, dur = 0.18) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + 0.09);
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        _snare(t, amp = 0.28, dur = 0.15) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+          o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(98, t + 0.07);
+          f.type = "highpass"; f.frequency.value = 280;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(f); f.connect(g); g.connect(this.dry); g.connect(this.fxSend); o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        _hat(t, amp = 0.055, dur = 0.035) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+          o.type = "square"; o.frequency.setValueAtTime(6600 + Math.random() * 1400, t);
+          f.type = "highpass"; f.frequency.value = 5200;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+          o.connect(f); f.connect(g); g.connect(this.dry); o.start(t); o.stop(t + dur + 0.01);
+        }
+
+        _tone(t, freq, type, dur, amp, cut = 1400, q = 2.0, fx = false, glideTo = 0) {
+          const ctx = this.ctx, o = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(freq, t);
+          if (glideTo > 0) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur * 0.7);
+          flt.type = "lowpass"; flt.frequency.setValueAtTime(cut, t);
+          flt.frequency.exponentialRampToValueAtTime(Math.max(140, cut * 0.35), t + dur);
+          flt.Q.value = q;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(flt); flt.connect(g); g.connect(this.dry);
+          if (fx) g.connect(this.fxSend);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        _triggerStep(id, s, t, dur) {
+          const gMinor = [98.0, 110.0, 116.54, 130.81, 146.83, 155.56, 174.61, 196.0];
+          const phryg  = [73.42, 77.78, 92.5, 98.0, 110.0, 116.54, 130.81, 146.83];
+
+          if (id === "gfunk") {
+            // 1. WEST-COAST G-FUNK (94 BPM): Boom-bap kick, crisp clap/snare, Moog sub, iconic high sine-worm lead!
+            if (s % 16 === 0 || s % 16 === 7 || s % 16 === 10) this._kick(t, 0.80, 145, 36, 0.22);
+            if (s % 8 === 4) this._snare(t, 0.34, 0.14);
+            if (s % 2 === 0) this._hat(t, s % 4 === 2 ? 0.065 : 0.035);
+            // Deep gliding Moog sub-bass
+            if (s % 16 === 0) this._tone(t, 49.0, "sawtooth", dur * 6, 0.34, 280, 2.2, false, 55.0);
+            if (s % 16 === 10) this._tone(t, 58.27, "sawtooth", dur * 5, 0.32, 300, 2.2, false, 49.0);
+            // Iconic West-Coast high-pitched gliding sine-worm whistle lead
+            const worm = [0, -1, -1, 2, -1, 3, 4, -1, 7, -1, 4, -1, 3, 2, -1, 0];
+            const wn = worm[s % 16];
+            if (wn >= 0) {
+              const f1 = gMinor[wn] * 8;
+              const f2 = gMinor[(wn + 1) % 8] * 8;
+              this._tone(t, f1, "sine", dur * 2.4, 0.11, 3600, 1.0, true, f2);
+            }
+            // Warm electric piano stab
+            if (s % 16 === 0 || s % 16 === 12) {
+              this._tone(t, 196.0, "triangle", dur * 3.5, 0.09, 950, 1.0, true);
+              this._tone(t, 233.08, "triangle", dur * 3.5, 0.08, 950, 1.0, true);
+              this._tone(t, 293.66, "triangle", dur * 3.5, 0.08, 950, 1.0, true);
+            }
+          } else if (id === "synthwave") {
+            if (s % 4 === 0) this._kick(t, 0.68, 145, 42);
+            if (s % 8 === 4) this._snare(t, 0.30, 0.18);
+            if (s % 2 === 0) this._hat(t, 0.04);
+            const roots = [55.0, 55.0, 65.41, 73.42];
+            if (s % 2 === 0) this._tone(t, roots[(s >> 4) % 4], "sawtooth", dur * 1.6, 0.24, 560, 2.0, false);
+            const arp = [0, 2, 4, 7, 4, 2, 5, 4];
+            this._tone(t, gMinor[arp[s % 8]] * 2, "triangle", dur * 1.3, 0.11, 2200, 1.5, true);
+          } else if (id === "lofi") {
+            if (s % 16 === 0 || s % 16 === 9) this._kick(t, 0.56, 120, 42, 0.16);
+            if (s % 8 === 4) this._snare(t, 0.22, 0.12);
+            if (s % 2 === 1) this._hat(t, 0.03);
+            if (s % 16 === 0 || s % 16 === 8) {
+              const base = s % 32 < 16 ? 196.0 : 174.61;
+              this._tone(t, base, "sine", dur * 7, 0.11, 720, 1.0, true);
+              this._tone(t, base * 1.2, "triangle", dur * 7, 0.08, 720, 1.0, true);
+              this._tone(t, base * 1.5, "sine", dur * 7, 0.08, 720, 1.0, true);
+            }
+          } else if (id === "goa") {
+            if (s % 4 === 0) this._kick(t, 0.74);
+            if (s % 4 !== 0) this._tone(t, s >= 48 ? 77.78 : 73.42, "sawtooth", dur * 0.85, 0.26, 680, 3.5);
+            const pat = [0, -1, 2, 1, 4, -1, 5, 2, 7, -1, 4, 2, 1, 0, -1, 6];
+            const n = pat[s % 16];
+            if (n >= 0) this._tone(t, phryg[n] * (s % 32 >= 16 ? 4 : 2), "sawtooth", dur * 1.4, 0.14, 2100, 10.0, true);
+            if (s % 2 === 1) this._hat(t, 0.05);
+          } else if (id === "darksynth") {
+            if (s % 4 === 0) this._kick(t, 0.78, 180, 36);
+            if (s % 8 === 4) this._snare(t, 0.34, 0.14);
+            this._tone(t, s % 16 < 12 ? 55.0 : 58.27, "sawtooth", dur * 0.8, 0.28, 1250, 5.5);
+            if (s % 4 === 2) this._tone(t, gMinor[(s >> 2) % 6] * 2, "square", dur * 1.2, 0.13, 1900, 6.0, true);
+          } else if (id === "theremin") {
+            if (s % 8 === 0) this._kick(t, 0.48, 120, 45);
+            if (s % 8 === 0 || s % 8 === 3) {
+              const ctx = this.ctx, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+              const notes = [587.33, 622.25, 739.99, 698.46, 554.37, 659.25];
+              o.type = "sine"; o.frequency.setValueAtTime(notes[(s >> 2) % 6], t);
+              o.frequency.exponentialRampToValueAtTime(notes[((s >> 2) + 1) % 6], t + dur * 3.2);
+              lfo.frequency.value = 6.8; lg.gain.value = 18; lfo.connect(lg); lg.connect(o.frequency);
+              g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, t + dur * 3.6);
+              o.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+              o.start(t); lfo.start(t); o.stop(t + dur * 3.8); lfo.stop(t + dur * 3.8);
+            }
+          } else if (id === "trap") {
+            // 7. WEST-COAST 808 BASS TRAP (140 BPM)
+            if (s % 16 === 0 || s % 16 === 10) this._kick(t, 0.86, 130, 34, 0.36);
+            if (s % 16 === 8) this._snare(t, 0.36, 0.14);
+            this._hat(t, (s % 4 === 3 || s % 16 === 14 || s % 16 === 15) ? 0.075 : 0.035, 0.025);
+            if (s % 16 === 0) this._tone(t, 49.0, "sine", dur * 8, 0.42, 180, 1.0, false, 36.7);
+            if (s % 8 === 0) this._tone(t, gMinor[(s >> 3) % 5] * 4, "sine", dur * 3.2, 0.10, 2400, 1.0, true);
+          } else {
+            // 8. PSYBIENT COSMIC DRIFT
+            if (s % 16 === 0) this._kick(t, 0.52, 110, 38);
+            if (s % 2 === 0) this._tone(t, gMinor[(s >> 1) % 8] * 2, "triangle", dur * 2.5, 0.10, 1500, 1.5, true);
+          }
+        }
+
+        // --- SYNTHESIZED GTA & MARS ATTACKS! SFX ---
+        sfxPlasma() { if (!this.running) return; this._tone(this.ctx.currentTime, 960, "sawtooth", 0.09, 0.14, 2400, 1.5, false, 180); }
+        sfxYodel() {
+          if (!this.running) return;
+          const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
+          o.type = "sine"; o.frequency.setValueAtTime(600, t); o.frequency.linearRampToValueAtTime(980, t + 0.12); o.frequency.linearRampToValueAtTime(520, t + 0.25);
+          lfo.frequency.value = 26; lg.gain.value = 95; lfo.connect(lg); lg.connect(o.frequency);
+          g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          o.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+          o.start(t); lfo.start(t); o.stop(t + 0.36); lfo.stop(t + 0.36);
+        }
+        sfxRailgun() { if (!this.running) return; this._kick(this.ctx.currentTime, 0.7, 420, 42, 0.28); this._tone(this.ctx.currentTime, 1800, "sawtooth", 0.22, 0.18, 3600, 3.0, true, 120); }
+        sfxExplosion() { if (!this.running) return; this._kick(this.ctx.currentTime, 0.78, 160, 24, 0.44); }
+        sfxHydraulic() {
+          if (!this.running) return;
+          const t = this.ctx.currentTime;
+          this._kick(t, 0.65, 110, 42, 0.16);
+          this._hat(t, 0.16, 0.18); // pneumatic hiss
+        }
+        sfxCash() {
+          if (!this.running) return;
+          const t = this.ctx.currentTime;
+          this._tone(t, 880, "sine", 0.14, 0.16, 4000, 1.0, true);
+          this._tone(t + 0.07, 1318.5, "sine", 0.22, 0.18, 4000, 1.0, true);
+        }
+        sfxRespray() {
+          if (!this.running) return;
+          const t = this.ctx.currentTime;
+          this._tone(t, 320, "triangle", 0.45, 0.18, 2800, 2.0, true, 1280);
+        }
+        sfxSirenChirp() {
+          if (!this.running) return;
+          const t = this.ctx.currentTime;
+          this._tone(t, 680, "sine", 0.16, 0.14, 2400, 1.0, false, 1280);
+        }
+        sfxAckAck() {
+          if (!this.running) return;
+          const now = this.ctx.currentTime;
+          [0, 0.15, 0.30].forEach((off) => {
+            const t = now + off, o = this.ctx.createOscillator(), bp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            o.type = "sawtooth"; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(210, t + 0.10);
+            bp.type = "bandpass"; bp.frequency.value = 1150; bp.Q.value = 5.5;
+            g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+            o.connect(bp); bp.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.13);
+          });
+        }
+
+        sampleFFT(time) {
+          if (this.running && this.analyser && this.fft) {
+            this.analyser.getByteFrequencyData(this.fft);
+            let b = 0, m = 0, tr = 0;
+            for (let i = 0; i < 8; i++) b += this.fft[i];
+            for (let i = 8; i < 36; i++) m += this.fft[i];
+            for (let i = 36; i < 96; i++) tr += this.fft[i];
+            this.bass += (b / (8 * 255) - this.bass) * 0.35;
+            this.mid += (m / (28 * 255) - this.mid) * 0.28;
+            this.treble += (tr / (60 * 255) - this.treble) * 0.25;
+          } else {
+            this.bass = 0.14 + 0.09 * Math.sin(time * 1.8);
+            this.mid = 0.12 + 0.08 * Math.sin(time * 2.5);
+            this.treble = 0.10 + 0.06 * Math.cos(time * 3.1);
+          }
+        }
+      }
+
+      const radio = new ViceRadioEngine();
+
+      /* =========================================================================
+         3. MINIMAL 3D MATRIX MATH
+         ========================================================================= */
+      function mat4Perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5), nf = 1.0 / (near - far);
+        out.fill(0); out[0] = f / aspect; out[5] = f;
+        out[10] = (far + near) * nf; out[11] = -1; out[14] = 2 * far * near * nf;
+        return out;
+      }
+      function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+        let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+        const zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+        let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+        const xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * ex + xy * ey + xz * ez);
+        out[13] = -(yx * ex + yy * ey + yz * ez);
+        out[14] = -(zx * ex + zy * ey + zz * ez);
+        out[15] = 1;
+        return out;
+      }
+      function mat4Multiply(out, a, b) {
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col*4], b1 = b[col*4+1], b2 = b[col*4+2], b3 = b[col*4+3];
+          out[col*4]   = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+          out[col*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+          out[col*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+          out[col*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+        }
+        return out;
+      }
+
+      /* =========================================================================
+         4. PROCEDURAL 3D GEOMETRY (BOX, PALM, SAUCER, POLICE CRUISER, SPHERE, RING)
+         ========================================================================= */
+      function buildUnitBox() {
+        // Unit box [x: -0.5..0.5, y: 0..1, z: -0.5..0.5]
+        const p = [
+          -0.5,0,0.5, 0.5,0,0.5, 0.5,1,0.5, -0.5,1,0.5,       // Front
+          0.5,0,-0.5, -0.5,0,-0.5, -0.5,1,-0.5, 0.5,1,-0.5,   // Back
+          -0.5,1,0.5, 0.5,1,0.5, 0.5,1,-0.5, -0.5,1,-0.5,     // Top
+          -0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5,     // Bottom
+          0.5,0,0.5, 0.5,0,-0.5, 0.5,1,-0.5, 0.5,1,0.5,       // Right
+          -0.5,0,-0.5, -0.5,0,0.5, -0.5,1,0.5, -0.5,1,-0.5    // Left
+        ];
+        const n = [
+          0,0,1, 0,0,1, 0,0,1, 0,0,1,
+          0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1,
+          0,1,0, 0,1,0, 0,1,0, 0,1,0,
+          0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0,
+          1,0,0, 1,0,0, 1,0,0, 1,0,0,
+          -1,0,0, -1,0,0, -1,0,0, -1,0,0
+        ];
+        const idx = [];
+        for (let f = 0; f < 6; f++) {
+          const b = f * 4;
+          idx.push(b, b+1, b+2, b, b+2, b+3);
+        }
+        return { positions: new Float32Array(p), normals: new Float32Array(n), indices: new Uint16Array(idx) };
+      }
+
+      // 3D California Palm Tree (curved trunk mat=0, lush drooping fronds mat=1)
+      function buildPalmGeometry() {
+        const pos = [], norm = [], mat = [], idx = [];
+        const rings = 6, segs = 6;
+        for (let r = 0; r <= rings; r++) {
+          const t = r / rings;
+          const y = t * 5.2;
+          const lean = Math.sin(t * 1.4) * 0.55;
+          const rad = 0.22 * (1 - t * 0.52);
+          for (let s = 0; s <= segs; s++) {
+            const a = (s / segs) * Math.PI * 2;
+            pos.push(lean + Math.cos(a) * rad, y, Math.sin(a) * rad);
+            norm.push(Math.cos(a), 0.1, Math.sin(a));
+            mat.push(0);
+          }
+        }
+        const st = segs + 1;
+        for (let r = 0; r < rings; r++) {
+          for (let s = 0; s < segs; s++) {
+            const a = r * st + s, b = a + 1, c = a + st, d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        // 7 Drooping Palm Fronds
+        const topX = Math.sin(1.4) * 0.55, topY = 5.15;
+        for (let f = 0; f < 7; f++) {
+          const ang = (f / 7) * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const rx = -sa, rz = ca;
+          const base = pos.length / 3;
+          pos.push(
+            topX, topY, 0,
+            topX + ca * 1.15 + rx * 0.34, topY + 0.42, sa * 1.15 + rz * 0.34,
+            topX + ca * 2.35, topY - 0.55, sa * 2.35,
+            topX + ca * 1.15 - rx * 0.34, topY + 0.42, sa * 1.15 - rz * 0.34
+          );
+          norm.push(0,1,0, 0,1,0, 0,1,0, 0,1,0);
+          mat.push(1, 1, 1, 1);
+          idx.push(base, base+1, base+2, base, base+2, base+3, base, base+2, base+1, base, base+3, base+2);
+        }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), mats: new Float32Array(mat), indices: new Uint16Array(idx) };
+      }
+
+      // 3D Mars Attacks! Flying Saucer
+      function buildSaucerGeometry() {
+        const pos = [], norm = [], mat = [], idx = [];
+        function addLathe(profile, segs, matId) {
+          const base = pos.length / 3;
+          for (let r = 0; r < profile.length; r++) {
+            const [rad, y, ny] = profile[r];
+            for (let s = 0; s <= segs; s++) {
+              const a = (s / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+              pos.push(ca * rad, y, sa * rad);
+              const nl = Math.hypot(ca, ny, sa) || 1;
+              norm.push(ca / nl, ny / nl, sa / nl); mat.push(matId);
+            }
+          }
+          const st = segs + 1;
+          for (let r = 0; r < profile.length - 1; r++)
+            for (let s = 0; s < segs; s++) { const a = base + r*st + s; idx.push(a, a+st, a+1, a+1, a+st, a+st+1); }
+        }
+        function addSph(cx, cy, cz, rx, ry, rz, segs, rings, matId) {
+          const base = pos.length / 3;
+          for (let y = 0; y <= rings; y++) {
+            const ph = (y / rings) * Math.PI;
+            for (let x = 0; x <= segs; x++) {
+              const th = (x / segs) * Math.PI * 2;
+              const nx = Math.sin(ph)*Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph)*Math.sin(th);
+              pos.push(cx + nx*rx, cy + ny*ry, cz + nz*rz); norm.push(nx, ny, nz); mat.push(matId);
+            }
+          }
+          const st = segs + 1;
+          for (let y = 0; y < rings; y++)
+            for (let x = 0; x < segs; x++) { const a = base + y*st + x; idx.push(a, a+st, a+1, a+1, a+st, a+st+1); }
+        }
+        addLathe([[0.01,-0.32,-1],[0.52,-0.28,-0.7],[1.05,-0.1, -0.3],[1.38,0,0],[1.05,0.14,0.4],[0.64,0.22,0.8],[0.01,0.24,1]], 18, 0);
+        for (let i = 0; i < 12; i++) { const a = (i/12)*Math.PI*2; addSph(Math.cos(a)*1.24, 0.02, Math.sin(a)*1.24, 0.08, 0.06, 0.08, 6, 4, 1); }
+        addSph(0, 0.42, 0, 0.34, 0.28, 0.34, 10, 7, 3); // Pink Martian Brain
+        addLathe([[0.64,0.20,0.2],[0.60,0.44,0.5],[0.42,0.66,0.8],[0.01,0.76,1]], 16, 2); // Glass Dome
+        addSph(0, -0.34, 0, 0.26, 0.12, 0.26, 8, 5, 4); // Emerald Emitter
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), mats: new Float32Array(mat), indices: new Uint16Array(idx) };
+      }
+
+      // 3D Vice Police Hover-Cruiser (mat: 0=dark hull, 1=red light, 2=blue light, 3=thruster cyan)
+      function buildCruiserGeometry() {
+        const pos = [], norm = [], mat = [], idx = [];
+        function addBox(cx, cy, cz, sx, sy, sz, m) {
+          const b = buildUnitBox(), base = pos.length / 3;
+          for (let i = 0; i < b.positions.length; i += 3) {
+            pos.push(cx + b.positions[i]*sx, cy + (b.positions[i+1]-0.5)*sy, cz + b.positions[i+2]*sz);
+            norm.push(b.normals[i], b.normals[i+1], b.normals[i+2]);
+            mat.push(m);
+          }
+          for (let i = 0; i < b.indices.length; i++) idx.push(base + b.indices[i]);
+        }
+        addBox(0, 0, 0, 1.35, 0.42, 2.7, 0);      // Sleek interceptor chassis
+        addBox(0, 0.32, -0.1, 0.95, 0.32, 1.25, 0); // Canopy
+        addBox(-0.28, 0.54, -0.05, 0.36, 0.12, 0.22, 1); // Red lightbar
+        addBox( 0.28, 0.54, -0.05, 0.36, 0.12, 0.22, 2); // Blue lightbar
+        addBox(-0.42, -0.05, -1.38, 0.26, 0.16, 0.12, 3); // Thruster L
+        addBox( 0.42, -0.05, -1.38, 0.26, 0.16, 0.12, 3); // Thruster R
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), mats: new Float32Array(mat), indices: new Uint16Array(idx) };
+      }
+
+      function buildUnitSphere(segs = 8, rings = 6) {
+        const pos = [], norm = [], idx = [];
+        for (let y = 0; y <= rings; y++) {
+          const ph = (y / rings) * Math.PI;
+          for (let x = 0; x <= segs; x++) {
+            const th = (x / segs) * Math.PI * 2;
+            const nx = Math.sin(ph)*Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph)*Math.sin(th);
+            pos.push(nx, ny, nz); norm.push(nx, ny, nz);
+          }
+        }
+        const st = segs + 1;
+        for (let y = 0; y < rings; y++)
+          for (let x = 0; x < segs; x++) { const a = y*st + x; idx.push(a, a+st, a+1, a+1, a+st, a+st+1); }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+      }
+
+      function buildTorusRing(segs = 20, tube = 6, R = 1.0, r = 0.14) {
+        const pos = [], norm = [], idx = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = (i/segs)*Math.PI*2, cu = Math.cos(u), su = Math.sin(u);
+          for (let j = 0; j <= tube; j++) {
+            const v = (j/tube)*Math.PI*2, cv = Math.cos(v), sv = Math.sin(v);
+            const rr = R + r*cv;
+            pos.push(cu*rr, su*rr, r*sv); norm.push(cu*cv, su*cv, sv);
+          }
+        }
+        const st = tube + 1;
+        for (let i = 0; i < segs; i++)
+          for (let j = 0; j < tube; j++) { const a = i*st + j; idx.push(a, a+st, a+1, a+1, a+st, a+st+1); }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+      }
+
+      /* =========================================================================
+         5. GLSL ES 3.00 SHADERS
+         ========================================================================= */
+      const VS_TRI = `#version 300 es
+      out vec2 vUv;
+      void main() {
+        vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+
+      const FS_TURING_SEED = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform float uZ, uRand;
+      float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      void main() {
+        vec3 p = vec3(vUv, uZ), cell = floor(p * 5.0), f = fract(p * 5.0) - 0.5;
+        float h = hash3(cell + uRand * 29.0);
+        float u = 1.0, v = 0.0;
+        if (h > 0.55 && length(f) < 0.34) { u = 0.5; v = 0.30 + hash3(p * 31.0) * 0.14; }
+        fragColor = vec4(u, v, 0.0, 1.0);
+      }`;
+
+      const FS_TURING_PDE = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler3D uVol;
+      uniform float uZ, uInvDim, uBass;
+      void main() {
+        vec3 uvw = vec3(vUv, uZ); float d = uInvDim;
+        vec2 c = texture(uVol, uvw).rg;
+        vec2 sum6 =
+          texture(uVol, uvw + vec3( d,0,0)).rg + texture(uVol, uvw + vec3(-d,0,0)).rg +
+          texture(uVol, uvw + vec3(0, d,0)).rg + texture(uVol, uvw + vec3(0,-d,0)).rg +
+          texture(uVol, uvw + vec3(0,0, d)).rg + texture(uVol, uvw + vec3(0,0,-d)).rg;
+        vec2 lap = sum6 * 0.16666667 - c;
+        float F = clamp(0.052 + uBass * 0.005, 0.02, 0.072);
+        const float k = 0.062;
+        float uvv = c.x * c.y * c.y;
+        fragColor = vec4(clamp(c.x + (0.21*lap.x - uvv + F*(1.0-c.x)), 0.0, 1.0),
+                         clamp(c.y + (0.105*lap.y + uvv - (F+k)*c.y), 0.0, 1.0), 0.0, 1.0);
+      }`;
+
+      // PASS 2A: West-Coast Sunset Sky + Altitude-Blended Endless 3D Mandelbulb-Turing Sky-Rift
+      const FS_SKY_RIFT = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv; out vec4 fragColor;
+
+      uniform sampler3D uTuring;
+      uniform vec3 uCamPos, uCamRight, uCamUp, uCamFwd;
+      uniform float uAspect, uTanHalfFov, uTime;
+      uniform int uVibe; // 0: Golden Sunset, 1: Vice Midnight, 2: DMT Overdrive
+      uniform float uRiftAmt, uBass, uMid;
+
+      mat2 rot2(float a) { float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+
+      vec3 psyPal(float t, int vibe) {
+        vec3 a = vibe == 0 ? vec3(0.58,0.36,0.46) : (vibe == 1 ? vec3(0.28,0.22,0.52) : vec3(0.52,0.50,0.52));
+        vec3 b = vec3(0.45, 0.42, 0.45);
+        vec3 d = vibe == 0 ? vec3(0.02,0.18,0.45) : (vibe == 1 ? vec3(0.62,0.22,0.38) : vec3(0.00,0.33,0.67));
+        return a + b * cos(6.2831853 * (t + d));
+      }
+
+      vec2 mandelbulbDE(vec3 p, float power) {
+        vec3 z = p; float dr = 1.0, r = 0.0, trap = 1e6;
+        for (int i = 0; i < 5; i++) {
+          r = length(z); if (r > 2.2) break;
+          trap = min(trap, r);
+          float th = acos(clamp(z.z / max(r, 1e-5), -1.0, 1.0));
+          float ph = atan(z.y, z.x);
+          dr = pow(r, power - 1.0) * power * dr + 1.0;
+          float zr = pow(r, power);
+          th *= power; ph *= power;
+          z = zr * vec3(sin(th)*cos(ph), sin(ph)*sin(th), cos(th)) + p;
+        }
+        return vec2(0.5 * log(max(r, 1e-5)) * r / max(dr, 1e-5), clamp(trap, 0.0, 1.5));
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+
+        // 1. Lush West-Coast California / Vice Sunset Sky Gradient
+        float elev = clamp(rd.y, -0.2, 1.0);
+        vec3 horCol, midCol, zenCol, sunCol;
+        if (uVibe == 0) {
+          horCol = vec3(1.00, 0.42, 0.24);
+          midCol = vec3(0.76, 0.14, 0.56);
+          zenCol = vec3(0.06, 0.03, 0.20);
+          sunCol = vec3(1.00, 0.86, 0.44);
+        } else if (uVibe == 1) {
+          horCol = vec3(0.28, 0.06, 0.42);
+          midCol = vec3(0.08, 0.08, 0.28);
+          zenCol = vec3(0.02, 0.01, 0.08);
+          sunCol = vec3(0.22, 0.94, 0.98);
+        } else {
+          horCol = vec3(0.95, 0.18, 0.68);
+          midCol = vec3(0.18, 0.85, 0.92);
+          zenCol = vec3(0.08, 0.02, 0.22);
+          sunCol = vec3(1.00, 0.95, 0.42);
+        }
+
+        vec3 sky = mix(horCol, midCol, smoothstep(0.0, 0.28, elev));
+        sky = mix(sky, zenCol, smoothstep(0.22, 0.78, elev));
+
+        // Giant Retro West-Coast Sunset Sun on the Western Horizon
+        vec3 sunDir = normalize(vec3(-0.72, 0.16, 0.67));
+        float sd = max(dot(rd, sunDir), 0.0);
+        float sunDisc = smoothstep(0.986, 0.989, sd);
+        // Classic horizontal scan-stripes on lower half of sun
+        float stripes = smoothstep(-0.02, 0.02, sin(rd.y * 190.0 - uTime * 1.2) + (rd.y - 0.14) * 14.0);
+        sky += sunCol * sunDisc * stripes * 2.2;
+        sky += sunCol * pow(sd, 16.0) * 0.65;
+
+        // 2. Altitude-Blended Endless 3D Mandelbulb-Turing Fractal Rift!
+        float altBlend = smoothstep(8.0, 42.0, uCamPos.y);
+        float riftMask = max(altBlend, smoothstep(0.18, 0.58, rd.y) * 0.78 * uRiftAmt);
+        if (uVibe == 2) riftMask = max(riftMask, 0.65);
+
+        if (riftMask > 0.02) {
+          vec3 ro = uCamPos * 0.06 + vec3(0.0, 0.0, uTime * 0.18);
+          float t = 0.35;
+          float glow = 0.0;
+          bool hit = false;
+          vec2 mb = vec2(0.0);
+          float tv = 0.0;
+          float pw = 8.0 + sin(uTime * 0.3) * 0.3 + uBass * 0.6;
+
+          for (int i = 0; i < 42; i++) {
+            vec3 p = ro + rd * t;
+            vec3 q = mod(p + 2.4, 4.8) - 2.4;
+            q.xz *= rot2(uTime * 0.12);
+            mb = mandelbulbDE(q * 0.78, pw);
+            tv = texture(uTuring, fract(p * 0.38)).g;
+            float d = mb.x / 0.78 - 0.08 * (tv - 0.25);
+            glow += exp(-abs(d) * 6.0) * (0.024 + tv * 0.045);
+            if (d < 0.006 * (1.0 + t * 0.2)) { hit = true; break; }
+            t += d * 0.85;
+            if (t > 14.0) break;
+          }
+
+          vec3 fracCol = psyPal(mb.y * 1.1 + uTime * 0.05 + uMid * 0.2, uVibe);
+          vec3 veinCol = psyPal(mb.y * 0.6 + 0.45 + uTime * 0.08, uVibe);
+          vec3 cosmos = fracCol * glow * (0.55 + uBass * 0.8);
+          if (hit) {
+            cosmos += fracCol * 0.55 + veinCol * smoothstep(0.16, 0.36, tv) * (1.1 + uBass * 1.4);
+          }
+          sky = mix(sky, sky * (1.0 - altBlend * 0.85) + cosmos, riftMask);
+        }
+
+        fragColor = vec4(sky, 1.0);
+      }`;
+
+      // PASS 2B: Rain-Soaked Wet Reflective West-Coast Boulevard + Shimmering Pacific Ocean
+      const VS_GROUND = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      uniform mat4 uViewProj;
+      uniform vec2 uCenter;
+      out vec3 vWorldPos;
+      void main() {
+        vec3 wp = vec3(aPos.x + uCenter.x, 0.0, aPos.z + uCenter.y);
+        vWorldPos = wp;
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_GROUND = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos; out vec4 fragColor;
+      uniform vec3 uCamPos;
+      uniform float uTime, uBass;
+      uniform int uVibe;
+
+      float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash2(i), hash2(i+vec2(1,0)), f.x), mix(hash2(i+vec2(0,1)), hash2(i+vec2(1,1)), f.x), f.y);
+      }
+
+      void main() {
+        vec3 V = normalize(uCamPos - vWorldPos);
+        float dist = length(uCamPos - vWorldPos);
+        float x = vWorldPos.x, z = vWorldPos.z;
+
+        vec3 sunCol = uVibe == 1 ? vec3(0.22, 0.94, 0.98) : vec3(1.0, 0.65, 0.32);
+        vec3 neonA = vec3(1.0, 0.18, 0.65);
+        vec3 neonB = vec3(0.16, 0.95, 0.92);
+
+        // Western Pacific Ocean Shoreline (x < -16.0)
+        if (x < -16.0) {
+          float wave = sin(x * 0.65 + uTime * 2.2) * cos(z * 0.28 - uTime * 1.4) * 0.18;
+          vec3 N = normalize(vec3(wave, 1.0, sin(z * 0.4 + uTime) * 0.12));
+          vec3 L = normalize(vec3(-0.72, 0.22, 0.67));
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), 48.0);
+          float foam = smoothstep(-19.5, -16.2, x + sin(z * 0.35 + uTime * 1.8) * 1.2);
+          vec3 water = mix(vec3(0.02, 0.08, 0.22), vec3(0.06, 0.22, 0.38), foam);
+          water += sunCol * spec * 2.4;
+          water += vec3(0.75, 0.95, 1.0) * foam * 0.45;
+          float fog = 1.0 - exp(-dist * 0.0075);
+          fragColor = vec4(mix(water, vec3(0.32, 0.12, 0.28), clamp(fog, 0.0, 0.92)), 1.0);
+          return;
+        }
+
+        // Beach Sand & Boardwalk (-16 <= x < -9.5)
+        if (x < -9.5) {
+          vec3 sand = vec3(0.26, 0.18, 0.20) * (0.85 + 0.15 * noise(vWorldPos.xz * 2.0));
+          if (x > -11.5) sand = vec3(0.18, 0.14, 0.24) + neonB * smoothstep(0.92, 0.99, sin(z * 1.2)) * 0.35;
+          float fog = 1.0 - exp(-dist * 0.0075);
+          fragColor = vec4(mix(sand, vec3(0.32, 0.12, 0.28), clamp(fog, 0.0, 0.92)), 1.0);
+          return;
+        }
+
+        // Rain-Soaked Wet Reflective Asphalt Boulevard & City Grid
+        float puddle = smoothstep(0.42, 0.68, noise(vWorldPos.xz * 0.16));
+        float micro = noise(vWorldPos.xz * 3.5);
+        vec3 asphalt = vec3(0.032, 0.028, 0.048) * (0.8 + 0.4 * micro);
+
+        // Glowing Highway Lane Stripes along main Vice Blvd (-8.5 < x < 8.5)
+        float roadMask = smoothstep(9.0, 8.2, abs(x));
+        float centerDash = smoothstep(0.14, 0.04, abs(x)) * step(0.35, fract(z * 0.16));
+        float sideEdge = smoothstep(0.18, 0.05, abs(abs(x) - 7.8));
+        vec3 markings = vec3(1.0, 0.82, 0.22) * centerDash * 1.4 + neonB * sideEdge * (1.2 + uBass * 0.8);
+
+        // Shimmering Wet Puddle Reflections of Sunset & Neon City
+        vec3 L = normalize(vec3(-0.72, 0.22, 0.67));
+        vec3 H = normalize(L + V);
+        float spec = pow(max(dot(vec3(0,1,0), H), 0.0), mix(16.0, 72.0, puddle));
+        float neonRefl = (0.5 + 0.5 * sin(z * 0.25 + uTime * 0.6)) * puddle;
+        vec3 reflCol = mix(neonA, neonB, sin(x * 0.22 + z * 0.08) * 0.5 + 0.5);
+
+        vec3 col = asphalt + markings * roadMask;
+        col += sunCol * spec * (0.35 + puddle * 1.2);
+        col += reflCol * neonRefl * (0.32 + uBass * 0.45);
+
+        float fog = 1.0 - exp(-dist * 0.0072);
+        vec3 fogC = uVibe == 1 ? vec3(0.12, 0.04, 0.22) : vec3(0.42, 0.14, 0.30);
+        col = mix(col, fogC, clamp(fog, 0.0, 0.94));
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // PASS 2C: Hardware-Instanced 3D Vice Skyscrapers
+      const VS_BLDG = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in vec4 aInstPosH;  // x, z, height, width
+      layout(location = 3) in vec4 aInstStyle; // colorSeed, neonHue, depth, 0
+
+      uniform mat4 uViewProj;
+      out vec3 vWorldPos;
+      out vec3 vLocalPos;
+      out vec3 vNormal;
+      out vec4 vStyle;
+      out float vHeight;
+
+      void main() {
+        vec3 wp = vec3(
+          aInstPosH.x + aPos.x * aInstPosH.w,
+          aPos.y * aInstPosH.z,
+          aInstPosH.y + aPos.z * aInstStyle.z
+        );
+        vWorldPos = wp;
+        vLocalPos = aPos;
+        vNormal = aNorm;
+        vStyle = aInstStyle;
+        vHeight = aInstPosH.z;
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_BLDG = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos; in vec3 vLocalPos; in vec3 vNormal; in vec4 vStyle; in float vHeight;
+      out vec4 fragColor;
+      uniform vec3 uCamPos;
+      uniform float uTime, uBass;
+      uniform int uVibe;
+
+      float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 L = normalize(vec3(-0.72, 0.26, 0.67));
+        float diff = max(dot(N, L), 0.0);
+
+        // Art-Deco dark glass base
+        vec3 wall = vec3(0.05, 0.04, 0.09) * (0.4 + diff * 0.9);
+        vec3 neonCol = vStyle.y < 0.33 ? vec3(1.0, 0.16, 0.66) : (vStyle.y < 0.66 ? vec3(0.14, 0.96, 0.92) : vec3(1.0, 0.78, 0.22));
+
+        // Procedural Lit Window Matrix on vertical faces
+        if (abs(N.y) < 0.5) {
+          vec2 wUv = vec2((abs(N.x) > 0.5 ? vWorldPos.z : vWorldPos.x) * 0.85, vWorldPos.y * 0.72);
+          vec2 cell = floor(wUv), f = fract(wUv);
+          float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.78);
+          float lit = step(0.46, hash2(cell + vStyle.x * 19.0));
+          vec3 winCol = mix(vec3(1.0, 0.86, 0.55), neonCol, step(0.75, hash2(cell * 1.7)));
+          wall += winCol * win * lit * 1.25;
+
+          // Neon vertical corner trim & rooftop crown
+          float crown = smoothstep(0.965, 0.995, vLocalPos.y);
+          float edge = smoothstep(0.46, 0.495, max(abs(vLocalPos.x), abs(vLocalPos.z)));
+          wall += neonCol * (crown * 2.2 + edge * 0.85) * (1.0 + uBass * 0.65);
+        } else {
+          wall += neonCol * smoothstep(0.42, 0.49, max(abs(vLocalPos.x), abs(vLocalPos.z))) * 1.8;
+        }
+
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-dist * 0.0072);
+        vec3 fogC = uVibe == 1 ? vec3(0.12, 0.04, 0.22) : vec3(0.42, 0.14, 0.30);
+        fragColor = vec4(mix(wall, fogC, clamp(fog, 0.0, 0.94)), 1.0);
+      }`;
+
+      // PASS 2D: Hardware-Instanced Swaying 3D California Palm Trees
+      const VS_PALM = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in float aMat;
+      layout(location = 3) in vec4 aInst; // x, z, scale, phase
+
+      uniform mat4 uViewProj;
+      uniform float uTime;
+      out vec3 vNormal; out vec3 vWorldPos; out float vMat;
+
+      void main() {
+        float c = cos(aInst.w), s = sin(aInst.w);
+        vec3 p = aPos * aInst.z;
+        float sway = sin(uTime * 1.6 + aInst.w) * 0.22 * (aPos.y / 5.2);
+        p.x += sway;
+        vec3 wp = vec3(aInst.x + p.x*c - p.z*s, p.y, aInst.y + p.x*s + p.z*c);
+        vWorldPos = wp;
+        vNormal = normalize(vec3(aNorm.x*c - aNorm.z*s, aNorm.y, aNorm.x*s + aNorm.z*c));
+        vMat = aMat;
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_PALM = `#version 300 es
+      precision highp float;
+      in vec3 vNormal; in vec3 vWorldPos; in float vMat;
+      out vec4 fragColor;
+      uniform vec3 uCamPos; uniform int uVibe;
+      void main() {
+        vec3 L = normalize(vec3(-0.72, 0.35, 0.67));
+        float diff = max(dot(normalize(vNormal), L), 0.0);
+        vec3 col = vMat < 0.5 ? vec3(0.22, 0.13, 0.10) * (0.4 + diff * 0.8)
+                              : vec3(0.06, 0.34, 0.20) * (0.45 + diff * 0.85) + vec3(0.15, 0.85, 0.72) * 0.14;
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-dist * 0.0072);
+        vec3 fogC = uVibe == 1 ? vec3(0.12, 0.04, 0.22) : vec3(0.42, 0.14, 0.30);
+        fragColor = vec4(mix(col, fogC, clamp(fog, 0.0, 0.94)), 1.0);
+      }`;
+
+      // PASS 2E: Dynamic 3D Entity Shader (Mars Attacks! Saucers & Police Hover-Cruisers)
+      const VS_ENTITY = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in float aMat;
+      uniform mat4 uViewProj;
+      uniform vec3 uPos, uRot;
+      uniform float uScale;
+      out vec3 vWorldPos; out vec3 vNormal; out float vMat;
+      mat3 rY(float a){float c=cos(a),s=sin(a);return mat3(c,0,s,0,1,0,-s,0,c);}
+      mat3 rX(float a){float c=cos(a),s=sin(a);return mat3(1,0,0,0,c,-s,0,s,c);}
+      mat3 rZ(float a){float c=cos(a),s=sin(a);return mat3(c,-s,0,s,c,0,0,0,1);}
+      void main() {
+        mat3 R = rZ(uRot.z) * rX(uRot.x) * rY(uRot.y);
+        vec3 wp = uPos + R * (aPos * uScale);
+        vWorldPos = wp; vNormal = normalize(R * aNorm); vMat = aMat;
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_ENTITY = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos; in vec3 vNormal; in float vMat;
+      out vec4 fragColor;
+      uniform vec3 uCamPos;
+      uniform float uTime, uHitFlash;
+      uniform int uKind; // 0: Martian Saucer, 1: Vice Police Hover-Cruiser
+
+      void main() {
+        vec3 N = normalize(vNormal), V = normalize(uCamPos - vWorldPos);
+        vec3 L = normalize(vec3(-0.6, 0.8, 0.5)), H = normalize(L + V);
+        float diff = max(dot(N, L), 0.0);
+        float spec = pow(max(dot(N, H), 0.0), 42.0);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+        vec3 col;
+
+        if (uKind == 0) {
+          // Mars Attacks! Saucer
+          if (vMat < 0.5) col = vec3(0.60,0.68,0.78)*(0.3+diff*0.7) + vec3(1.0)*spec*1.4 + vec3(0.2,0.9,1.0)*fres*0.6;
+          else if (vMat < 1.5) col = mix(vec3(0.2,1.0,0.2), vec3(1.0,0.2,0.85), 0.5+0.5*sin(uTime*12.0+vWorldPos.x*4.0)) * 2.4;
+          else if (vMat < 2.5) col = vec3(0.18,0.95,0.98)*(0.35+fres*1.6) + vec3(1.0)*spec*1.5;
+          else if (vMat < 3.5) col = vec3(1.0,0.32,0.68)*(0.6+diff*0.7);
+          else col = vec3(0.22,1.0,0.12) * 2.5;
+        } else {
+          // Vice Police Hover-Cruiser
+          float siren = step(0.0, sin(uTime * 18.0));
+          if (vMat < 0.5) col = vec3(0.08,0.09,0.14)*(0.35+diff*0.7) + vec3(0.8,0.9,1.0)*spec*1.1 + vec3(0.3,0.5,1.0)*fres*0.5;
+          else if (vMat < 1.5) col = vec3(1.0,0.12,0.22) * (0.4 + siren * 3.2);
+          else if (vMat < 2.5) col = vec3(0.15,0.45,1.0) * (0.4 + (1.0 - siren) * 3.2);
+          else col = vec3(0.18,0.95,0.98) * 2.2;
+        }
+
+        col = mix(col, vec3(1.0, 0.95, 0.6), uHitFlash * 0.85);
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // PASS 2F: Emissive 3D FX (Projectiles, Respray Arches, Cash Vaults, Explosions)
+      const VS_FX = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      uniform mat4 uViewProj;
+      uniform vec3 uPos, uScale, uFwd;
+      out vec3 vNorm;
+      void main() {
+        vec3 f = normalize(uFwd + vec3(0,0,1e-5));
+        vec3 upRef = abs(f.y) > 0.95 ? vec3(1,0,0) : vec3(0,1,0);
+        vec3 r = normalize(cross(upRef, f)), u = cross(f, r);
+        vec3 lp = aPos * uScale;
+        vec3 wp = uPos + r*lp.x + u*lp.y + f*lp.z;
+        vNorm = normalize(r*aNorm.x + u*aNorm.y + f*aNorm.z);
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_FX = `#version 300 es
+      precision highp float;
+      in vec3 vNorm; out vec4 fragColor;
+      uniform vec3 uColor; uniform float uAlpha;
+      void main() {
+        float rim = 0.65 + 0.35 * abs(vNorm.z);
+        fragColor = vec4(uColor * rim * uAlpha, uAlpha);
+      }`;
+
+      // PASS 3 & 4: Gaussian Bloom + ACES Composite + Police Siren & Hit Edge Glow
+      const FS_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler2D uTex; uniform vec2 uDir; uniform float uExtract;
+      void main() {
+        float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 res = vec3(0.0);
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.5).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.55, 1.15, lum);
+          }
+          res += s * w[abs(i)];
+        }
+        fragColor = vec4(res, 1.0);
+      }`;
+
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler2D uScene, uBloom;
+      uniform float uBloomStr, uKaleid, uBass, uHitFlash, uSirenAmt, uTime;
+
+      vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+      vec2 kaleid(vec2 uv, float segs) {
+        if (segs < 2.0) return uv;
+        vec2 p = uv - 0.5; float r = length(p), a = atan(p.y, p.x);
+        float sec = 6.2831853 / segs; a = abs(mod(a, sec) - sec * 0.5);
+        return vec2(cos(a), sin(a)) * r + 0.5;
+      }
+
+      void main() {
+        vec2 uv = kaleid(vUv, uKaleid);
+        float ca = 0.0026 + uBass * 0.0065 + uHitFlash * 0.014;
+        vec2 off = (uv - 0.5) * ca;
+        vec3 sc = vec3(texture(uScene, uv + off).r, texture(uScene, uv).g, texture(uScene, uv - off).b);
+        vec3 bl = texture(uBloom, uv).rgb;
+        vec3 col = aces((sc + bl * uBloomStr) * 1.06);
+
+        float edge = smoothstep(0.32, 0.80, length(vUv - 0.5));
+        // Police red/blue siren edge glow when Wanted >= 2
+        if (uSirenAmt > 0.01) {
+          float s = sin(uTime * 11.0);
+          vec3 sCol = s > 0.0 ? vec3(1.0, 0.12, 0.25) : vec3(0.15, 0.45, 1.0);
+          col += sCol * edge * uSirenAmt * 0.28;
+        }
+        col += vec3(1.0, 0.1, 0.22) * uHitFlash * edge * 1.0;
+
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.45;
+        col *= clamp(vig, 0.45, 1.0);
+        float grain = fract(sin(dot(vUv * 850.0 + uTime * 19.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        col += grain * 0.012;
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         6. OPEN-WORLD METROPOLIS & GTA GAMEPLAY STATE
+         ========================================================================= */
+      const BLDG_COUNT = 190;
+      const PALM_COUNT = 128;
+      const bldgPosH = new Float32Array(BLDG_COUNT * 4);
+      const bldgStyle = new Float32Array(BLDG_COUNT * 4);
+      const palmInst = new Float32Array(PALM_COUNT * 4);
+
+      const PAINT_COLORS = [
+        { name: "Vice Pearlescent Pink", top: "#ff2ea6", mid: "#5c0f48", rim: "#2ef2e2" },
+        { name: "Miami Cyan Metallic",   top: "#2ef2e2", mid: "#0c425c", rim: "#ffd166" },
+        { name: "West-Coast Gold Chrome",top: "#ffd166", mid: "#6e460a", rim: "#ff2ea6" },
+        { name: "Midnight Violet Candy", top: "#a855f7", mid: "#280c4d", rim: "#39ff14" }
+      ];
+
+      const cfg = {
+        turingDim: 32,
+        vibe: 0,         // 0: Golden Sunset, 1: Vice Midnight, 2: DMT Overdrive
+        bloom: 0.95,
+        riftAmt: 1.0,
+        kaleidoscope: 0,
+        quality: 0.85,
+        peaceful: false
+      };
+
+      const player = {
+        x: 0, y: 2.0, z: 0,
+        yaw: 0, pitch: 0.04,
+        targetYaw: 0, targetPitch: 0.04,
+        hull: 100, armor: 100, nitro: 100,
+        cash: 0, wanted: 0, wantedTimer: 0,
+        weapon: 1, fireCd: 0, recoil: 0, muzzleFlash: 0,
+        bounceVel: 0, bounceOff: 0, paintIdx: 0,
+        hitFlash: 0, started: false, wasted: false
+      };
+
+      const crates = [];      // Heist Cash Vault Crates
+      const arches = [];      // Respray / Cool-Down Arches
+      const police = [];      // 3D Vice Police Hover-Cruisers
+      const saucers = [];     // 3D Mars Attacks! Flying Saucers
+      const shots = [];       // Player projectiles
+      const enemyShots = [];  // Police & Martian shots
+      const explosions = [];  // 3D neon debris & shockwave rings
+
+      function buildCityWorld() {
+        // 190 Art-Deco & Glass Skyscrapers east of the coastal boulevard
+        for (let i = 0; i < BLDG_COUNT; i++) {
+          const side = (i % 5 === 0) ? -1 : 1; // mostly east of Vice Blvd, some low-rise west
+          const x = side > 0 ? (14.0 + (i % 7) * 14.5 + (Math.random() - 0.5) * 4)
+                             : (-12.5 - Math.random() * 1.5);
+          const z = ((Math.floor(i / 5) - 18) * 16.0) + (Math.random() - 0.5) * 5;
+          const h = side > 0 ? (10.0 + Math.random() * 34.0) : (5.0 + Math.random() * 6.0);
+          const w = 5.5 + Math.random() * 5.0;
+          const d = 5.5 + Math.random() * 5.0;
+          bldgPosH[i*4] = x; bldgPosH[i*4+1] = z; bldgPosH[i*4+2] = h; bldgPosH[i*4+3] = w;
+          bldgStyle[i*4] = Math.random(); bldgStyle[i*4+1] = Math.random(); bldgStyle[i*4+2] = d; bldgStyle[i*4+3] = 0;
+        }
+
+        // 128 Swaying California Palm Trees lining both sides of Vice Blvd
+        for (let i = 0; i < PALM_COUNT; i++) {
+          const side = i % 2 === 0 ? -9.8 : 9.8;
+          const z = (Math.floor(i / 2) - 32) * 9.5;
+          palmInst[i*4] = side + (Math.random() - 0.5) * 0.8;
+          palmInst[i*4+1] = z;
+          palmInst[i*4+2] = 0.85 + Math.random() * 0.45;
+          palmInst[i*4+3] = Math.random() * Math.PI * 2;
+        }
+
+        // 14 Rotating Holographic Heist Cash Vault Crates
+        crates.length = 0;
+        for (let i = 0; i < 14; i++) {
+          crates.push({
+            x: (Math.random() - 0.5) * 14.0,
+            y: i % 3 === 0 ? (12.0 + Math.random() * 14.0) : 2.2,
+            z: (i - 7) * 34.0 + 18.0,
+            active: true
+          });
+        }
+
+        // 4 Glowing Neon Respray / Pay-n-Spray Arches along Vice Blvd
+        arches.length = 0;
+        for (let i = 0; i < 4; i++) {
+          arches.push({ x: 0, y: 0, z: (i - 1) * 95.0 + 45.0, cd: 0 });
+        }
+      }
+
+      function addEvent(text, cls = "") {
+        const feed = document.getElementById("event-feed");
+        const div = document.createElement("div");
+        div.className = "feed-msg " + cls;
+        div.textContent = text;
+        feed.prepend(div);
+        while (feed.children.length > 4) feed.removeChild(feed.lastChild);
+        setTimeout(() => { if (div.parentNode) div.remove(); }, 4800);
+      }
+
+      function raiseWanted(amt = 1) {
+        if (cfg.peaceful) return;
+        const prev = player.wanted;
+        player.wanted = Math.min(6, player.wanted + amt);
+        player.wantedTimer = 28.0;
+        if (player.wanted > prev) {
+          radio.sfxSirenChirp();
+          addEvent(`WANTED LEVEL ★${player.wanted} — VICE INTERCEPTORS DISPATCHED`, "pink");
+        }
+        updateStarsUI();
+      }
+
+      function updateStarsUI() {
+        const stars = document.querySelectorAll("#wanted-stars .star");
+        stars.forEach((el, i) => {
+          el.classList.toggle("lit", i < player.wanted);
+          el.classList.toggle("flash", i < player.wanted && player.wanted >= 2);
+        });
+      }
+
+      /* =========================================================================
+         7. WEBGL2 PIPELINE INITIALIZATION
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+      let progSeed, progPde, progSky, progGround, progBldg, progPalm, progEnt, progFx, progBlur, progComp;
+      let vaoEmpty, vaoGround, vaoBldg, vaoPalm, vaoSaucer, vaoCruiser, vaoSphere, vaoRing;
+      let boxGeo, palmGeo, saucerGeo, cruiserGeo, sphereGeo, ringGeo;
+      let fboSlice, texVolA, texVolB, fboScene, fboBloomA, fboBloomB;
+      let volFmt, volType, sceneFmt, sceneType;
+      let renderW = 1, renderH = 1, dispW = 1, dispH = 1;
+
+      function showError(msg) {
+        document.getElementById("error-log").textContent = msg;
+        document.getElementById("error-overlay").style.display = "flex";
+      }
+      function compile(type, src, label) {
+        const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`[${label}] ` + gl.getShaderInfoLog(sh));
+        return sh;
+      }
+      function makeProg(vs, fs, label) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, label + " VS"));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, label + " FS"));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`[${label}] ` + gl.getProgramInfoLog(p));
+        return p;
+      }
+      function createVolumeTex(size, fmt, type) {
+        const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, t);
+        gl.texImage3D(gl.TEXTURE_3D, 0, fmt, size, size, size, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+        return t;
+      }
+      function create2DFBO(w, h, fmt, type, withDepth = false) {
+        const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        let rbo = null;
+        if (withDepth) {
+          rbo = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbo);
+        }
+        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, rbo, w, h, ok };
+      }
+      function destroy2DFBO(o) {
+        if (!o) return;
+        gl.deleteTexture(o.tex); if (o.rbo) gl.deleteRenderbuffer(o.rbo); gl.deleteFramebuffer(o.fbo);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+        if (!gl) { showError("WebGL2 is not supported by this browser."); return false; }
+
+        const hasFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
+        volFmt = hasFloat ? gl.RGBA16F : gl.RGBA8; volType = hasFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+        sceneFmt = volFmt; sceneType = volType;
+
+        try {
+          progSeed   = makeProg(VS_TRI, FS_TURING_SEED, "Seed3D");
+          progPde    = makeProg(VS_TRI, FS_TURING_PDE, "PDE3D");
+          progSky    = makeProg(VS_TRI, FS_SKY_RIFT, "SkyRift");
+          progGround = makeProg(VS_GROUND, FS_GROUND, "Ground");
+          progBldg   = makeProg(VS_BLDG, FS_BLDG, "Buildings");
+          progPalm   = makeProg(VS_PALM, FS_PALM, "Palms");
+          progEnt    = makeProg(VS_ENTITY, FS_ENTITY, "Entities");
+          progFx     = makeProg(VS_FX, FS_FX, "FX");
+          progBlur   = makeProg(VS_TRI, FS_BLUR, "Blur");
+          progComp   = makeProg(VS_TRI, FS_COMPOSITE, "Composite");
+        } catch (err) { showError(err.message); return false; }
+
+        vaoEmpty = gl.createVertexArray();
+        fboSlice = gl.createFramebuffer();
+        texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+        texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          volFmt = gl.RGBA8; volType = gl.UNSIGNED_BYTE;
+          gl.deleteTexture(texVolA); gl.deleteTexture(texVolB);
+          texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+          texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+        // Ground Plane VAO
+        vaoGround = gl.createVertexArray(); gl.bindVertexArray(vaoGround);
+        let b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+        const G = 260;
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-G,0,-G, G,0,-G, G,0,G, -G,0,-G, G,0,G, -G,0,G]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        // Instanced Buildings VAO
+        boxGeo = buildUnitBox();
+        vaoBldg = gl.createVertexArray(); gl.bindVertexArray(vaoBldg);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, boxGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, boxGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, boxGeo.indices, gl.STATIC_DRAW);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, bldgPosH, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(2, 1);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, bldgStyle, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1);
+
+        // Instanced Palm Trees VAO
+        palmGeo = buildPalmGeometry();
+        vaoPalm = gl.createVertexArray(); gl.bindVertexArray(vaoPalm);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, palmGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, palmGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, palmGeo.mats, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, palmGeo.indices, gl.STATIC_DRAW);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, palmInst, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(3, 1);
+
+        // Saucer & Police Cruiser VAOs
+        function makeEntVao(geo) {
+          const v = gl.createVertexArray(); gl.bindVertexArray(v);
+          let buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+          buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, geo.normals, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+          buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, geo.mats, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+          buf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
+          return v;
+        }
+        saucerGeo = buildSaucerGeometry(); vaoSaucer = makeEntVao(saucerGeo);
+        cruiserGeo = buildCruiserGeometry(); vaoCruiser = makeEntVao(cruiserGeo);
+
+        // Sphere & Ring FX VAOs
+        function makeFxVao(geo) {
+          const v = gl.createVertexArray(); gl.bindVertexArray(v);
+          let buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+          buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, geo.normals, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+          buf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
+          return v;
+        }
+        sphereGeo = buildUnitSphere(8, 6); vaoSphere = makeFxVao(sphereGeo);
+        ringGeo = buildTorusRing(22, 6, 1.0, 0.14); vaoRing = makeFxVao(ringGeo);
+
+        gl.bindVertexArray(null);
+        resize();
+        return true;
+      }
+
+      function resize() {
+        if (!gl) return;
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+        dispW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        dispH = Math.max(1, Math.floor(window.innerHeight * dpr));
+        canvas.width = dispW; canvas.height = dispH;
+        renderW = Math.max(1, Math.floor(dispW * cfg.quality));
+        renderH = Math.max(1, Math.floor(dispH * cfg.quality));
+        destroy2DFBO(fboScene); destroy2DFBO(fboBloomA); destroy2DFBO(fboBloomB);
+        fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType, true);
+        if (!fboScene.ok) {
+          sceneFmt = gl.RGBA8; sceneType = gl.UNSIGNED_BYTE;
+          destroy2DFBO(fboScene); fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType, true);
+        }
+        fboBloomA = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE, false);
+        fboBloomB = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE, false);
+
+        const hc = document.getElementById("hood-canvas");
+        hc.width = window.innerWidth; hc.height = window.innerHeight;
+      }
+
+      function seedTuring(warmup = 50) {
+        const N = cfg.turingDim;
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progSeed);
+        gl.uniform1f(gl.getUniformLocation(progSeed, "uRand"), Math.random());
+        const locZ = gl.getUniformLocation(progSeed, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+        for (let z = 0; z < N; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, z);
+          gl.uniform1f(locZ, (z + 0.5) / N);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (warmup > 0) stepTuring(warmup, 0);
+      }
+
+      function stepTuring(steps, bass) {
+        const N = cfg.turingDim;
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progPde);
+        gl.uniform1i(gl.getUniformLocation(progPde, "uVol"), 0);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uInvDim"), 1.0 / N);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uBass"), bass);
+        const locZ = gl.getUniformLocation(progPde, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+        for (let s = 0; s < steps; s++) {
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, texVolA);
+          for (let z = 0; z < N; z++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolB, 0, z);
+            gl.uniform1f(locZ, (z + 0.5) / N);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          const tmp = texVolA; texVolA = texVolB; texVolB = tmp;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      /* =========================================================================
+         8. FIRST-PERSON LOWRIDER HOOD, GPS MINIMAP, MARTIAN PORTRAIT & FFT
+         ========================================================================= */
+      const hoodCtx = document.getElementById("hood-canvas").getContext("2d");
+      function drawLowriderHood() {
+        const w = hoodCtx.canvas.width, h = hoodCtx.canvas.height;
+        hoodCtx.clearRect(0, 0, w, h);
+        const paint = PAINT_COLORS[player.paintIdx];
+        const bounceY = player.bounceOff * 38;
+        const recoilY = player.recoil * 14;
+
+        // Pearlescent Lowrider Hood
+        const hoodTop = h - 78 - bounceY;
+        const grad = hoodCtx.createLinearGradient(0, hoodTop, 0, h);
+        grad.addColorStop(0, paint.top);
+        grad.addColorStop(0.45, paint.mid);
+        grad.addColorStop(1, "#070312");
+        hoodCtx.fillStyle = grad;
+        hoodCtx.beginPath();
+        hoodCtx.moveTo(w * 0.14, h);
+        hoodCtx.quadraticCurveTo(w * 0.24, hoodTop, w * 0.5, hoodTop - 10);
+        hoodCtx.quadraticCurveTo(w * 0.76, hoodTop, w * 0.86, h);
+        hoodCtx.closePath();
+        hoodCtx.fill();
+
+        // Neon chrome hood trim & center ridge
+        hoodCtx.strokeStyle = paint.rim; hoodCtx.lineWidth = 2.2;
+        hoodCtx.beginPath();
+        hoodCtx.moveTo(w * 0.14, h);
+        hoodCtx.quadraticCurveTo(w * 0.24, hoodTop, w * 0.5, hoodTop - 10);
+        hoodCtx.quadraticCurveTo(w * 0.76, hoodTop, w * 0.86, h);
+        hoodCtx.stroke();
+
+        // Twin Side-Mounted Plasma / Sonic Cannons
+        for (const side of [-1, 1]) {
+          const cx = w * 0.5 + side * Math.min(260, w * 0.26);
+          const cy = h - 62 - bounceY + recoilY;
+          hoodCtx.fillStyle = "#161126";
+          hoodCtx.strokeStyle = paint.rim; hoodCtx.lineWidth = 2;
+          hoodCtx.beginPath();
+          hoodCtx.roundRect(cx - 14, cy - 36, 28, 72, 6);
+          hoodCtx.fill(); hoodCtx.stroke();
+
+          if (player.muzzleFlash > 0.05) {
+            hoodCtx.fillStyle = `rgba(46, 242, 226, ${player.muzzleFlash})`;
+            hoodCtx.beginPath();
+            hoodCtx.arc(cx, cy - 42, 16 * player.muzzleFlash, 0, Math.PI * 2);
+            hoodCtx.fill();
+          }
+        }
+      }
+
+      const mapCtx = document.getElementById("minimap-canvas").getContext("2d");
+      function drawMinimap() {
+        const w = 296, h = 224, cx = w * 0.5, cy = h * 0.5;
+        mapCtx.clearRect(0, 0, w, h);
+        mapCtx.fillStyle = "rgba(8, 5, 22, 0.88)";
+        mapCtx.fillRect(0, 0, w, h);
+
+        // Ocean on West side
+        const scale = 1.65;
+        const oceanX = cx + (-16 - player.x) * scale;
+        if (oceanX > 0) {
+          mapCtx.fillStyle = "rgba(12, 48, 86, 0.75)";
+          mapCtx.fillRect(0, 0, Math.min(w, oceanX), h);
+        }
+        // Main Vice Boulevard stripe
+        const roadX = cx + (0 - player.x) * scale;
+        mapCtx.fillStyle = "rgba(46, 242, 226, 0.16)";
+        mapCtx.fillRect(roadX - 13, 0, 26, h);
+
+        // Respray Arches (cyan), Crates (gold), Police (red/blue), Saucers (lime)
+        arches.forEach((a) => {
+          const x = cx + (a.x - player.x) * scale, y = cy - (a.z - player.z) * scale;
+          mapCtx.fillStyle = "#2ef2e2"; mapCtx.fillRect(x - 5, y - 3, 10, 6);
+        });
+        crates.forEach((c) => {
+          if (!c.active) return;
+          const x = cx + (c.x - player.x) * scale, y = cy - (c.z - player.z) * scale;
+          mapCtx.fillStyle = "#ffd166"; mapCtx.beginPath(); mapCtx.arc(x, y, 4.5, 0, Math.PI * 2); mapCtx.fill();
+        });
+        police.forEach((p) => {
+          const x = cx + (p.x - player.x) * scale, y = cy - (p.z - player.z) * scale;
+          mapCtx.fillStyle = Math.sin(performance.now() * 0.02) > 0 ? "#ff2a4b" : "#2d7dff";
+          mapCtx.beginPath(); mapCtx.arc(x, y, 5, 0, Math.PI * 2); mapCtx.fill();
+        });
+        saucers.forEach((s) => {
+          const x = cx + (s.x - player.x) * scale, y = cy - (s.z - player.z) * scale;
+          mapCtx.fillStyle = "#39ff14"; mapCtx.beginPath(); mapCtx.arc(x, y, 6, 0, Math.PI * 2); mapCtx.fill();
+        });
+
+        // Player heading arrow
+        mapCtx.save();
+        mapCtx.translate(cx, cy);
+        mapCtx.rotate(-player.yaw);
+        mapCtx.fillStyle = "#ffffff";
+        mapCtx.beginPath(); mapCtx.moveTo(0, -10); mapCtx.lineTo(-7, 8); mapCtx.lineTo(7, 8); mapCtx.closePath(); mapCtx.fill();
+        mapCtx.restore();
+      }
+
+      function drawMartianPortrait() {
+        const c = document.getElementById("martian-canvas"), ctx = c.getContext("2d");
+        ctx.fillStyle = "rgba(46,242,226,0.18)"; ctx.strokeStyle = "#2ef2e2"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(56, 52, 44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ff66b2";
+        ctx.beginPath(); ctx.ellipse(42, 40, 20, 18, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(70, 40, 20, 18,  0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#4ade80"; ctx.beginPath(); ctx.ellipse(56, 72, 18, 20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(47, 66, 7, 0, Math.PI * 2); ctx.arc(65, 66, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#080312"; ctx.beginPath(); ctx.arc(47, 66, 3, 0, Math.PI * 2); ctx.arc(65, 66, 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function triggerMartianComm(msg = "MARTIAN SAUCER INBOUND") {
+        const el = document.getElementById("comm-alert");
+        document.getElementById("comm-sub").textContent = msg;
+        el.classList.add("show");
+        clearTimeout(triggerMartianComm._t);
+        triggerMartianComm._t = setTimeout(() => el.classList.remove("show"), 3200);
+      }
+
+      const fftCtx = document.getElementById("fft-canvas").getContext("2d");
+      function drawFFT(time) {
+        const w = 128, h = 36, bars = 18, bw = w / bars;
+        fftCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < bars; i++) {
+          const v = (radio.running && radio.fft) ? radio.fft[i * 2] / 255 : (0.12 + 0.1 * Math.sin(time * 2.5 + i * 0.5));
+          const bh = Math.max(3, v * h);
+          fftCtx.fillStyle = `hsl(${(i * 15 + time * 60) % 360}, 95%, 62%)`;
+          fftCtx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+        }
+      }
+
+      /* =========================================================================
+         9. GAMEPLAY, PHYSICS & MULTI-PASS RENDERER
+         ========================================================================= */
+      const keys = {};
+      let isFiring = false, isTouchFly = false;
+      const projMat = new Float32Array(16), viewMat = new Float32Array(16), viewProj = new Float32Array(16);
+      let enemySpawnTimer = 2.5;
+
+      function spawnExplosion(x, y, z, colA, colB) {
+        explosions.push({ kind: "ring", x, y, z, vx: 0, vy: 0, vz: 0, r: 0.3, life: 1.0, col: colA });
+        for (let i = 0; i < 14; i++) {
+          const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), spd = 3 + Math.random() * 7;
+          explosions.push({
+            kind: "shard", x, y, z,
+            vx: Math.sin(ph)*Math.cos(th)*spd, vy: Math.cos(ph)*spd, vz: Math.sin(ph)*Math.sin(th)*spd,
+            r: 0.12 + Math.random() * 0.14, life: 1.0, col: i % 2 === 0 ? colA : colB
+          });
+        }
+      }
+
+      function fireWeapon(basis) {
+        if (player.wasted || player.fireCd > 0) return;
+        const { fx, fy, fz, rx, ry, rz, ux, uy, uz } = basis;
+        player.recoil = 1.0; player.muzzleFlash = 1.0;
+
+        if (player.weapon === 1) {
+          player.fireCd = 0.11;
+          for (const side of [-0.65, 0.65]) {
+            shots.push({
+              type: 1, x: player.x + rx*side - ux*0.3 + fx*1.0, y: player.y + ry*side - uy*0.3 + fy*1.0, z: player.z + rz*side - uz*0.3 + fz*1.0,
+              vx: fx*58, vy: fy*58, vz: fz*58, r: 0.16, dmg: 18, life: 1.4,
+              col: side < 0 ? [0.18, 0.96, 0.96] : [1.0, 0.18, 0.66]
+            });
+          }
+          radio.sfxPlasma();
+        } else if (player.weapon === 2) {
+          player.fireCd = 0.42;
+          shots.push({
+            type: 2, x: player.x + fx*1.4, y: player.y + fy*1.4 - 0.15, z: player.z + fz*1.4,
+            vx: fx*34, vy: fy*34, vz: fz*34, r: 0.65, dmg: 65, life: 1.5, col: [1.0, 0.82, 0.22]
+          });
+          radio.sfxYodel();
+        } else {
+          player.fireCd = 0.34;
+          shots.push({
+            type: 3, x: player.x + fx*1.5, y: player.y + fy*1.5 - 0.15, z: player.z + fz*1.5,
+            vx: fx*92, vy: fy*92, vz: fz*92, r: 0.24, dmg: 85, life: 1.0, col: [1.0, 0.25, 0.95]
+          });
+          radio.sfxRailgun();
+        }
+      }
+
+      function updateGame(dt, time) {
+        if (player.fireCd > 0) player.fireCd -= dt;
+        if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 7);
+        if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt * 10);
+        if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 2.5);
+
+        // Lowrider Hydraulic Bounce Physics
+        player.bounceOff += player.bounceVel * dt;
+        player.bounceVel -= player.bounceOff * 42.0 * dt;
+        player.bounceVel *= Math.max(0, 1 - dt * 6.0);
+        if (Math.abs(player.bounceOff) < 0.002 && Math.abs(player.bounceVel) < 0.01) player.bounceOff = 0;
+
+        // Smooth camera orientation
+        if (!player.started) {
+          // Live scenic preview orbit behind the splash screen
+          player.yaw = Math.sin(time * 0.22) * 0.35;
+          player.pitch = 0.10 + Math.sin(time * 0.18) * 0.05;
+          player.z = (time * 5.0) % 200 - 100;
+          player.y = 3.2;
+        } else {
+          player.yaw += (player.targetYaw - player.yaw) * Math.min(1, dt * 10);
+          player.pitch += (player.targetPitch - player.pitch) * Math.min(1, dt * 10);
+        }
+
+        const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+        const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+        const fx = sy * cp, fy = sp, fz = cy * cp;
+        const rx = cy, ry = 0, rz = -sy;
+        const ux = ry*fz - rz*fy, uy = rz*fx - rx*fz, uz = rx*fy - ry*fx;
+
+        const boosting = (keys["ShiftLeft"] || keys["ShiftRight"]) && player.nitro > 4;
+        if (boosting && player.started) player.nitro = Math.max(0, player.nitro - dt * 32);
+        else player.nitro = Math.min(100, player.nitro + dt * 15);
+
+        if (player.started && !player.wasted) {
+          const spd = (boosting ? 30.0 : 16.0) * dt;
+          if (keys["KeyW"] || keys["ArrowUp"])    { player.x += fx * spd; player.z += fz * spd; }
+          if (keys["KeyS"] || keys["ArrowDown"])  { player.x -= fx * spd * 0.7; player.z -= fz * spd * 0.7; }
+          if (keys["KeyA"] || keys["ArrowLeft"])  { player.x -= rx * spd * 0.85; player.z -= rz * spd * 0.85; }
+          if (keys["KeyD"] || keys["ArrowRight"]) { player.x += rx * spd * 0.85; player.z += rz * spd * 0.85; }
+
+          // Hover-Flight Ascend (SPACE) / Descend (C or CTRL)
+          if (keys["Space"] || isTouchFly) player.y = Math.min(68.0, player.y + dt * 14.0);
+          if (keys["KeyC"] || keys["ControlLeft"] || keys["ControlRight"]) player.y = Math.max(2.0, player.y - dt * 14.0);
+
+          // Wrap Z seamlessly so the boulevard & city stretch endlessly
+          if (player.z > 160) player.z -= 320;
+          if (player.z < -160) player.z += 320;
+        }
+
+        const fov = (boosting ? 68 : 58) * Math.PI / 180;
+        const aspect = renderW / Math.max(1, renderH);
+        const camY = player.y + player.bounceOff * 0.65;
+        mat4Perspective(projMat, fov, aspect, 0.15, 240.0);
+        mat4LookAt(viewMat, player.x, camY, player.z, player.x + fx, camY + fy, player.z + fz, ux, uy, uz);
+        mat4Multiply(viewProj, projMat, viewMat);
+        const basis = { aspect, tanHalfFov: Math.tan(fov * 0.5), fx, fy, fz, rx, ry, rz, ux, uy, uz };
+
+        if (player.started && !player.wasted && (isFiring || keys["KeyF"])) fireWeapon(basis);
+
+        // Collect Heist Cash Vault Crates
+        for (let i = 0; i < crates.length; i++) {
+          const c = crates[i];
+          if (!c.active) continue;
+          if (Math.hypot(c.x - player.x, c.y - player.y, c.z - player.z) < 3.4) {
+            c.active = false;
+            player.cash += 5000;
+            radio.sfxCash();
+            addEvent("HEIST LOOT SECURED +$5,000", "gold");
+            raiseWanted(1);
+            setTimeout(() => { c.active = true; }, 22000);
+          }
+        }
+
+        // Respray / Pay-n-Spray Arches
+        for (let i = 0; i < arches.length; i++) {
+          const a = arches[i];
+          if (a.cd > 0) a.cd -= dt;
+          if (a.cd <= 0 && Math.abs(player.x - a.x) < 6.5 && Math.abs(player.z - a.z) < 3.5 && player.y < 10.0) {
+            a.cd = 6.0;
+            player.wanted = 0; player.hull = 100; player.armor = 100;
+            player.paintIdx = (player.paintIdx + 1) % PAINT_COLORS.length;
+            police.length = 0;
+            updateStarsUI();
+            radio.sfxRespray();
+            addEvent(`RESPRAY: ${PAINT_COLORS[player.paintIdx].name.toUpperCase()} — HEAT CLEARED`, "gold");
+          }
+        }
+
+        // Spawn Police Hover-Cruisers & Mars Attacks! Saucers
+        if (player.started && !cfg.peaceful && !player.wasted) {
+          enemySpawnTimer -= dt;
+          if (enemySpawnTimer <= 0) {
+            enemySpawnTimer = Math.max(2.0, 5.0 - player.wanted * 0.45);
+            const desiredPolice = Math.min(5, player.wanted);
+            if (police.length < desiredPolice) {
+              police.push({
+                x: player.x + (Math.random() - 0.5) * 28, y: Math.max(4, player.y + 4), z: player.z + 36,
+                vx: 0, vy: 0, vz: 0, hp: 42, fireCd: 1.8, hitFlash: 0
+              });
+            }
+            const desiredSaucers = player.wanted >= 3 || player.y > 18 ? Math.min(5, 2 + Math.floor(player.wanted / 2)) : 1;
+            if (saucers.length < desiredSaucers) {
+              saucers.push({
+                x: player.x + (Math.random() - 0.5) * 32, y: Math.max(9, player.y + 8), z: player.z + 42,
+                vx: 0, vy: 0, vz: 0, hp: 65, phase: Math.random() * 6.28, fireCd: 2.0, hitFlash: 0
+              });
+              triggerMartianComm("MARTIAN SAUCER INBOUND!");
+              radio.sfxAckAck();
+            }
+          }
+        }
+
+        // Update Police Cruisers & Saucers
+        let locked = false;
+        const updateEnemy = (arr, isSaucer) => {
+          for (let i = arr.length - 1; i >= 0; i--) {
+            const e = arr[i];
+            if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+            const tx = player.x + Math.sin(time * (isSaucer ? 0.9 : 1.3) + i * 2.1) * 11;
+            const ty = Math.max(isSaucer ? 7.5 : 3.2, player.y + (isSaucer ? 5.5 : 1.5));
+            const tz = player.z + (isSaucer ? 19 : 15) + Math.cos(time * 0.7 + i) * 6;
+            e.vx += (tx - e.x) * dt * 1.5; e.vy += (ty - e.y) * dt * 1.5; e.vz += (tz - e.z) * dt * 2.0;
+            e.vx *= 0.93; e.vy *= 0.93; e.vz *= 0.93;
+            e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
+
+            const dx = e.x - player.x, dy = e.y - camY, dz = e.z - player.z, dist = Math.hypot(dx, dy, dz) || 1;
+            if ((dx*fx + dy*fy + dz*fz) / dist > 0.985) locked = true;
+
+            e.fireCd -= dt;
+            if (e.fireCd <= 0 && dist < 45) {
+              e.fireCd = isSaucer ? 2.2 : 2.5;
+              enemyShots.push({
+                x: e.x, y: e.y - 0.4, z: e.z,
+                vx: (-dx/dist)*26, vy: (-dy/dist)*26, vz: (-dz/dist)*26,
+                life: 2.0, col: isSaucer ? [0.22, 1.0, 0.12] : [1.0, 0.16, 0.25]
+              });
+            }
+          }
+        };
+        updateEnemy(police, false);
+        updateEnemy(saucers, true);
+        document.getElementById("reticle").classList.toggle("locked", locked);
+
+        // Update Player Shots & Collisions
+        for (let i = shots.length - 1; i >= 0; i--) {
+          const sh = shots[i];
+          sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
+          sh.life -= dt;
+          if (sh.type === 2) sh.r += dt * 3.5;
+
+          let hit = false;
+          const testArr = (arr, isSaucer) => {
+            for (let j = arr.length - 1; j >= 0; j--) {
+              const e = arr[j];
+              if (Math.hypot(sh.x - e.x, sh.y - e.y, sh.z - e.z) < sh.r + (isSaucer ? 2.2 : 1.8)) {
+                e.hp -= sh.dmg; e.hitFlash = 1.0;
+                hit = (sh.type !== 2);
+                if (e.hp <= 0) {
+                  spawnExplosion(e.x, e.y, e.z, isSaucer ? [0.22,1.0,0.14] : [1.0,0.2,0.3], [1.0,0.3,0.75]);
+                  radio.sfxExplosion();
+                  arr.splice(j, 1);
+                  const reward = isSaucer ? 2500 : 1200;
+                  player.cash += reward;
+                  addEvent(`${isSaucer ? "MARTIAN SAUCER VAPORIZED" : "INTERCEPTOR DOWN"} +$${reward.toLocaleString()}`, isSaucer ? "lime" : "pink");
+                  raiseWanted(1);
+                }
+                if (hit) break;
+              }
+            }
+          };
+          testArr(saucers, true);
+          if (!hit) testArr(police, false);
+          if (hit || sh.life <= 0) shots.splice(i, 1);
+        }
+
+        // Enemy Shots vs Player
+        for (let i = enemyShots.length - 1; i >= 0; i--) {
+          const es = enemyShots[i];
+          es.x += es.vx * dt; es.y += es.vy * dt; es.z += es.vz * dt; es.life -= dt;
+          if (Math.hypot(es.x - player.x, es.y - camY, es.z - player.z) < 1.3 && !player.wasted && !cfg.peaceful) {
+            player.hitFlash = 1.0;
+            if (player.armor > 0) player.armor = Math.max(0, player.armor - 12);
+            else player.hull = Math.max(0, player.hull - 14);
+            enemyShots.splice(i, 1);
+            if (player.hull <= 0) {
+              player.wasted = true;
+              if (document.pointerLockElement) document.exitPointerLock();
+              document.getElementById("wasted-stats").textContent = `Total Loot: $${player.cash.toLocaleString()} • Peak Wanted: ★${player.wanted}`;
+              document.getElementById("wasted-overlay").classList.remove("hidden");
+            }
+            continue;
+          }
+          if (es.life <= 0) enemyShots.splice(i, 1);
+        }
+
+        // Explosions
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          const ex = explosions[i];
+          ex.x += ex.vx*dt; ex.y += ex.vy*dt; ex.z += ex.vz*dt;
+          if (ex.kind === "ring") ex.r += dt * 9.0;
+          ex.life -= dt * 1.4;
+          if (ex.life <= 0) explosions.splice(i, 1);
+        }
+
+        // HUD Updates
+        const zone = player.y > 28 ? "MANDEL COSMOS" : (player.y > 8 ? "SKYLINE" : "VICE BLVD");
+        document.getElementById("hud-alt").textContent = `ALT ${Math.round(player.y)}m • ${zone}`;
+        document.getElementById("hud-cash").textContent = "$" + player.cash.toLocaleString();
+        document.getElementById("bar-hull").style.width = player.hull + "%";
+        document.getElementById("txt-hull").textContent = Math.round(player.hull) + "%";
+        document.getElementById("bar-armor").style.width = player.armor + "%";
+        document.getElementById("txt-armor").textContent = Math.round(player.armor) + "%";
+        document.getElementById("bar-nitro").style.width = player.nitro + "%";
+        document.getElementById("txt-nitro").textContent = Math.round(player.nitro) + "%";
+
+        return basis;
+      }
+
+      function renderFrame(time, basis, bass, mid) {
+        const camY = player.y + player.bounceOff * 0.65;
+
+        // PASS 2: Main HDR Scene FBO
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+
+        // 2A. West-Coast Sunset Sky + Altitude-Blended Mandelbulb-Turing Sky-Rift
+        gl.useProgram(progSky);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, texVolA);
+        gl.uniform1i(gl.getUniformLocation(progSky, "uTuring"), 0);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamPos"), player.x, camY, player.z);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTime"), time);
+        gl.uniform1i(gl.getUniformLocation(progSky, "uVibe"), cfg.vibe);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uRiftAmt"), cfg.riftAmt);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uMid"), mid);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // 2B. Rain-Soaked Wet Reflective Boulevard & Pacific Ocean
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+        gl.useProgram(progGround);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progGround, "uViewProj"), false, viewProj);
+        gl.uniform2f(gl.getUniformLocation(progGround, "uCenter"), player.x, player.z);
+        gl.uniform3f(gl.getUniformLocation(progGround, "uCamPos"), player.x, camY, player.z);
+        gl.uniform1f(gl.getUniformLocation(progGround, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progGround, "uBass"), bass);
+        gl.uniform1i(gl.getUniformLocation(progGround, "uVibe"), cfg.vibe);
+        gl.bindVertexArray(vaoGround);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        // 2C. Hardware-Instanced 190 Vice Skyscrapers
+        gl.useProgram(progBldg);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progBldg, "uViewProj"), false, viewProj);
+        gl.uniform3f(gl.getUniformLocation(progBldg, "uCamPos"), player.x, camY, player.z);
+        gl.uniform1f(gl.getUniformLocation(progBldg, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progBldg, "uBass"), bass);
+        gl.uniform1i(gl.getUniformLocation(progBldg, "uVibe"), cfg.vibe);
+        gl.bindVertexArray(vaoBldg);
+        gl.drawElementsInstanced(gl.TRIANGLES, boxGeo.indices.length, gl.UNSIGNED_SHORT, 0, BLDG_COUNT);
+
+        // 2D. Hardware-Instanced 128 Swaying California Palm Trees
+        gl.useProgram(progPalm);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progPalm, "uViewProj"), false, viewProj);
+        gl.uniform3f(gl.getUniformLocation(progPalm, "uCamPos"), player.x, camY, player.z);
+        gl.uniform1f(gl.getUniformLocation(progPalm, "uTime"), time);
+        gl.uniform1i(gl.getUniformLocation(progPalm, "uVibe"), cfg.vibe);
+        gl.bindVertexArray(vaoPalm);
+        gl.drawElementsInstanced(gl.TRIANGLES, palmGeo.indices.length, gl.UNSIGNED_SHORT, 0, PALM_COUNT);
+
+        // 2E. Mars Attacks! Flying Saucers & Vice Police Hover-Cruisers
+        gl.useProgram(progEnt);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progEnt, "uViewProj"), false, viewProj);
+        gl.uniform3f(gl.getUniformLocation(progEnt, "uCamPos"), player.x, camY, player.z);
+        gl.uniform1f(gl.getUniformLocation(progEnt, "uTime"), time);
+
+        gl.uniform1i(gl.getUniformLocation(progEnt, "uKind"), 0);
+        gl.bindVertexArray(vaoSaucer);
+        for (let i = 0; i < saucers.length; i++) {
+          const s = saucers[i];
+          gl.uniform3f(gl.getUniformLocation(progEnt, "uPos"), s.x, s.y, s.z);
+          gl.uniform3f(gl.getUniformLocation(progEnt, "uRot"), Math.sin(time*4 + s.phase)*0.15, time*2.4 + s.phase, 0);
+          gl.uniform1f(gl.getUniformLocation(progEnt, "uScale"), 1.35);
+          gl.uniform1f(gl.getUniformLocation(progEnt, "uHitFlash"), s.hitFlash);
+          gl.drawElements(gl.TRIANGLES, saucerGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        gl.uniform1i(gl.getUniformLocation(progEnt, "uKind"), 1);
+        gl.bindVertexArray(vaoCruiser);
+        for (let i = 0; i < police.length; i++) {
+          const p = police[i];
+          const yaw = Math.atan2(player.x - p.x, player.z - p.z);
+          gl.uniform3f(gl.getUniformLocation(progEnt, "uPos"), p.x, p.y, p.z);
+          gl.uniform3f(gl.getUniformLocation(progEnt, "uRot"), 0, yaw, -p.vx * 0.04);
+          gl.uniform1f(gl.getUniformLocation(progEnt, "uScale"), 1.15);
+          gl.uniform1f(gl.getUniformLocation(progEnt, "uHitFlash"), p.hitFlash);
+          gl.drawElements(gl.TRIANGLES, cruiserGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // 2F. Additive FX: Respray Arches, Heist Cash Crates, Projectiles & Explosions
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+        gl.useProgram(progFx);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progFx, "uViewProj"), false, viewProj);
+
+        // Respray Arches
+        gl.bindVertexArray(vaoRing);
+        for (let i = 0; i < arches.length; i++) {
+          const a = arches[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), a.x, 4.2, a.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), 0, 0, 1);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), 6.8, 5.2, 1.2);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uColor"), 0.16, 0.96, 0.92);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 1.25 + bass * 0.6);
+          gl.drawElements(gl.TRIANGLES, ringGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // Heist Cash Vault Crates
+        gl.bindVertexArray(vaoSphere);
+        for (let i = 0; i < crates.length; i++) {
+          const c = crates[i]; if (!c.active) continue;
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), c.x, c.y + Math.sin(time * 3 + i) * 0.35, c.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), Math.cos(time * 2), 0, Math.sin(time * 2));
+          gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), 0.75, 0.75, 0.75);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uColor"), 1.0, 0.82, 0.22);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 1.65);
+          gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // Player Shots
+        for (let i = 0; i < shots.length; i++) {
+          const sh = shots[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), sh.x, sh.y, sh.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), sh.vx, sh.vy, sh.vz);
+          gl.uniform3fv(gl.getUniformLocation(progFx, "uColor"), sh.col);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 1.8);
+          if (sh.type === 2) {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), sh.r, sh.r, sh.r * 0.35);
+            gl.bindVertexArray(vaoRing); gl.drawElements(gl.TRIANGLES, ringGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          } else {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), sh.r, sh.r, sh.type === 3 ? 3.8 : 1.1);
+            gl.bindVertexArray(vaoSphere); gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+
+        // Enemy Shots
+        gl.bindVertexArray(vaoSphere);
+        for (let i = 0; i < enemyShots.length; i++) {
+          const es = enemyShots[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), es.x, es.y, es.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), es.vx, es.vy, es.vz);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), 0.18, 0.18, 1.6);
+          gl.uniform3fv(gl.getUniformLocation(progFx, "uColor"), es.col);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 2.0);
+          gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // Explosions
+        for (let i = 0; i < explosions.length; i++) {
+          const ex = explosions[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), ex.x, ex.y, ex.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), basis.fx, basis.fy, basis.fz);
+          gl.uniform3fv(gl.getUniformLocation(progFx, "uColor"), ex.col);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), ex.life * 1.6);
+          if (ex.kind === "ring") {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), ex.r, ex.r, ex.r * 0.25);
+            gl.bindVertexArray(vaoRing); gl.drawElements(gl.TRIANGLES, ringGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          } else {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), ex.r, ex.r, ex.r);
+            gl.bindVertexArray(vaoSphere); gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+        gl.depthMask(true);
+
+        // PASS 3: Half-Res 2-Pass Separable Gaussian HDR Bloom
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.bindVertexArray(vaoEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 4: Cinematic Composite -> Screen
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, dispW, dispH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBloomStr"), cfg.bloom);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uKaleid"), cfg.kaleidoscope);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uHitFlash"), player.hitFlash);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uSirenAmt"), player.wanted >= 2 ? 1.0 : 0.0);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uTime"), time);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      /* =========================================================================
+         10. UI & INPUT BINDINGS
+         ========================================================================= */
+      function selectWeapon(num) {
+        player.weapon = num;
+        document.querySelectorAll("[data-wep]").forEach((b) => b.classList.toggle("active", parseInt(b.dataset.wep, 10) === num));
+      }
+
+      function triggerBounce() {
+        player.bounceVel = 4.2;
+        radio.sfxHydraulic();
+      }
+
+      function bindUI() {
+        document.getElementById("btn-launch").addEventListener("click", () => {
+          document.getElementById("splash-overlay").classList.add("hidden");
+          player.started = true; player.y = 2.0; player.z = 0; player.x = 0;
+          radio.start();
+          addEvent("WELCOME TO VICE MANDEL VI — PRESS SPACE TO FLY!", "gold");
+        });
+
+        document.getElementById("btn-respawn").addEventListener("click", () => {
+          player.hull = 100; player.armor = 100; player.wanted = 0; player.wasted = false;
+          player.x = 0; player.y = 2.0; player.z = 0;
+          police.length = 0; enemyShots.length = 0;
+          updateStarsUI();
+          document.getElementById("wasted-overlay").classList.add("hidden");
+          addEvent("RESPAWNED ON VICE BOULEVARD", "gold");
+        });
+
+        // Mouse Look & Fire
+        let isDragLook = false, lastX = 0, lastY = 0;
+        canvas.addEventListener("mousedown", (e) => {
+          if (e.button === 0) { isFiring = true; isDragLook = true; lastX = e.clientX; lastY = e.clientY; }
+        });
+        window.addEventListener("mouseup", () => { isFiring = false; isDragLook = false; });
+        window.addEventListener("mousemove", (e) => {
+          if (!player.started) return;
+          if (document.pointerLockElement === canvas) {
+            player.targetYaw -= e.movementX * 0.0028;
+            player.targetPitch = Math.max(-1.05, Math.min(1.15, player.targetPitch - e.movementY * 0.0028));
+          } else if (isDragLook) {
+            player.targetYaw -= (e.clientX - lastX) * 0.005;
+            player.targetPitch = Math.max(-1.05, Math.min(1.15, player.targetPitch - (e.clientY - lastY) * 0.005));
+            lastX = e.clientX; lastY = e.clientY;
+          }
+        });
+        canvas.addEventListener("wheel", (e) => {
+          const dir = e.deltaY > 0 ? 1 : -1;
+          selectWeapon(((player.weapon - 1 + dir + 3) % 3) + 1);
+        }, { passive: true });
+
+        document.getElementById("btn-ptr-lock").addEventListener("click", () => {
+          if (canvas.requestPointerLock) canvas.requestPointerLock();
+        });
+
+        // Touch Controls
+        let tLastX = 0, tLastY = 0;
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) { tLastX = e.touches[0].clientX; tLastY = e.touches[0].clientY; }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1) {
+            e.preventDefault();
+            player.targetYaw -= (e.touches[0].clientX - tLastX) * 0.006;
+            player.targetPitch = Math.max(-0.9, Math.min(1.0, player.targetPitch - (e.touches[0].clientY - tLastY) * 0.006));
+            tLastX = e.touches[0].clientX; tLastY = e.touches[0].clientY;
+          }
+        }, { passive: false });
+        document.getElementById("touch-fire").addEventListener("touchstart", (e) => { e.preventDefault(); isFiring = true; });
+        document.getElementById("touch-fire").addEventListener("touchend", () => { isFiring = false; });
+        document.getElementById("touch-fly").addEventListener("touchstart", (e) => { e.preventDefault(); isTouchFly = true; });
+        document.getElementById("touch-fly").addEventListener("touchend", () => { isTouchFly = false; });
+
+        // Keyboard
+        window.addEventListener("keydown", (e) => {
+          keys[e.code] = true;
+          if (e.target.tagName === "INPUT") return;
+          if (e.key === "1") selectWeapon(1);
+          if (e.key === "2") selectWeapon(2);
+          if (e.key === "3") selectWeapon(3);
+          if (e.key === "b" || e.key === "B") triggerBounce();
+          if (e.key === "r" || e.key === "R") {
+            radio.setStation(radio.stationIdx + 1);
+            addEvent("RADIO: " + STATIONS[radio.stationIdx].name);
+          }
+          if (e.key === "h" || e.key === "H") document.body.classList.toggle("hud-hidden");
+          if (e.code === "Tab") { e.preventDefault(); document.getElementById("studio-drawer").classList.toggle("collapsed"); }
+        });
+        window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+        document.querySelectorAll("[data-wep]").forEach((b) => b.addEventListener("click", () => selectWeapon(parseInt(b.dataset.wep, 10))));
+        document.getElementById("btn-bounce").addEventListener("click", triggerBounce);
+        document.getElementById("btn-next-radio").addEventListener("click", () => {
+          radio.setStation(radio.stationIdx + 1);
+          addEvent("RADIO: " + STATIONS[radio.stationIdx].name);
+        });
+        document.getElementById("btn-hud").addEventListener("click", () => document.body.classList.toggle("hud-hidden"));
+
+        const drawer = document.getElementById("studio-drawer");
+        document.getElementById("btn-studio").addEventListener("click", () => drawer.classList.toggle("collapsed"));
+        document.getElementById("btn-close-studio").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        // Studio Radio & Graphics Controls
+        document.querySelectorAll("[data-radio]").forEach((b) => b.addEventListener("click", () => radio.setStation(parseInt(b.dataset.radio, 10))));
+        document.querySelectorAll("[data-vibe]").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll("[data-vibe]").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active"); cfg.vibe = parseInt(b.dataset.vibe, 10);
+        }));
+        document.querySelectorAll("[data-qual]").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll("[data-qual]").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active"); cfg.quality = parseFloat(b.dataset.qual); resize();
+        }));
+        document.querySelectorAll("[data-kaleid]").forEach((b) => b.addEventListener("click", () => {
+          document.querySelectorAll("[data-kaleid]").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active"); cfg.kaleidoscope = parseInt(b.dataset.kaleid, 10);
+        }));
+
+        document.getElementById("sl-vol").addEventListener("input", (e) => {
+          const v = parseFloat(e.target.value);
+          document.getElementById("v-vol").textContent = Math.round(v * 100) + "%";
+          radio.setVolume(v);
+        });
+        document.getElementById("sl-bloom").addEventListener("input", (e) => {
+          cfg.bloom = parseFloat(e.target.value);
+          document.getElementById("v-bloom").textContent = cfg.bloom.toFixed(2);
+        });
+        document.getElementById("sl-rift").addEventListener("input", (e) => {
+          cfg.riftAmt = parseFloat(e.target.value);
+          document.getElementById("v-rift").textContent = cfg.riftAmt.toFixed(2);
+        });
+        document.getElementById("chk-peaceful").addEventListener("change", (e) => {
+          cfg.peaceful = e.target.checked;
+          if (cfg.peaceful) { police.length = 0; saucers.length = 0; enemyShots.length = 0; player.wanted = 0; updateStarsUI(); }
+        });
+        document.getElementById("btn-clear-heat").addEventListener("click", () => {
+          player.wanted = 0; police.length = 0; updateStarsUI();
+          addEvent("WANTED LEVEL CLEARED", "gold");
+        });
+
+        // Save Self-Contained PWA
+        document.getElementById("btn-save-pwa").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "vice-mandel-westcoast-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          addEvent("SAVED vice-mandel-westcoast-3d-pwa.html", "gold");
+        });
+      }
+
+      /* =========================================================================
+         11. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0;
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.04, (ts - lastTs) * 0.001);
+        lastTs = ts;
+        const time = ts * 0.001;
+
+        radio.sampleFFT(time);
+        stepTuring(1, radio.bass);
+        const basis = updateGame(dt, time);
+        renderFrame(time, basis, radio.bass, radio.mid);
+        drawLowriderHood();
+        drawMinimap();
+        drawFFT(time);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        buildCityWorld();
+        drawMartianPortrait();
+        if (!initWebGL()) return;
+        bindUI();
+        seedTuring(50);
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

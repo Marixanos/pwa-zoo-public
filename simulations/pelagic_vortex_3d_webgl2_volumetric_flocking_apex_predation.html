@@ -1,0 +1,2599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#020810" />
+  <meta name="description" content="PELAGIC VORTEX 3D — Museum-grade WebGL2 3D Boids + Apex Predator volumetric ocean simulation PWA." />
+  <title>PELAGIC VORTEX 3D — WebGL2 Volumetric Flocking &amp; Apex Predation</title>
+  <style>
+    /* =========================================================================
+       1. LUXURY OBSIDIAN & FROSTED GLASS DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --obsidian: #020810;
+      --glass-bg: rgba(5, 14, 24, 0.58);
+      --glass-strong: rgba(4, 12, 22, 0.82);
+      --glass-border: rgba(185, 225, 255, 0.14);
+      --glass-border-hover: rgba(212, 184, 134, 0.42);
+      --text-primary: #f2f7fc;
+      --text-secondary: #8ea9c1;
+      --text-muted: #567089;
+      --champagne: #d8bc8a;
+      --champagne-glow: rgba(216, 188, 138, 0.28);
+      --abyss-cyan: #38e4d8;
+      --abyss-cyan-glow: rgba(56, 228, 216, 0.28);
+      --crimson: #ff4757;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 48px rgba(0, 4, 10, 0.65);
+      --font-serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       2. FULLSCREEN WEBGL2 VIEWPORT
+       ========================================================================= */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #gl-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* =========================================================================
+       3. HUD OVERLAY & CINEMA MODE TRANSITIONS
+       ========================================================================= */
+    .hud-layer {
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.hud-hidden .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top-Left Brand Mark */
+    .brand-header {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 1.28rem;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      color: var(--text-primary);
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--champagne);
+      box-shadow: 0 0 12px var(--champagne);
+    }
+
+    .brand-subtitle {
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding-left: 17px;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Top-Right Live GPU & Engine Telemetry Pill */
+    .telemetry-pill {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tele-item {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .tele-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .tele-val.cyan { color: var(--abyss-cyan); }
+    .tele-val.gold { color: var(--champagne); }
+    .tele-val.crimson { color: var(--crimson); }
+
+    .tele-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(185, 225, 255, 0.14);
+    }
+
+    /* Bottom Floating Camera & Action Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .bottom-dock::-webkit-scrollbar { display: none; }
+
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(185, 225, 255, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+      border-color: var(--glass-border-hover);
+    }
+
+    .btn.active {
+      background: rgba(56, 228, 216, 0.16);
+      border-color: rgba(56, 228, 216, 0.45);
+      color: #c8fffb;
+      box-shadow: 0 0 14px var(--abyss-cyan-glow);
+    }
+
+    .btn-gold {
+      background: rgba(216, 188, 138, 0.12);
+      border-color: rgba(216, 188, 138, 0.35);
+      color: #f3e2c3;
+    }
+
+    .btn-gold:hover {
+      background: rgba(216, 188, 138, 0.24);
+      border-color: var(--champagne);
+      box-shadow: 0 0 14px var(--champagne-glow);
+    }
+
+    .btn-icon {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+    }
+
+    /* =========================================================================
+       4. COLLAPSIBLE STUDIO INSPECTOR DRAWER
+       ========================================================================= */
+    .studio-drawer {
+      position: fixed;
+      top: 68px;
+      right: 20px;
+      bottom: 80px;
+      width: 320px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      background: var(--glass-strong);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .studio-drawer.collapsed {
+      transform: translateX(calc(100% + 32px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .drawer-head h2 {
+      font-family: var(--font-serif);
+      font-size: 0.9rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--champagne);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(216, 188, 138, 0.25) transparent;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(185, 225, 255, 0.08);
+    }
+
+    .section:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .section-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      justify-content: space-between;
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      border: 1px solid var(--glass-border);
+    }
+
+    .preset-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+    }
+
+    .slider-meta label { color: var(--text-secondary); }
+    .slider-meta span {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(185, 225, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--champagne);
+      border: 2px solid #040d18;
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--champagne-glow);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 19px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(185, 225, 255, 0.16);
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .switch-track:before {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 2px;
+      bottom: 2px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      transition: 0.2s;
+    }
+
+    input:checked + .switch-track {
+      background: rgba(56, 228, 216, 0.32);
+      border-color: var(--abyss-cyan);
+    }
+
+    input:checked + .switch-track:before {
+      transform: translateX(17px);
+      background: var(--abyss-cyan);
+    }
+
+    /* Toast & Error Overlay */
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--champagne);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      letter-spacing: 0.05em;
+      box-shadow: var(--shadow-luxury);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .cinema-hint {
+      position: fixed;
+      bottom: 14px;
+      right: 20px;
+      z-index: 15;
+      font-size: 0.66rem;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(2, 8, 16, 0.94);
+    }
+
+    .error-card {
+      max-width: 560px;
+      width: 100%;
+      background: #071525;
+      border: 1px solid rgba(255, 71, 87, 0.5);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .error-card h3 {
+      color: var(--crimson);
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+    }
+
+    .error-card pre {
+      background: #020810;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #fca5a5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 820px) {
+      .brand-subtitle, .cinema-hint, .tele-hide-sm { display: none; }
+      .brand-title { font-size: 0.98rem; letter-spacing: 0.14em; }
+      .telemetry-pill { top: 12px; right: 12px; padding: 6px 12px; gap: 8px; }
+      .brand-header { top: 14px; left: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="PELAGIC VORTEX 3D WebGL2 Simulation"></canvas>
+
+  <!-- Top-Left Brand Mark -->
+  <header class="brand-header hud-layer">
+    <div class="brand-title"><span class="brand-dot"></span>PELAGIC VORTEX 3D</div>
+    <div class="brand-subtitle">WebGL2 Volumetric Flocking &amp; Apex Predation</div>
+  </header>
+
+  <!-- Top-Right Live GPU & Engine Telemetry -->
+  <div class="telemetry-pill hud-layer">
+    <div class="tele-item">
+      <span class="tele-label">FPS</span>
+      <span class="tele-val gold" id="tele-fps">60</span>
+    </div>
+    <div class="tele-sep tele-hide-sm"></div>
+    <div class="tele-item tele-hide-sm">
+      <span class="tele-label">Frame</span>
+      <span class="tele-val" id="tele-ms">16.6ms</span>
+    </div>
+    <div class="tele-sep"></div>
+    <div class="tele-item">
+      <span class="tele-label">Tris</span>
+      <span class="tele-val cyan" id="tele-tris">0K</span>
+    </div>
+    <div class="tele-sep tele-hide-sm"></div>
+    <div class="tele-item tele-hide-sm">
+      <span class="tele-label">Boids</span>
+      <span class="tele-val" id="tele-boids">1500</span>
+    </div>
+    <div class="tele-sep"></div>
+    <div class="tele-item">
+      <span class="tele-label">Strikes</span>
+      <span class="tele-val crimson" id="tele-strikes">0</span>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Camera & Action Dock -->
+  <nav class="bottom-dock hud-layer" aria-label="Camera and Simulation Controls">
+    <div class="dock-group">
+      <button class="btn" data-cam="orbit" title="Free 3D Orbit">Orbit</button>
+      <button class="btn active" data-cam="cinema" title="Auto-Cinema Orbit">Auto-Cinema</button>
+      <button class="btn" data-cam="predator" title="Chase Hunting Shark">Predator-Cam</button>
+      <button class="btn" data-cam="core" title="Inside the Bait Ball">Vortex-Core</button>
+    </div>
+    <div class="dock-sep"></div>
+    <div class="dock-group">
+      <button class="btn btn-gold" id="btn-lunge" title="Trigger Apex Predator Lunge">Lunge</button>
+      <button class="btn" id="btn-vortex" title="Swirl Ocean Currents">Vortex Pulse</button>
+    </div>
+    <div class="dock-sep"></div>
+    <div class="dock-group">
+      <button class="btn btn-icon" id="btn-play" title="Pause / Play (Space)">
+        <svg id="ico-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        <svg id="ico-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-audio" title="Toggle Underwater Hydrophone">
+        <svg id="ico-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="ico-sound" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38e4d8" stroke-width="2" stroke-linecap="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-hud" title="Hide HUD (H)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="btn" id="btn-studio" title="Open Studio Inspector">Studio</button>
+      <button class="btn" id="btn-save" title="Download Standalone PWA">Save PWA</button>
+    </div>
+  </nav>
+
+  <!-- Collapsible Studio Inspector Drawer (Closed by Default) -->
+  <aside class="studio-drawer collapsed hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Studio Inspector</h2>
+      <button class="btn btn-icon" id="btn-close-studio" style="width:28px;height:28px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <!-- Lighting Presets -->
+      <div class="section">
+        <div class="section-label">Environment Lighting</div>
+        <div class="preset-grid">
+          <button class="btn preset-btn active" data-preset="sunburst">
+            <span>Pelagic Sunburst</span>
+            <span class="preset-swatch" style="background:linear-gradient(135deg,#5ce1ff,#03233d);"></span>
+          </button>
+          <button class="btn preset-btn" data-preset="abyss">
+            <span>Bioluminescent Abyss</span>
+            <span class="preset-swatch" style="background:linear-gradient(135deg,#38e4d8,#5b21b6);"></span>
+          </button>
+          <button class="btn preset-btn" data-preset="twilight">
+            <span>Golden Twilight</span>
+            <span class="preset-swatch" style="background:linear-gradient(135deg,#f59e0b,#1e1b4b);"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Flocking & Predator Parameters -->
+      <div class="section">
+        <div class="section-label">Flocking &amp; Predation</div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-boids">Bait Ball Count</label><span id="v-boids">1500</span></div>
+          <input type="range" id="sl-boids" min="500" max="5000" step="250" value="1500" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-preds">Apex Predators</label><span id="v-preds">2</span></div>
+          <input type="range" id="sl-preds" min="1" max="6" step="1" value="2" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-sep">Separation</label><span id="v-sep">1.45</span></div>
+          <input type="range" id="sl-sep" min="0.4" max="3.0" step="0.05" value="1.45" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-ali">Alignment</label><span id="v-ali">1.15</span></div>
+          <input type="range" id="sl-ali" min="0.2" max="2.5" step="0.05" value="1.15" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-coh">Cohesion</label><span id="v-coh">1.05</span></div>
+          <input type="range" id="sl-coh" min="0.2" max="2.5" step="0.05" value="1.05" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-pspd">Predator Speed</label><span id="v-pspd">1.00×</span></div>
+          <input type="range" id="sl-pspd" min="0.6" max="1.8" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <!-- GPU & Post-FX Quality -->
+      <div class="section">
+        <div class="section-label">GPU &amp; Post-Processing</div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-dpr">Resolution Scale (DPR)</label><span id="v-dpr">1.25×</span></div>
+          <input type="range" id="sl-dpr" min="0.75" max="2.0" step="0.25" value="1.25" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-bloom">Gaussian Bloom</label><span id="v-bloom">0.85</span></div>
+          <input type="range" id="sl-bloom" min="0.0" max="1.8" step="0.05" value="0.85" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-rays">Volumetric God Rays</label><span id="v-rays">0.75</span></div>
+          <input type="range" id="sl-rays" min="0.0" max="1.5" step="0.05" value="0.75" />
+        </div>
+        <div class="toggle-row">
+          <span>Chromatic Aberration</span>
+          <label class="switch"><input type="checkbox" id="chk-ca" checked /><span class="switch-track"></span></label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="cinema-hint hud-layer">Drag to Orbit • Scroll to Zoom • Double-Click / Shift+Click Shockwave • H Hide HUD</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Graceful WebGL2 / Shader Error Overlay -->
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3>WebGL2 Initialization Notice</h3>
+      <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.45;">PELAGIC VORTEX 3D requires WebGL2 (GLSL ES 3.00). Details:</p>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0b4f78"/><stop offset="100%" stop-color="#020810"/></linearGradient></defs>
+            <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+            <circle cx="256" cy="256" r="158" fill="none" stroke="#38e4d8" stroke-width="4" opacity="0.35"/>
+            <path d="M108 286 C192 204, 330 202, 412 266 C334 314, 198 332, 108 286 Z" fill="#1e293b"/>
+            <polygon points="246,214 282,138 308,218" fill="#0f172a"/>
+            <circle cx="362" cy="258" r="9" fill="#d8bc8a"/>
+            <path d="M148 164 C186 142, 232 146, 260 166 C232 186, 186 190, 148 164 Z" fill="#38e4d8"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+          const manifest = {
+            name: "PELAGIC VORTEX 3D",
+            short_name: "Pelagic 3D",
+            description: "WebGL2 Volumetric 3D Boids & Apex Predator Ocean Simulation",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#020810",
+            theme_color: "#020810",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. PROCEDURAL UNDERWATER HYDROPHONE WEB AUDIO SYNTHESIZER
+         ========================================================================= */
+      class HydrophoneAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.masterGain = null;
+          this.swellFilter = null;
+          this.whooshGain = null;
+          this.lastThump = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this._buildGraph();
+            } catch (_) {
+              return false;
+            }
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          this.enabled = !this.enabled;
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(this.enabled ? 0.55 : 0.0, now, 0.35);
+          return this.enabled;
+        }
+
+        _buildGraph() {
+          const sr = this.ctx.sampleRate;
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.0;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Deep resonant ocean swell (filtered brown noise)
+          const buf = this.ctx.createBuffer(1, sr * 3, sr);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < data.length; i++) {
+            const w = Math.random() * 2 - 1;
+            data[i] = (last + 0.018 * w) / 1.018;
+            last = data[i];
+            data[i] *= 3.4;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+
+          this.swellFilter = this.ctx.createBiquadFilter();
+          this.swellFilter.type = "lowpass";
+          this.swellFilter.frequency.value = 135;
+          this.swellFilter.Q.value = 1.4;
+
+          const swellGain = this.ctx.createGain();
+          swellGain.gain.value = 0.22;
+
+          src.connect(this.swellFilter);
+          this.swellFilter.connect(swellGain);
+          swellGain.connect(this.masterGain);
+
+          // Bait-ball velocity whoosh layer (bandpass noise)
+          const whooshFilter = this.ctx.createBiquadFilter();
+          whooshFilter.type = "bandpass";
+          whooshFilter.frequency.value = 420;
+          whooshFilter.Q.value = 2.0;
+
+          this.whooshGain = this.ctx.createGain();
+          this.whooshGain.gain.value = 0.02;
+
+          src.connect(whooshFilter);
+          whooshFilter.connect(this.whooshGain);
+          this.whooshGain.connect(this.masterGain);
+          src.start(0);
+        }
+
+        modulate(avgPanic, time) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          this.swellFilter.frequency.setTargetAtTime(110 + Math.sin(time * 0.35) * 35 + avgPanic * 90, now, 0.15);
+          this.whooshGain.gain.setTargetAtTime(0.015 + avgPanic * 0.16, now, 0.12);
+        }
+
+        playLungeThump() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastThump < 0.35) return;
+          this.lastThump = now;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(86, now);
+          osc.frequency.exponentialRampToValueAtTime(26, now + 0.42);
+
+          gain.gain.setValueAtTime(0.55, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        }
+      }
+
+      const audio = new HydrophoneAudio();
+
+      /* =========================================================================
+         3. MINIMAL 3D MATRIX MATH (COLUMN-MAJOR FLOAT32ARRAY)
+         ========================================================================= */
+      function mat4Perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5);
+        const nf = 1.0 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect;
+        out[5] = f;
+        out[10] = (far + near) * nf;
+        out[11] = -1;
+        out[14] = 2 * far * near * nf;
+        return out;
+      }
+
+      function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+        let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+        let zl = Math.hypot(zx, zy, zz) || 1;
+        zx /= zl; zy /= zl; zz /= zl;
+
+        let xx = uy * zz - uz * zy;
+        let xy = uz * zx - ux * zz;
+        let xz = ux * zy - uy * zx;
+        let xl = Math.hypot(xx, xy, xz) || 1;
+        xx /= xl; xy /= xl; xz /= xl;
+
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * ex + xy * ey + xz * ez);
+        out[13] = -(yx * ex + yy * ey + yz * ez);
+        out[14] = -(zx * ex + zy * ey + zz * ez);
+        out[15] = 1;
+        return out;
+      }
+
+      function mat4Multiply(out, a, b) {
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+          out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      /* =========================================================================
+         4. LIGHTING PRESETS & GLOBAL STATE
+         ========================================================================= */
+      const PRESETS = {
+        sunburst: {
+          topColor: [0.06, 0.42, 0.62],
+          midColor: [0.02, 0.16, 0.30],
+          botColor: [0.006, 0.032, 0.075],
+          fogColor: [0.018, 0.13, 0.25],
+          sunColor: [0.75, 0.96, 1.0],
+          fishBase: [0.58, 0.80, 0.92],
+          fishIridescent: [0.22, 0.92, 0.96],
+          fishPanic: [0.85, 0.98, 1.0],
+          sharkDorsal: [0.11, 0.18, 0.26],
+          sharkBelly: [0.68, 0.78, 0.84],
+          sharkEye: [1.0, 0.74, 0.15],
+          rayColor: [0.42, 0.88, 1.0],
+          sunDir: [0.22, 0.94, 0.25]
+        },
+        abyss: {
+          topColor: [0.03, 0.11, 0.26],
+          midColor: [0.015, 0.04, 0.12],
+          botColor: [0.004, 0.008, 0.028],
+          fogColor: [0.012, 0.035, 0.10],
+          sunColor: [0.30, 0.92, 0.98],
+          fishBase: [0.16, 0.62, 0.88],
+          fishIridescent: [0.25, 0.98, 0.88],
+          fishPanic: [0.82, 0.35, 1.0],
+          sharkDorsal: [0.07, 0.09, 0.16],
+          sharkBelly: [0.26, 0.32, 0.44],
+          sharkEye: [1.0, 0.16, 0.26],
+          rayColor: [0.22, 0.76, 0.95],
+          sunDir: [0.12, 0.97, 0.18]
+        },
+        twilight: {
+          topColor: [0.42, 0.26, 0.14],
+          midColor: [0.09, 0.13, 0.22],
+          botColor: [0.015, 0.022, 0.055],
+          fogColor: [0.08, 0.11, 0.19],
+          sunColor: [1.0, 0.78, 0.42],
+          fishBase: [0.76, 0.62, 0.44],
+          fishIridescent: [1.0, 0.78, 0.34],
+          fishPanic: [1.0, 0.92, 0.68],
+          sharkDorsal: [0.12, 0.13, 0.18],
+          sharkBelly: [0.72, 0.68, 0.62],
+          sharkEye: [1.0, 0.36, 0.12],
+          rayColor: [1.0, 0.74, 0.36],
+          sunDir: [0.48, 0.82, 0.30]
+        }
+      };
+
+      const cfg = {
+        preset: "sunburst",
+        boidCount: 1500,
+        predCount: 2,
+        sepWeight: 1.45,
+        aliWeight: 1.15,
+        cohWeight: 1.05,
+        predSpeedMul: 1.0,
+        dprScale: Math.min(1.5, window.devicePixelRatio || 1.25),
+        bloomIntensity: 0.85,
+        rayIntensity: 0.75,
+        chromaticAberration: true,
+        camMode: "cinema", // orbit | cinema | predator | core
+        paused: false
+      };
+
+      /* =========================================================================
+         5. PROCEDURAL 3D GEOMETRY GENERATORS (SARDINE, SHARK, GOD RAYS)
+         ========================================================================= */
+      function computeVertexNormals(positions, indices) {
+        const normals = new Float32Array(positions.length);
+        for (let i = 0; i < indices.length; i += 3) {
+          const i0 = indices[i] * 3, i1 = indices[i + 1] * 3, i2 = indices[i + 2] * 3;
+          const ax = positions[i1] - positions[i0], ay = positions[i1 + 1] - positions[i0 + 1], az = positions[i1 + 2] - positions[i0 + 2];
+          const bx = positions[i2] - positions[i0], by = positions[i2 + 1] - positions[i0 + 1], bz = positions[i2 + 2] - positions[i0 + 2];
+          const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          normals[i0] += nx; normals[i0 + 1] += ny; normals[i0 + 2] += nz;
+          normals[i1] += nx; normals[i1 + 1] += ny; normals[i1 + 2] += nz;
+          normals[i2] += nx; normals[i2 + 1] += ny; normals[i2 + 2] += nz;
+        }
+        for (let i = 0; i < normals.length; i += 3) {
+          const l = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+          normals[i] /= l; normals[i + 1] /= l; normals[i + 2] /= l;
+        }
+        return normals;
+      }
+
+      // Sleek sculpted 3D Pelagic Sardine / Mackerel (~110 triangles)
+      function buildSardineGeometry() {
+        const pos = [];
+        const idx = [];
+        const rings = [
+          { z: 0.62,  rx: 0.005, ry: 0.005, cy: 0.0 },
+          { z: 0.42,  rx: 0.075, ry: 0.115, cy: 0.01 },
+          { z: 0.16,  rx: 0.105, ry: 0.165, cy: 0.015 },
+          { z: -0.14, rx: 0.088, ry: 0.145, cy: 0.01 },
+          { z: -0.44, rx: 0.042, ry: 0.075, cy: 0.0 },
+          { z: -0.68, rx: 0.016, ry: 0.032, cy: 0.0 }
+        ];
+        const segs = 8;
+        for (let r = 0; r < rings.length; r++) {
+          const rg = rings[r];
+          for (let s = 0; s < segs; s++) {
+            const a = (s / segs) * Math.PI * 2;
+            pos.push(Math.cos(a) * rg.rx, Math.sin(a) * rg.ry + rg.cy, rg.z);
+          }
+        }
+        for (let r = 0; r < rings.length - 1; r++) {
+          for (let s = 0; s < segs; s++) {
+            const sNext = (s + 1) % segs;
+            const a = r * segs + s;
+            const b = r * segs + sNext;
+            const c = (r + 1) * segs + s;
+            const d = (r + 1) * segs + sNext;
+            idx.push(a, b, c, b, d, c);
+          }
+        }
+
+        function addFinTri(p0, p1, p2) {
+          const base = pos.length / 3;
+          pos.push(...p0, ...p1, ...p2);
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 1);
+        }
+
+        // Forked Caudal Tail Fin
+        addFinTri([0, 0.02, -0.64], [0, 0.26, -1.02], [0, 0.0, -0.82]);
+        addFinTri([0, -0.02, -0.64], [0, 0.0, -0.82], [0, -0.25, -1.02]);
+        // Dorsal Fin
+        addFinTri([0, 0.15, 0.14], [0, 0.30, -0.10], [0, 0.11, -0.24]);
+        // Ventral / Anal Fin
+        addFinTri([0, -0.12, -0.18], [0, -0.22, -0.36], [0, -0.07, -0.44]);
+        // Swept Pectoral Fins
+        addFinTri([0.08, -0.04, 0.24], [0.30, -0.11, -0.04], [0.07, -0.06, -0.06]);
+        addFinTri([-0.08, -0.04, 0.24], [-0.30, -0.11, -0.04], [-0.07, -0.06, -0.06]);
+
+        const positions = new Float32Array(pos);
+        const indices = new Uint16Array(idx);
+        const normals = computeVertexNormals(positions, indices);
+        return { positions, normals, indices, triCount: indices.length / 3 };
+      }
+
+      // High-Detail Articulated 3D Great White / Mako Apex Shark
+      function buildSharkGeometry() {
+        const pos = [];
+        const idx = [];
+        const rings = [
+          { z: 1.55,  rx: 0.015, ry: 0.012, cy: 0.03 },
+          { z: 1.22,  rx: 0.22,  ry: 0.18,  cy: 0.02 },
+          { z: 0.82,  rx: 0.36,  ry: 0.32,  cy: 0.0 },
+          { z: 0.30,  rx: 0.44,  ry: 0.42,  cy: 0.02 },
+          { z: -0.28, rx: 0.38,  ry: 0.36,  cy: 0.01 },
+          { z: -0.86, rx: 0.24,  ry: 0.22,  cy: 0.0 },
+          { z: -1.42, rx: 0.11,  ry: 0.12,  cy: 0.0 },
+          { z: -1.85, rx: 0.045, ry: 0.075, cy: 0.0 }
+        ];
+        const segs = 14;
+        for (let r = 0; r < rings.length; r++) {
+          const rg = rings[r];
+          for (let s = 0; s < segs; s++) {
+            const a = (s / segs) * Math.PI * 2;
+            const yMod = Math.sin(a) < 0 ? 0.82 : 1.05; // flatter belly, arched dorsal
+            pos.push(Math.cos(a) * rg.rx, Math.sin(a) * rg.ry * yMod + rg.cy, rg.z);
+          }
+        }
+        for (let r = 0; r < rings.length - 1; r++) {
+          for (let s = 0; s < segs; s++) {
+            const sNext = (s + 1) % segs;
+            const a = r * segs + s, b = r * segs + sNext;
+            const c = (r + 1) * segs + s, d = (r + 1) * segs + sNext;
+            idx.push(a, b, c, b, d, c);
+          }
+        }
+
+        function addThickFin(a, b, c, thickness) {
+          const base = pos.length / 3;
+          pos.push(a[0] + thickness, a[1], a[2], b[0], b[1], b[2], c[0] + thickness, c[1], c[2]);
+          pos.push(a[0] - thickness, a[1], a[2], c[0] - thickness, c[1], c[2], b[0], b[1], b[2]);
+          idx.push(base, base + 1, base + 2, base + 3, base + 4, base + 5);
+        }
+
+        // Tall Sweeping Dorsal Fin
+        addThickFin([0, 0.38, 0.35], [0, 1.18, -0.18], [0, 0.32, -0.45], 0.04);
+        // Second Dorsal Fin
+        addThickFin([0, 0.18, -1.05], [0, 0.42, -1.30], [0, 0.14, -1.40], 0.02);
+        // Asymmetric Crescent Caudal Tail Fin (taller upper lobe)
+        addThickFin([0, 0.05, -1.78], [0, 1.05, -2.62], [0, 0.0, -2.18], 0.03);
+        addThickFin([0, -0.05, -1.78], [0, 0.0, -2.18], [0, -0.78, -2.44], 0.03);
+
+        // Large Swept Pectoral Fins
+        function addPecFin(sign) {
+          const base = pos.length / 3;
+          pos.push(
+            sign * 0.34, -0.16, 0.48,
+            sign * 1.48, -0.44, -0.28,
+            sign * 0.32, -0.20, -0.26,
+            sign * 0.34, -0.22, 0.48,
+            sign * 0.32, -0.26, -0.26,
+            sign * 1.48, -0.44, -0.28
+          );
+          if (sign > 0) idx.push(base, base + 1, base + 2, base + 3, base + 4, base + 5);
+          else idx.push(base, base + 2, base + 1, base + 3, base + 5, base + 4);
+        }
+        addPecFin(1);
+        addPecFin(-1);
+
+        // Pelvic Fins
+        function addPelvic(sign) {
+          const base = pos.length / 3;
+          pos.push(
+            sign * 0.20, -0.20, -0.68,
+            sign * 0.62, -0.34, -1.04,
+            sign * 0.14, -0.18, -1.05
+          );
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 1);
+        }
+        addPelvic(1);
+        addPelvic(-1);
+
+        const positions = new Float32Array(pos);
+        const indices = new Uint16Array(idx);
+        const normals = computeVertexNormals(positions, indices);
+        return { positions, normals, indices, triCount: indices.length / 3 };
+      }
+
+      // 28 Volumetric God Ray Quads angling down from the ocean surface
+      function buildGodRayGeometry() {
+        const pos = [];
+        const uv = [];
+        const seed = [];
+        const idx = [];
+        const count = 28;
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.37;
+          const dist = 6 + (i % 7) * 5.2;
+          const cx = Math.cos(angle) * dist;
+          const cz = Math.sin(angle) * dist;
+          const topY = 34.0;
+          const botY = -28.0;
+          const wTop = 1.6 + (i % 4) * 0.65;
+          const wBot = 5.2 + (i % 5) * 1.4;
+          const slantX = -7.5;
+          const slantZ = -5.5;
+          const rx = Math.cos(angle + 1.57);
+          const rz = Math.sin(angle + 1.57);
+
+          const base = pos.length / 3;
+          pos.push(
+            cx - rx * wTop, topY, cz - rz * wTop,
+            cx + rx * wTop, topY, cz + rz * wTop,
+            cx + slantX + rx * wBot, botY, cz + slantZ + rz * wBot,
+            cx + slantX - rx * wBot, botY, cz + slantZ - rz * wBot
+          );
+          uv.push(0, 1, 1, 1, 1, 0, 0, 0);
+          const sVal = i * 1.73;
+          seed.push(sVal, sVal, sVal, sVal);
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+        return {
+          positions: new Float32Array(pos),
+          uvs: new Float32Array(uv),
+          seeds: new Float32Array(seed),
+          indices: new Uint16Array(idx),
+          triCount: idx.length / 3
+        };
+      }
+
+      /* =========================================================================
+         6. GLSL ES 3.00 SHADERS (STRICT WEBGL2 SYNTAX)
+         ========================================================================= */
+      const VS_QUAD = `#version 300 es
+      layout(location = 0) in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }`;
+
+      const FS_SKYBOX = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uAspect;
+      uniform float uTanHalfFov;
+      uniform float uTime;
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uBotColor;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+
+      // Animated procedural Voronoi-like ocean caustics
+      float causticPattern(vec2 p, float t) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        float minDist = 1.0;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 nb = vec2(float(x), float(y));
+            vec2 h = fract(sin(vec2(dot(i + nb, vec2(127.1, 311.7)), dot(i + nb, vec2(269.5, 183.3)))) * 43758.5453);
+            vec2 pt = 0.5 + 0.42 * sin(t * 0.85 + 6.2831 * h);
+            float d = length(nb + pt - f);
+            minDist = min(minDist, d);
+          }
+        }
+        return pow(1.0 - clamp(minDist, 0.0, 1.0), 3.2);
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 ray = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+
+        float elev = ray.y;
+        vec3 col = mix(uMidColor, uTopColor, smoothstep(-0.08, 0.72, elev));
+        col = mix(uBotColor, col, smoothstep(-0.75, 0.08, elev));
+
+        // Snell's window & bright surface sun disc
+        vec3 sDir = normalize(uSunDir);
+        float sunDot = max(dot(ray, sDir), 0.0);
+        float snell = smoothstep(0.28, 0.88, elev);
+        col += uSunColor * pow(sunDot, 14.0) * 0.45;
+        col += uSunColor * pow(sunDot, 120.0) * 1.15;
+
+        // Projected animated surface caustics when looking upward
+        if (elev > 0.02) {
+          vec2 surfUv = ray.xz / (elev + 0.18) * 1.65;
+          float c1 = causticPattern(surfUv + vec2(uTime * 0.06, -uTime * 0.04), uTime);
+          float c2 = causticPattern(surfUv * 1.4 - vec2(uTime * 0.05, uTime * 0.07), uTime * 1.2);
+          col += uSunColor * (c1 * 0.55 + c2 * 0.45) * snell * 0.32;
+        }
+
+        // Subtle underwater Rayleigh scatter band near horizon
+        float horizon = exp(-abs(elev) * 6.5);
+        col += uMidColor * horizon * 0.25;
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_GODRAYS = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec2 aUv;
+      layout(location = 2) in float aSeed;
+
+      uniform mat4 uViewProj;
+      uniform float uTime;
+
+      out vec2 vUv;
+      out float vSeed;
+      out float vDepth;
+
+      void main() {
+        vec3 p = aPos;
+        p.x += sin(uTime * 0.35 + aSeed) * 1.2 * (1.0 - aUv.y);
+        p.z += cos(uTime * 0.28 + aSeed * 1.3) * 1.2 * (1.0 - aUv.y);
+        vec4 clip = uViewProj * vec4(p, 1.0);
+        gl_Position = clip;
+        vUv = aUv;
+        vSeed = aSeed;
+        vDepth = clip.w;
+      }`;
+
+      const FS_GODRAYS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      in float vSeed;
+      in float vDepth;
+      out vec4 fragColor;
+
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform vec3 uRayColor;
+
+      void main() {
+        float edge = sin(vUv.x * 3.14159265);
+        edge = pow(max(edge, 0.0), 2.2);
+        float vFade = smoothstep(0.0, 0.65, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+        float shimmer = 0.65 + 0.35 * sin(uTime * 0.9 + vSeed * 2.1 + vUv.x * 5.0);
+        float distFade = exp(-vDepth * 0.016);
+        float alpha = edge * vFade * shimmer * distFade * 0.095 * uIntensity;
+        fragColor = vec4(uRayColor * alpha, alpha);
+      }`;
+
+      const VS_BOID = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in vec3 aInstPos;
+      layout(location = 3) in vec3 aInstVel;
+      layout(location = 4) in vec4 aInstMeta; // x: phase, y: panic, z: bank, w: scale
+
+      uniform mat4 uViewProj;
+      uniform float uTime;
+
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      out float vPanic;
+      out float vLocalY;
+
+      void main() {
+        float spd = length(aInstVel);
+        vec3 fwd = spd > 0.001 ? aInstVel / spd : vec3(0.0, 0.0, 1.0);
+        vec3 upRef = abs(fwd.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        vec3 right = normalize(cross(upRef, fwd));
+        vec3 up = cross(fwd, right);
+
+        // Banking / roll into turns
+        float cb = cos(aInstMeta.z);
+        float sb = sin(aInstMeta.z);
+        vec3 bRight = right * cb + up * sb;
+        vec3 bUp = -right * sb + up * cb;
+
+        // High-frequency sinusoidal swimming undulation
+        vec3 localP = aPos * aInstMeta.w;
+        float tailMask = clamp((0.35 - aPos.z) * 0.95, 0.0, 1.4);
+        float freq = 10.5 + spd * 0.95 + aInstMeta.y * 8.0;
+        float wave = sin(uTime * freq + aInstMeta.x - aPos.z * 3.8) * 0.14 * tailMask * aInstMeta.w;
+        localP.x += wave;
+
+        vec3 worldPos = aInstPos + bRight * localP.x + bUp * localP.y + fwd * localP.z;
+        vec3 worldNorm = normalize(bRight * aNorm.x + bUp * aNorm.y + fwd * aNorm.z);
+
+        vWorldPos = worldPos;
+        vNormal = worldNorm;
+        vPanic = aInstMeta.y;
+        vLocalY = aPos.y;
+        gl_Position = uViewProj * vec4(worldPos, 1.0);
+      }`;
+
+      const FS_BOID = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      in float vPanic;
+      in float vLocalY;
+      out vec4 fragColor;
+
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uFogColor;
+      uniform vec3 uFishBase;
+      uniform vec3 uFishIrid;
+      uniform vec3 uFishPanic;
+      uniform float uTime;
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 L = normalize(uSunDir);
+        vec3 H = normalize(L + V);
+
+        // Countershading: darker metallic blue-silver back, bright silver belly
+        float dorsal = smoothstep(-0.08, 0.12, vLocalY);
+        vec3 albedo = mix(uFishBase * 1.25, uFishBase * 0.62, dorsal);
+
+        // Diffuse + anisotropic-inspired metallic specular
+        float diff = max(dot(N, L), 0.0);
+        float spec = pow(max(dot(N, H), 0.0), 42.0);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+        // Projected animated surface caustics on fish backs
+        float caust = sin(vWorldPos.x * 0.75 + uTime * 2.1) * cos(vWorldPos.z * 0.75 - uTime * 1.7);
+        caust = smoothstep(0.25, 0.95, caust * 0.5 + 0.5) * max(N.y, 0.0);
+
+        vec3 col = albedo * (0.28 + diff * 0.72);
+        col += uFishIrid * fresnel * 0.85;
+        col += uSunColor * spec * 1.55;
+        col += uSunColor * caust * 0.35;
+
+        // Flash-expansion & panic bioluminescent highlight when fleeing predator
+        col += uFishPanic * vPanic * (0.45 + fresnel * 1.15);
+
+        // Exponential underwater depth fog
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-dist * 0.017);
+        col = mix(col, uFogColor, clamp(fog, 0.0, 0.92));
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_SHARK = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+
+      uniform mat4 uViewProj;
+      uniform vec3 uPos;
+      uniform vec3 uFwd;
+      uniform float uTime;
+      uniform float uPhase;
+      uniform float uLunge;
+      uniform float uScale;
+
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      out vec3 vLocalPos;
+
+      void main() {
+        vec3 fwd = normalize(uFwd);
+        vec3 upRef = abs(fwd.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        vec3 right = normalize(cross(upRef, fwd));
+        vec3 up = cross(fwd, right);
+
+        vec3 lp = aPos;
+        // Heavy S-curve apex tail propulsion
+        float tailMask = clamp((0.55 - lp.z) * 0.45, 0.0, 1.5);
+        float freq = 4.6 + uLunge * 5.5;
+        float amp = (0.22 + uLunge * 0.16) * tailMask;
+        lp.x += sin(uTime * freq + uPhase - lp.z * 1.45) * amp;
+
+        lp *= uScale;
+        vec3 worldPos = uPos + right * lp.x + up * lp.y + fwd * lp.z;
+        vec3 worldNorm = normalize(right * aNorm.x + up * aNorm.y + fwd * aNorm.z);
+
+        vWorldPos = worldPos;
+        vNormal = worldNorm;
+        vLocalPos = aPos;
+        gl_Position = uViewProj * vec4(worldPos, 1.0);
+      }`;
+
+      const FS_SHARK = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      in vec3 vLocalPos;
+      out vec4 fragColor;
+
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uFogColor;
+      uniform vec3 uDorsal;
+      uniform vec3 uBelly;
+      uniform vec3 uEyeColor;
+      uniform float uLunge;
+      uniform float uTime;
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 L = normalize(uSunDir);
+        vec3 H = normalize(L + V);
+
+        float counter = smoothstep(-0.14, 0.10, vLocalPos.y);
+        vec3 albedo = mix(uBelly, uDorsal, counter);
+
+        // Sinister gill slits behind head
+        if (vLocalPos.z > 0.35 && vLocalPos.z < 0.78 && abs(vLocalPos.x) > 0.25 && abs(vLocalPos.y) < 0.18) {
+          float gills = smoothstep(0.65, 0.92, sin(vLocalPos.z * 48.0));
+          albedo *= (1.0 - gills * 0.65);
+        }
+
+        float diff = max(dot(N, L), 0.0);
+        float spec = pow(max(dot(N, H), 0.0), 28.0);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        float caust = smoothstep(0.3, 0.95, sin(vWorldPos.x * 0.6 + uTime * 1.9) * cos(vWorldPos.z * 0.6 - uTime * 1.5) * 0.5 + 0.5) * max(N.y, 0.0);
+
+        vec3 col = albedo * (0.26 + diff * 0.74);
+        col += uSunColor * spec * 0.75;
+        col += uSunColor * fresnel * 0.42;
+        col += uSunColor * caust * 0.28;
+
+        // Glowing amber/crimson predator eyes
+        float eyeDist = length(vec3(abs(vLocalPos.x) - 0.21, vLocalPos.y - 0.06, vLocalPos.z - 1.12));
+        if (eyeDist < 0.075) {
+          col = uEyeColor * (1.8 + uLunge * 1.5);
+        }
+
+        float dist = length(uCamPos - vWorldPos);
+        float fog = 1.0 - exp(-dist * 0.015);
+        col = mix(col, uFogColor, clamp(fog, 0.0, 0.88));
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_PARTICLES = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aMeta; // x: size, y: alpha, z: kind (0 snow, 1 bubble)
+
+      uniform mat4 uViewProj;
+      uniform float uScalePx;
+
+      out float vAlpha;
+      out float vKind;
+
+      void main() {
+        vec4 clip = uViewProj * vec4(aPos, 1.0);
+        gl_Position = clip;
+        float dist = max(clip.w, 1.0);
+        gl_PointSize = clamp((aMeta.x * uScalePx) / dist, 1.5, 22.0);
+        vAlpha = aMeta.y * exp(-dist * 0.018);
+        vKind = aMeta.z;
+      }`;
+
+      const FS_PARTICLES = `#version 300 es
+      precision highp float;
+      in float vAlpha;
+      in float vKind;
+      out vec4 fragColor;
+
+      uniform vec3 uSnowColor;
+      uniform vec3 uBubbleColor;
+
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float r = length(c);
+        if (r > 1.0) discard;
+        if (vKind > 0.5) {
+          // Cavitation bubble with specular ring
+          float ring = smoothstep(0.45, 0.82, r) * (1.0 - smoothstep(0.85, 1.0, r));
+          float core = (1.0 - r) * 0.35;
+          float a = (ring * 0.9 + core) * vAlpha;
+          fragColor = vec4(uBubbleColor * (1.2 + ring), a);
+        } else {
+          // Soft bokeh marine snow
+          float soft = pow(1.0 - r, 2.0);
+          fragColor = vec4(uSnowColor, soft * vAlpha * 0.55);
+        }
+      }`;
+
+      const FS_BLOOM_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler2D uTex;
+      uniform vec2 uDir; // (1/w, 0) or (0, 1/h)
+      uniform float uExtract;
+
+      void main() {
+        float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 result = vec3(0.0);
+
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.45).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.52, 1.05, lum);
+          }
+          result += s * weights[abs(i)];
+        }
+        fragColor = vec4(result, 1.0);
+      }`;
+
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler2D uScene;
+      uniform sampler2D uBloom;
+      uniform float uBloomStrength;
+      uniform float uChromatic;
+      uniform float uTime;
+
+      vec3 acesFilm(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec2 offset = (vUv - 0.5) * uChromatic;
+        float r = texture(uScene, vUv + offset).r;
+        float g = texture(uScene, vUv).g;
+        float b = texture(uScene, vUv - offset).b;
+        vec3 sceneCol = vec3(r, g, b);
+        vec3 bloomCol = texture(uBloom, vUv).rgb;
+
+        vec3 col = sceneCol + bloomCol * uBloomStrength;
+        col = acesFilm(col * 1.12);
+
+        // Underwater depth vignette
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.62;
+        col *= clamp(vig, 0.35, 1.0);
+
+        // Fine cinematic film grain
+        float grain = fract(sin(dot(vUv * 800.0 + uTime * 17.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        col += grain * 0.016;
+
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         7. 3D BOIDS + PREDATOR SIMULATION ENGINE (FLAT SoA + 3D SPATIAL HASH)
+         ========================================================================= */
+      const MAX_BOIDS = 5000;
+      const BOID_POS = new Float32Array(MAX_BOIDS * 3);
+      const BOID_VEL = new Float32Array(MAX_BOIDS * 3);
+      const BOID_ACC = new Float32Array(MAX_BOIDS * 3);
+      const BOID_META = new Float32Array(MAX_BOIDS * 4); // phase, panic, bank, scale
+
+      // 3D Uniform Spatial Hash Grid
+      const HASH_DIM = 16;
+      const HASH_SIZE = HASH_DIM * HASH_DIM * HASH_DIM;
+      const CELL_HEAD = new Int32Array(HASH_SIZE);
+      const NEXT_BOID = new Int32Array(MAX_BOIDS);
+      const CELL_SIZE = 3.2;
+
+      const predators = [];
+      let strikeCount = 0;
+      let strikeChromaticBoost = 0;
+      let vortexPulseTimer = 0;
+      let shockwave = { x: 0, y: 0, z: 0, timer: 0 };
+
+      // Dynamic Particle Pool (Marine Snow + Cavitation Bubbles)
+      const MAX_PARTICLES = 2400;
+      const PART_POS = new Float32Array(MAX_PARTICLES * 3);
+      const PART_VEL = new Float32Array(MAX_PARTICLES * 3);
+      const PART_META = new Float32Array(MAX_PARTICLES * 3); // size, alpha, kind
+      const SNOW_COUNT = 1200;
+      let bubbleCursor = SNOW_COUNT;
+
+      function initSimulation() {
+        for (let i = 0; i < MAX_BOIDS; i++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const rad = 4.0 + Math.random() * 11.5;
+          BOID_POS[i * 3]     = Math.sin(phi) * Math.cos(theta) * rad;
+          BOID_POS[i * 3 + 1] = Math.cos(phi) * rad * 0.72;
+          BOID_POS[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * rad;
+
+          // Swirling tangential initial velocity
+          BOID_VEL[i * 3]     = -Math.sin(theta) * 6.5 + (Math.random() - 0.5) * 2.0;
+          BOID_VEL[i * 3 + 1] = (Math.random() - 0.5) * 2.0;
+          BOID_VEL[i * 3 + 2] = Math.cos(theta) * 6.5 + (Math.random() - 0.5) * 2.0;
+
+          BOID_META[i * 4]     = Math.random() * Math.PI * 2; // phase
+          BOID_META[i * 4 + 1] = 0.0;                         // panic
+          BOID_META[i * 4 + 2] = 0.0;                         // bank
+          BOID_META[i * 4 + 3] = 0.52 + Math.random() * 0.24; // scale
+        }
+
+        // Init Predators
+        predators.length = 0;
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          predators.push({
+            x: Math.cos(a) * 20, y: (i % 2 === 0 ? 4 : -4), z: Math.sin(a) * 20,
+            vx: -Math.sin(a) * 8, vy: 0, vz: Math.cos(a) * 8,
+            state: "prowl", // prowl | lunge | recover
+            timer: 2.5 + i * 1.4,
+            targetX: 0, targetY: 0, targetZ: 0,
+            phase: i * 1.9,
+            lungeAmt: 0,
+            scale: 1.55 + (i % 2) * 0.25
+          });
+        }
+
+        // Init Marine Snow
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          PART_POS[i * 3]     = (Math.random() - 0.5) * 62;
+          PART_POS[i * 3 + 1] = (Math.random() - 0.5) * 44;
+          PART_POS[i * 3 + 2] = (Math.random() - 0.5) * 62;
+          PART_VEL[i * 3]     = (Math.random() - 0.5) * 0.4;
+          PART_VEL[i * 3 + 1] = -0.35 - Math.random() * 0.35;
+          PART_VEL[i * 3 + 2] = (Math.random() - 0.5) * 0.4;
+          PART_META[i * 3]     = 0.14 + Math.random() * 0.18;
+          PART_META[i * 3 + 1] = 0.35 + Math.random() * 0.45;
+          PART_META[i * 3 + 2] = 0.0;
+        }
+        // Clear bubble pool
+        for (let i = SNOW_COUNT; i < MAX_PARTICLES; i++) {
+          PART_META[i * 3 + 1] = 0.0;
+          PART_META[i * 3 + 2] = 1.0;
+        }
+      }
+
+      function emitBubble(x, y, z, vx, vy, vz, size) {
+        const i = bubbleCursor;
+        bubbleCursor = SNOW_COUNT + ((bubbleCursor - SNOW_COUNT + 1) % (MAX_PARTICLES - SNOW_COUNT));
+        PART_POS[i * 3]     = x;
+        PART_POS[i * 3 + 1] = y;
+        PART_POS[i * 3 + 2] = z;
+        PART_VEL[i * 3]     = vx + (Math.random() - 0.5) * 1.5;
+        PART_VEL[i * 3 + 1] = vy + 1.2 + Math.random() * 1.4;
+        PART_VEL[i * 3 + 2] = vz + (Math.random() - 0.5) * 1.5;
+        PART_META[i * 3]     = size;
+        PART_META[i * 3 + 1] = 0.95;
+        PART_META[i * 3 + 2] = 1.0;
+      }
+
+      function hashCoord(x, y, z) {
+        const gx = ((Math.floor(x / CELL_SIZE) % HASH_DIM) + HASH_DIM) % HASH_DIM;
+        const gy = ((Math.floor(y / CELL_SIZE) % HASH_DIM) + HASH_DIM) % HASH_DIM;
+        const gz = ((Math.floor(z / CELL_SIZE) % HASH_DIM) + HASH_DIM) % HASH_DIM;
+        return (gz * HASH_DIM + gy) * HASH_DIM + gx;
+      }
+
+      let baitCenterX = 0, baitCenterY = 0, baitCenterZ = 0;
+
+      function stepSimulation(dt, time) {
+        const n = cfg.boidCount;
+        const pCount = cfg.predCount;
+
+        // 1. Rebuild 3D Spatial Hash Grid
+        CELL_HEAD.fill(-1);
+        let sumX = 0, sumY = 0, sumZ = 0;
+        for (let i = 0; i < n; i++) {
+          const x = BOID_POS[i * 3], y = BOID_POS[i * 3 + 1], z = BOID_POS[i * 3 + 2];
+          sumX += x; sumY += y; sumZ += z;
+          const h = hashCoord(x, y, z);
+          NEXT_BOID[i] = CELL_HEAD[h];
+          CELL_HEAD[h] = i;
+        }
+        baitCenterX = sumX / n;
+        baitCenterY = sumY / n;
+        baitCenterZ = sumZ / n;
+
+        // 2. Update Apex Predators
+        if (vortexPulseTimer > 0) vortexPulseTimer = Math.max(0, vortexPulseTimer - dt);
+        if (shockwave.timer > 0) shockwave.timer = Math.max(0, shockwave.timer - dt);
+        if (strikeChromaticBoost > 0) strikeChromaticBoost = Math.max(0, strikeChromaticBoost - dt * 1.8);
+
+        for (let p = 0; p < pCount; p++) {
+          const sh = predators[p];
+          sh.timer -= dt;
+          if (sh.state === "prowl") {
+            sh.lungeAmt = Math.max(0, sh.lungeAmt - dt * 2.5);
+            const orbitAngle = time * 0.42 + p * 2.1;
+            const tx = baitCenterX + Math.cos(orbitAngle) * 16.5;
+            const ty = baitCenterY + Math.sin(time * 0.55 + p) * 5.5;
+            const tz = baitCenterZ + Math.sin(orbitAngle) * 16.5;
+            const dx = tx - sh.x, dy = ty - sh.y, dz = tz - sh.z;
+            const d = Math.hypot(dx, dy, dz) || 1;
+            const spd = 9.5 * cfg.predSpeedMul;
+            sh.vx += ((dx / d) * spd - sh.vx) * Math.min(1, dt * 2.2);
+            sh.vy += ((dy / d) * spd - sh.vy) * Math.min(1, dt * 2.2);
+            sh.vz += ((dz / d) * spd - sh.vz) * Math.min(1, dt * 2.2);
+
+            if (sh.timer <= 0) {
+              sh.state = "lunge";
+              sh.timer = 1.65;
+              const pick = Math.floor(Math.random() * n);
+              sh.targetX = BOID_POS[pick * 3];
+              sh.targetY = BOID_POS[pick * 3 + 1];
+              sh.targetZ = BOID_POS[pick * 3 + 2];
+              strikeCount++;
+              strikeChromaticBoost = 1.0;
+              document.getElementById("tele-strikes").textContent = strikeCount;
+              audio.playLungeThump();
+            }
+          } else if (sh.state === "lunge") {
+            sh.lungeAmt = Math.min(1, sh.lungeAmt + dt * 5.0);
+            const dx = sh.targetX - sh.x, dy = sh.targetY - sh.y, dz = sh.targetZ - sh.z;
+            const d = Math.hypot(dx, dy, dz) || 1;
+            const spd = 23.5 * cfg.predSpeedMul;
+            sh.vx += ((dx / d) * spd - sh.vx) * Math.min(1, dt * 5.5);
+            sh.vy += ((dy / d) * spd - sh.vy) * Math.min(1, dt * 5.5);
+            sh.vz += ((dz / d) * spd - sh.vz) * Math.min(1, dt * 5.5);
+
+            // Emit cavitation bubble wake
+            for (let b = 0; b < 3; b++) {
+              emitBubble(sh.x, sh.y, sh.z, -sh.vx * 0.15, -sh.vy * 0.15, -sh.vz * 0.15, 0.24 + Math.random() * 0.2);
+            }
+
+            if (sh.timer <= 0 || d < 2.2) {
+              sh.state = "recover";
+              sh.timer = 1.3;
+            }
+          } else {
+            sh.lungeAmt = Math.max(0, sh.lungeAmt - dt * 1.8);
+            const spd = Math.hypot(sh.vx, sh.vy, sh.vz) || 1;
+            const targetSpd = 10.0 * cfg.predSpeedMul;
+            const s = (targetSpd - spd) * Math.min(1, dt * 2.5);
+            sh.vx += (sh.vx / spd) * s;
+            sh.vy += (sh.vy / spd) * s;
+            sh.vz += (sh.vz / spd) * s;
+            if (sh.timer <= 0) {
+              sh.state = "prowl";
+              sh.timer = 3.2 + Math.random() * 2.5;
+            }
+          }
+
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.z += sh.vz * dt;
+        }
+
+        // 3. Craig Reynolds 3D Flocking + Predator Evasion + Pelagic Currents
+        const sepDistSq = 1.95 * 1.95;
+        const percDistSq = 3.2 * 3.2;
+        const predFearSq = 8.8 * 8.8;
+        const sepW = cfg.sepWeight;
+        const aliW = cfg.aliWeight;
+        const cohW = cfg.cohWeight;
+        let panicSum = 0;
+
+        for (let i = 0; i < n; i++) {
+          const i3 = i * 3;
+          const x = BOID_POS[i3], y = BOID_POS[i3 + 1], z = BOID_POS[i3 + 2];
+          const vx = BOID_VEL[i3], vy = BOID_VEL[i3 + 1], vz = BOID_VEL[i3 + 2];
+
+          let sepX = 0, sepY = 0, sepZ = 0, sepC = 0;
+          let aliX = 0, aliY = 0, aliZ = 0;
+          let cohX = 0, cohY = 0, cohZ = 0, nbrC = 0;
+
+          const cx = Math.floor(x / CELL_SIZE);
+          const cy = Math.floor(y / CELL_SIZE);
+          const cz = Math.floor(z / CELL_SIZE);
+
+          // Sample 3x3x3 neighborhood in spatial hash (capped at 20 neighbors for speed)
+          outer:
+          for (let dz = -1; dz <= 1; dz++) {
+            const gz = ((cz + dz) % HASH_DIM + HASH_DIM) % HASH_DIM;
+            for (let dy = -1; dy <= 1; dy++) {
+              const gy = ((cy + dy) % HASH_DIM + HASH_DIM) % HASH_DIM;
+              for (let dx = -1; dx <= 1; dx++) {
+                const gx = ((cx + dx) % HASH_DIM + HASH_DIM) % HASH_DIM;
+                let j = CELL_HEAD[(gz * HASH_DIM + gy) * HASH_DIM + gx];
+                while (j !== -1) {
+                  if (j !== i) {
+                    const j3 = j * 3;
+                    const ox = x - BOID_POS[j3];
+                    const oy = y - BOID_POS[j3 + 1];
+                    const oz = z - BOID_POS[j3 + 2];
+                    const dSq = ox * ox + oy * oy + oz * oz;
+                    if (dSq > 0.0001 && dSq < percDistSq) {
+                      aliX += BOID_VEL[j3]; aliY += BOID_VEL[j3 + 1]; aliZ += BOID_VEL[j3 + 2];
+                      cohX += BOID_POS[j3]; cohY += BOID_POS[j3 + 1]; cohZ += BOID_POS[j3 + 2];
+                      nbrC++;
+                      if (dSq < sepDistSq) {
+                        const inv = 1.0 / dSq;
+                        sepX += ox * inv; sepY += oy * inv; sepZ += oz * inv;
+                        sepC++;
+                      }
+                      if (nbrC >= 18) break outer;
+                    }
+                  }
+                  j = NEXT_BOID[j];
+                }
+              }
+            }
+          }
+
+          let ax = 0, ay = 0, az = 0;
+          if (sepC > 0) {
+            ax += (sepX / sepC) * sepW * 6.0;
+            ay += (sepY / sepC) * sepW * 6.0;
+            az += (sepZ / sepC) * sepW * 6.0;
+          }
+          if (nbrC > 0) {
+            ax += ((aliX / nbrC) - vx) * aliW * 1.4;
+            ay += ((aliY / nbrC) - vy) * aliW * 1.4;
+            az += ((aliZ / nbrC) - vz) * aliW * 1.4;
+
+            ax += ((cohX / nbrC) - x) * cohW * 1.25;
+            ay += ((cohY / nbrC) - y) * cohW * 1.25;
+            az += ((cohZ / nbrC) - z) * cohW * 1.25;
+          }
+
+          // Gentle spherical pelagic containment & natural vortex swirl
+          const distFromOrigin = Math.hypot(x, y * 1.3, z) || 1;
+          if (distFromOrigin > 13.5) {
+            const pull = (distFromOrigin - 13.5) * 1.45;
+            ax -= (x / distFromOrigin) * pull;
+            ay -= (y * 1.3 / distFromOrigin) * pull;
+            az -= (z / distFromOrigin) * pull;
+          }
+          const swirlStr = vortexPulseTimer > 0 ? 18.0 : 2.1;
+          ax += (-z / distFromOrigin) * swirlStr;
+          az += (x / distFromOrigin) * swirlStr;
+
+          // Predator evasion (fountain effect & flash expansion)
+          let panic = BOID_META[i * 4 + 1] * Math.max(0, 1.0 - dt * 1.6);
+          for (let p = 0; p < pCount; p++) {
+            const sh = predators[p];
+            const fx = x - sh.x, fy = y - sh.y, fz = z - sh.z;
+            const dSq = fx * fx + fy * fy + fz * fz;
+            if (dSq < predFearSq && dSq > 0.001) {
+              const d = Math.sqrt(dSq);
+              const fear = (1.0 - d / 8.8);
+              const force = fear * (28.0 + sh.lungeAmt * 32.0);
+              ax += (fx / d) * force;
+              ay += (fy / d) * force;
+              az += (fz / d) * force;
+              panic = Math.max(panic, fear);
+              if (fear > 0.72 && Math.random() < 0.08) {
+                emitBubble(x, y, z, -vx * 0.1, 0.5, -vz * 0.1, 0.12);
+              }
+            }
+          }
+
+          // User interactive 3D shockwave
+          if (shockwave.timer > 0) {
+            const sx = x - shockwave.x, sy = y - shockwave.y, sz = z - shockwave.z;
+            const d = Math.hypot(sx, sy, sz) || 1;
+            if (d < 14.0) {
+              const push = (1.0 - d / 14.0) * 42.0 * shockwave.timer;
+              ax += (sx / d) * push; ay += (sy / d) * push; az += (sz / d) * push;
+              panic = Math.max(panic, 0.85);
+            }
+          }
+
+          BOID_ACC[i3] = ax; BOID_ACC[i3 + 1] = ay; BOID_ACC[i3 + 2] = az;
+          BOID_META[i * 4 + 1] = panic;
+          panicSum += panic;
+        }
+
+        // Integrate velocities, banking, and positions
+        for (let i = 0; i < n; i++) {
+          const i3 = i * 3;
+          let vx = BOID_VEL[i3]     + BOID_ACC[i3] * dt;
+          let vy = BOID_VEL[i3 + 1] + BOID_ACC[i3 + 1] * dt;
+          let vz = BOID_VEL[i3 + 2] + BOID_ACC[i3 + 2] * dt;
+
+          const panic = BOID_META[i * 4 + 1];
+          const minSpd = 5.2;
+          const maxSpd = 10.5 + panic * 9.5;
+          const spd = Math.hypot(vx, vy, vz) || 1;
+          const clamped = Math.max(minSpd, Math.min(maxSpd, spd));
+          vx = (vx / spd) * clamped;
+          vy = (vy / spd) * clamped;
+          vz = (vz / spd) * clamped;
+
+          // Compute banking roll from lateral acceleration
+          const crossY = vx * BOID_ACC[i3 + 2] - vz * BOID_ACC[i3];
+          const targetBank = Math.max(-0.85, Math.min(0.85, crossY * 0.012));
+          BOID_META[i * 4 + 2] += (targetBank - BOID_META[i * 4 + 2]) * Math.min(1, dt * 6.0);
+
+          BOID_VEL[i3] = vx; BOID_VEL[i3 + 1] = vy; BOID_VEL[i3 + 2] = vz;
+          BOID_POS[i3] += vx * dt;
+          BOID_POS[i3 + 1] += vy * dt;
+          BOID_POS[i3 + 2] += vz * dt;
+        }
+
+        // 4. Update Marine Snow & Cavitation Bubbles
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          const i3 = i * 3;
+          PART_POS[i3]     += PART_VEL[i3] * dt;
+          PART_POS[i3 + 1] += PART_VEL[i3 + 1] * dt;
+          PART_POS[i3 + 2] += PART_VEL[i3 + 2] * dt;
+          if (PART_POS[i3 + 1] < -22) PART_POS[i3 + 1] = 22;
+        }
+        for (let i = SNOW_COUNT; i < MAX_PARTICLES; i++) {
+          if (PART_META[i * 3 + 1] <= 0.005) continue;
+          const i3 = i * 3;
+          PART_POS[i3]     += PART_VEL[i3] * dt;
+          PART_POS[i3 + 1] += PART_VEL[i3 + 1] * dt;
+          PART_POS[i3 + 2] += PART_VEL[i3 + 2] * dt;
+          PART_META[i * 3 + 1] = Math.max(0, PART_META[i * 3 + 1] - dt * 0.42);
+        }
+
+        audio.modulate(panicSum / n, time);
+      }
+
+      /* =========================================================================
+         8. WEBGL2 ENGINE & MULTI-PASS POST-PROCESSING PIPELINE
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+
+      function showError(msg) {
+        const el = document.getElementById("error-overlay");
+        document.getElementById("error-log").textContent = msg;
+        el.style.display = "flex";
+      }
+
+      function compileShader(type, src, label) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(sh) || "Unknown shader error";
+          gl.deleteShader(sh);
+          throw new Error(`[${label}] ${log}`);
+        }
+        return sh;
+      }
+
+      function createProgram(vsSrc, fsSrc, label) {
+        const vs = compileShader(gl.VERTEX_SHADER, vsSrc, label + " VS");
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc, label + " FS");
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          const log = gl.getProgramInfoLog(prog) || "Unknown link error";
+          throw new Error(`[${label} Link] ${log}`);
+        }
+        return prog;
+      }
+
+      function createFBO(w, h, withDepth) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+        let rbo = null;
+        if (withDepth) {
+          rbo = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbo);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, rbo, w, h };
+      }
+
+      function destroyFBO(obj) {
+        if (!obj) return;
+        gl.deleteTexture(obj.tex);
+        if (obj.rbo) gl.deleteRenderbuffer(obj.rbo);
+        gl.deleteFramebuffer(obj.fbo);
+      }
+
+      // GPU Resources
+      let progSky, progRays, progBoid, progShark, progPart, progBlur, progComp;
+      let vaoQuad, vaoRays, vaoBoid, vaoShark, vaoPart;
+      let bufInstPos, bufInstVel, bufInstMeta, bufPartPos, bufPartMeta;
+      let fboScene, fboBloomA, fboBloomB;
+      let sardineGeo, sharkGeo, rayGeo;
+      let renderW = 1, renderH = 1;
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+        if (!gl) {
+          showError("WebGL2 is not supported by this browser or GPU.");
+          return false;
+        }
+
+        try {
+          progSky   = createProgram(VS_QUAD, FS_SKYBOX, "Skybox");
+          progRays  = createProgram(VS_GODRAYS, FS_GODRAYS, "GodRays");
+          progBoid  = createProgram(VS_BOID, FS_BOID, "Boids");
+          progShark = createProgram(VS_SHARK, FS_SHARK, "Shark");
+          progPart  = createProgram(VS_PARTICLES, FS_PARTICLES, "Particles");
+          progBlur  = createProgram(VS_QUAD, FS_BLOOM_BLUR, "BloomBlur");
+          progComp  = createProgram(VS_QUAD, FS_COMPOSITE, "Composite");
+        } catch (err) {
+          showError(err.message);
+          return false;
+        }
+
+        // Fullscreen Quad VAO
+        vaoQuad = gl.createVertexArray();
+        gl.bindVertexArray(vaoQuad);
+        const qBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, qBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        // God Rays VAO
+        rayGeo = buildGodRayGeometry();
+        vaoRays = gl.createVertexArray();
+        gl.bindVertexArray(vaoRays);
+        const rbP = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, rbP);
+        gl.bufferData(gl.ARRAY_BUFFER, rayGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const rbU = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, rbU);
+        gl.bufferData(gl.ARRAY_BUFFER, rayGeo.uvs, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+        const rbS = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, rbS);
+        gl.bufferData(gl.ARRAY_BUFFER, rayGeo.seeds, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+        const rbI = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rbI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, rayGeo.indices, gl.STATIC_DRAW);
+
+        // Instanced Sardine Boids VAO
+        sardineGeo = buildSardineGeometry();
+        vaoBoid = gl.createVertexArray();
+        gl.bindVertexArray(vaoBoid);
+        const bbP = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bbP);
+        gl.bufferData(gl.ARRAY_BUFFER, sardineGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const bbN = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bbN);
+        gl.bufferData(gl.ARRAY_BUFFER, sardineGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        const bbI = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bbI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sardineGeo.indices, gl.STATIC_DRAW);
+
+        bufInstPos = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstPos);
+        gl.bufferData(gl.ARRAY_BUFFER, BOID_POS.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(2, 1);
+
+        bufInstVel = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstVel);
+        gl.bufferData(gl.ARRAY_BUFFER, BOID_VEL.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(3, 1);
+
+        bufInstMeta = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstMeta);
+        gl.bufferData(gl.ARRAY_BUFFER, BOID_META.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(4);
+        gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(4, 1);
+
+        // Apex Shark VAO
+        sharkGeo = buildSharkGeometry();
+        vaoShark = gl.createVertexArray();
+        gl.bindVertexArray(vaoShark);
+        const sbP = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, sbP);
+        gl.bufferData(gl.ARRAY_BUFFER, sharkGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const sbN = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, sbN);
+        gl.bufferData(gl.ARRAY_BUFFER, sharkGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        const sbI = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sbI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sharkGeo.indices, gl.STATIC_DRAW);
+
+        // Particles VAO
+        vaoPart = gl.createVertexArray();
+        gl.bindVertexArray(vaoPart);
+        bufPartPos = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufPartPos);
+        gl.bufferData(gl.ARRAY_BUFFER, PART_POS.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        bufPartMeta = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufPartMeta);
+        gl.bufferData(gl.ARRAY_BUFFER, PART_META.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindVertexArray(null);
+        resizeRenderer();
+        return true;
+      }
+
+      function resizeRenderer() {
+        if (!gl) return;
+        renderW = Math.max(1, Math.floor(window.innerWidth * cfg.dprScale));
+        renderH = Math.max(1, Math.floor(window.innerHeight * cfg.dprScale));
+        canvas.width = renderW;
+        canvas.height = renderH;
+
+        destroyFBO(fboScene);
+        destroyFBO(fboBloomA);
+        destroyFBO(fboBloomB);
+        fboScene  = createFBO(renderW, renderH, true);
+        const bw = Math.max(1, renderW >> 1);
+        const bh = Math.max(1, renderH >> 1);
+        fboBloomA = createFBO(bw, bh, false);
+        fboBloomB = createFBO(bw, bh, false);
+      }
+
+      /* =========================================================================
+         9. CAMERA & INTERACTIVE ORBIT / ZOOM / SHOCKWAVE
+         ========================================================================= */
+      const cam = {
+        yaw: 0.4, pitch: 0.16, dist: 28.0,
+        targetYaw: 0.4, targetPitch: 0.16, targetDist: 28.0,
+        eyeX: 0, eyeY: 5, eyeZ: 28,
+        lookX: 0, lookY: 0, lookZ: 0
+      };
+      const projMat = new Float32Array(16);
+      const viewMat = new Float32Array(16);
+      const viewProj = new Float32Array(16);
+
+      function updateCamera(dt, time) {
+        if (cfg.camMode === "cinema" && !isDragging) {
+          cam.targetYaw += dt * 0.16;
+          cam.targetPitch = 0.12 + Math.sin(time * 0.22) * 0.18;
+        }
+        cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, dt * 6.5);
+        cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 6.5);
+        cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 6.5);
+
+        let tx = baitCenterX, ty = baitCenterY, tz = baitCenterZ;
+        let ex, ey, ez;
+
+        if (cfg.camMode === "predator" && predators.length > 0) {
+          const sh = predators[0];
+          const spd = Math.hypot(sh.vx, sh.vy, sh.vz) || 1;
+          ex = sh.x - (sh.vx / spd) * 10.5;
+          ey = sh.y - (sh.vy / spd) * 10.5 + 2.8;
+          ez = sh.z - (sh.vz / spd) * 10.5;
+          tx = sh.x + (sh.vx / spd) * 5.0;
+          ty = sh.y + (sh.vy / spd) * 5.0;
+          tz = sh.z + (sh.vz / spd) * 5.0;
+        } else if (cfg.camMode === "core") {
+          ex = baitCenterX + Math.sin(time * 0.3) * 2.2;
+          ey = baitCenterY + Math.cos(time * 0.25) * 1.4;
+          ez = baitCenterZ + Math.cos(time * 0.3) * 2.2;
+          tx = ex + Math.cos(cam.yaw) * 10.0;
+          ty = ey + Math.sin(cam.pitch) * 10.0;
+          tz = ez + Math.sin(cam.yaw) * 10.0;
+        } else {
+          const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+          ex = tx + cam.dist * cp * Math.sin(cam.yaw);
+          ey = ty + cam.dist * sp;
+          ez = tz + cam.dist * cp * Math.cos(cam.yaw);
+        }
+
+        cam.eyeX += (ex - cam.eyeX) * Math.min(1, dt * 6.0);
+        cam.eyeY += (ey - cam.eyeY) * Math.min(1, dt * 6.0);
+        cam.eyeZ += (ez - cam.eyeZ) * Math.min(1, dt * 6.0);
+        cam.lookX += (tx - cam.lookX) * Math.min(1, dt * 6.0);
+        cam.lookY += (ty - cam.lookY) * Math.min(1, dt * 6.0);
+        cam.lookZ += (tz - cam.lookZ) * Math.min(1, dt * 6.0);
+
+        const fov = 52 * Math.PI / 180;
+        const aspect = renderW / Math.max(1, renderH);
+        mat4Perspective(projMat, fov, aspect, 0.2, 180.0);
+        mat4LookAt(viewMat, cam.eyeX, cam.eyeY, cam.eyeZ, cam.lookX, cam.lookY, cam.lookZ, 0, 1, 0);
+        mat4Multiply(viewProj, projMat, viewMat);
+
+        // Extract camera basis vectors for Skybox
+        let fx = cam.lookX - cam.eyeX, fy = cam.lookY - cam.eyeY, fz = cam.lookZ - cam.eyeZ;
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+        let rx = -fz, ry = 0, rz = fx;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; ry /= rl; rz /= rl;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+        return { aspect, tanHalfFov: Math.tan(fov * 0.5), fx, fy, fz, rx, ry, rz, ux, uy, uz };
+      }
+
+      /* =========================================================================
+         10. MULTI-PASS FRAME RENDERER
+         ========================================================================= */
+      function renderFrame(time, basis) {
+        const P = PRESETS[cfg.preset];
+
+        // --- PASS 1: MAIN SCENE FBO ---
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.clearColor(P.botColor[0], P.botColor[1], P.botColor[2], 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // 1A. Procedural Deep-Ocean Skybox
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.useProgram(progSky);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTime"), time);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uTopColor"), P.topColor);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uMidColor"), P.midColor);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uBotColor"), P.botColor);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uSunColor"), P.sunColor);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uSunDir"), P.sunDir);
+        gl.bindVertexArray(vaoQuad);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // 1B. Hardware-Instanced 3D Bait Ball
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.useProgram(progBoid);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progBoid, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progBoid, "uTime"), time);
+        gl.uniform3f(gl.getUniformLocation(progBoid, "uCamPos"), cam.eyeX, cam.eyeY, cam.eyeZ);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uSunDir"), P.sunDir);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uSunColor"), P.sunColor);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uFogColor"), P.fogColor);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uFishBase"), P.fishBase);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uFishIrid"), P.fishIridescent);
+        gl.uniform3fv(gl.getUniformLocation(progBoid, "uFishPanic"), P.fishPanic);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstPos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOID_POS.subarray(0, cfg.boidCount * 3));
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstVel);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOID_VEL.subarray(0, cfg.boidCount * 3));
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstMeta);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, BOID_META.subarray(0, cfg.boidCount * 4));
+
+        gl.bindVertexArray(vaoBoid);
+        gl.drawElementsInstanced(gl.TRIANGLES, sardineGeo.indices.length, gl.UNSIGNED_SHORT, 0, cfg.boidCount);
+
+        // 1C. Articulated 3D Apex Predators
+        gl.useProgram(progShark);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progShark, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progShark, "uTime"), time);
+        gl.uniform3f(gl.getUniformLocation(progShark, "uCamPos"), cam.eyeX, cam.eyeY, cam.eyeZ);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uSunDir"), P.sunDir);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uSunColor"), P.sunColor);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uFogColor"), P.fogColor);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uDorsal"), P.sharkDorsal);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uBelly"), P.sharkBelly);
+        gl.uniform3fv(gl.getUniformLocation(progShark, "uEyeColor"), P.sharkEye);
+        gl.bindVertexArray(vaoShark);
+        for (let p = 0; p < cfg.predCount; p++) {
+          const sh = predators[p];
+          gl.uniform3f(gl.getUniformLocation(progShark, "uPos"), sh.x, sh.y, sh.z);
+          gl.uniform3f(gl.getUniformLocation(progShark, "uFwd"), sh.vx, sh.vy, sh.vz);
+          gl.uniform1f(gl.getUniformLocation(progShark, "uPhase"), sh.phase);
+          gl.uniform1f(gl.getUniformLocation(progShark, "uLunge"), sh.lungeAmt);
+          gl.uniform1f(gl.getUniformLocation(progShark, "uScale"), sh.scale);
+          gl.drawElements(gl.TRIANGLES, sharkGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // 1D. Volumetric God Rays (Additive, Depth Write Off)
+        if (cfg.rayIntensity > 0.01) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.depthMask(false);
+          gl.useProgram(progRays);
+          gl.uniformMatrix4fv(gl.getUniformLocation(progRays, "uViewProj"), false, viewProj);
+          gl.uniform1f(gl.getUniformLocation(progRays, "uTime"), time);
+          gl.uniform1f(gl.getUniformLocation(progRays, "uIntensity"), cfg.rayIntensity);
+          gl.uniform3fv(gl.getUniformLocation(progRays, "uRayColor"), P.rayColor);
+          gl.bindVertexArray(vaoRays);
+          gl.drawElements(gl.TRIANGLES, rayGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // 1E. Marine Snow & Cavitation Bubbles
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.depthMask(false);
+        gl.useProgram(progPart);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progPart, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progPart, "uScalePx"), renderH * 0.52);
+        gl.uniform3fv(gl.getUniformLocation(progPart, "uSnowColor"), P.sunColor);
+        gl.uniform3fv(gl.getUniformLocation(progPart, "uBubbleColor"), P.fishIridescent);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufPartPos);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, PART_POS);
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufPartMeta);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, PART_META);
+        gl.bindVertexArray(vaoPart);
+        gl.drawArrays(gl.POINTS, 0, MAX_PARTICLES);
+        gl.depthMask(true);
+
+        // --- PASS 2: HORIZONTAL GAUSSIAN BLOOM + BRIGHT EXTRACT ---
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.bindVertexArray(vaoQuad);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // --- PASS 3: VERTICAL GAUSSIAN BLOOM ---
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // --- PASS 4: CINEMATIC ACES COMPOSITE ---
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBloomStrength"), cfg.bloomIntensity);
+        const ca = cfg.chromaticAberration ? (0.0028 + strikeChromaticBoost * 0.011) : 0.0;
+        gl.uniform1f(gl.getUniformLocation(progComp, "uChromatic"), ca);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uTime"), time);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      /* =========================================================================
+         11. INTERACTION, UI BINDINGS & TELEMETRY
+         ========================================================================= */
+      let isDragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function triggerShockwave() {
+        shockwave.x = baitCenterX;
+        shockwave.y = baitCenterY;
+        shockwave.z = baitCenterZ;
+        shockwave.timer = 1.0;
+        strikeChromaticBoost = 0.7;
+        for (let i = 0; i < 36; i++) {
+          emitBubble(baitCenterX, baitCenterY, baitCenterZ, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8, 0.25);
+        }
+        audio.playLungeThump();
+        showToast("Acoustic Shockwave Emitted");
+      }
+
+      function updateTriCount() {
+        const totalTris = Math.round(cfg.boidCount * sardineGeo.triCount + cfg.predCount * sharkGeo.triCount + rayGeo.triCount);
+        document.getElementById("tele-tris").textContent = (totalTris / 1000).toFixed(0) + "K";
+        document.getElementById("tele-boids").textContent = cfg.boidCount;
+      }
+
+      function bindUI() {
+        canvas.addEventListener("mousedown", (e) => {
+          if (e.shiftKey) { triggerShockwave(); return; }
+          isDragging = true;
+          lastX = e.clientX; lastY = e.clientY;
+        });
+        canvas.addEventListener("dblclick", triggerShockwave);
+        window.addEventListener("mousemove", (e) => {
+          if (!isDragging) return;
+          cam.targetYaw -= (e.clientX - lastX) * 0.006;
+          cam.targetPitch = Math.max(-1.25, Math.min(1.25, cam.targetPitch + (e.clientY - lastY) * 0.006));
+          lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener("mouseup", () => { isDragging = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          cam.targetDist = Math.max(8, Math.min(62, cam.targetDist + e.deltaY * 0.025));
+        }, { passive: false });
+
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) {
+            isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+          } else if (e.touches.length === 2) {
+            isDragging = false;
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          e.preventDefault();
+          if (e.touches.length === 1 && isDragging) {
+            cam.targetYaw -= (e.touches[0].clientX - lastX) * 0.007;
+            cam.targetPitch = Math.max(-1.25, Math.min(1.25, cam.targetPitch + (e.touches[0].clientY - lastY) * 0.007));
+            lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+          } else if (e.touches.length === 2) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (pinchDist > 0) cam.targetDist = Math.max(8, Math.min(62, cam.targetDist - (d - pinchDist) * 0.06));
+            pinchDist = d;
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchend", () => { isDragging = false; pinchDist = 0; });
+
+        // Camera Modes
+        document.querySelectorAll("[data-cam]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-cam]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.camMode = btn.dataset.cam;
+            showToast(`Camera: ${btn.textContent}`);
+          });
+        });
+
+        // Predator Lunge & Vortex Pulse
+        document.getElementById("btn-lunge").addEventListener("click", () => {
+          for (let p = 0; p < cfg.predCount; p++) {
+            const sh = predators[p];
+            sh.state = "lunge";
+            sh.timer = 1.7;
+            sh.targetX = baitCenterX; sh.targetY = baitCenterY; sh.targetZ = baitCenterZ;
+          }
+          strikeCount++;
+          strikeChromaticBoost = 1.0;
+          document.getElementById("tele-strikes").textContent = strikeCount;
+          audio.playLungeThump();
+          showToast("Apex Predator Lunge Triggered");
+        });
+
+        document.getElementById("btn-vortex").addEventListener("click", () => {
+          vortexPulseTimer = 3.2;
+          showToast("Pelagic Vortex Current Surge");
+        });
+
+        // Play/Pause, Audio, Hide HUD, Studio Drawer, Save PWA
+        const togglePlay = () => {
+          cfg.paused = !cfg.paused;
+          document.getElementById("ico-play").style.display = cfg.paused ? "block" : "none";
+          document.getElementById("ico-pause").style.display = cfg.paused ? "none" : "block";
+        };
+        document.getElementById("btn-play").addEventListener("click", togglePlay);
+
+        document.getElementById("btn-audio").addEventListener("click", () => {
+          const on = audio.toggle();
+          document.getElementById("ico-muted").style.display = on ? "none" : "block";
+          document.getElementById("ico-sound").style.display = on ? "block" : "none";
+          showToast(on ? "Underwater Hydrophone Active" : "Audio Muted");
+        });
+
+        const toggleHud = () => document.body.classList.toggle("hud-hidden");
+        document.getElementById("btn-hud").addEventListener("click", toggleHud);
+
+        window.addEventListener("keydown", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+          if (e.key === "h" || e.key === "H") toggleHud();
+        });
+
+        const drawer = document.getElementById("studio-drawer");
+        document.getElementById("btn-studio").addEventListener("click", () => drawer.classList.toggle("collapsed"));
+        document.getElementById("btn-close-studio").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        document.getElementById("btn-save").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "pelagic-vortex-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved pelagic-vortex-3d-pwa.html");
+        });
+
+        // Presets
+        document.querySelectorAll("[data-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.preset = btn.dataset.preset;
+            showToast(`Lighting: ${btn.textContent.trim()}`);
+          });
+        });
+
+        // Sliders
+        const bindSl = (id, valId, fmt, cb) => {
+          const el = document.getElementById(id);
+          el.addEventListener("input", () => {
+            const v = parseFloat(el.value);
+            document.getElementById(valId).textContent = fmt(v);
+            cb(v);
+          });
+        };
+        bindSl("sl-boids", "v-boids", (v) => v, (v) => { cfg.boidCount = v; updateTriCount(); });
+        bindSl("sl-preds", "v-preds", (v) => v, (v) => { cfg.predCount = v; updateTriCount(); });
+        bindSl("sl-sep", "v-sep", (v) => v.toFixed(2), (v) => { cfg.sepWeight = v; });
+        bindSl("sl-ali", "v-ali", (v) => v.toFixed(2), (v) => { cfg.aliWeight = v; });
+        bindSl("sl-coh", "v-coh", (v) => v.toFixed(2), (v) => { cfg.cohWeight = v; });
+        bindSl("sl-pspd", "v-pspd", (v) => v.toFixed(2) + "×", (v) => { cfg.predSpeedMul = v; });
+        bindSl("sl-dpr", "v-dpr", (v) => v.toFixed(2) + "×", (v) => { cfg.dprScale = v; resizeRenderer(); });
+        bindSl("sl-bloom", "v-bloom", (v) => v.toFixed(2), (v) => { cfg.bloomIntensity = v; });
+        bindSl("sl-rays", "v-rays", (v) => v.toFixed(2), (v) => { cfg.rayIntensity = v; });
+
+        document.getElementById("sl-dpr").value = cfg.dprScale;
+        document.getElementById("v-dpr").textContent = cfg.dprScale.toFixed(2) + "×";
+        document.getElementById("chk-ca").addEventListener("change", (e) => { cfg.chromaticAberration = e.target.checked; });
+      }
+
+      /* =========================================================================
+         12. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0, fpsCount = 0, fpsAcc = 0, frameMsSmooth = 16.6;
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const rawMs = ts - lastTs;
+        const dt = Math.min(0.04, rawMs * 0.001);
+        lastTs = ts;
+        const time = ts * 0.001;
+
+        frameMsSmooth = frameMsSmooth * 0.9 + rawMs * 0.1;
+        fpsCount++;
+        fpsAcc += rawMs;
+        if (fpsAcc >= 450) {
+          document.getElementById("tele-fps").textContent = Math.round((fpsCount * 1000) / fpsAcc);
+          document.getElementById("tele-ms").textContent = frameMsSmooth.toFixed(1) + "ms";
+          fpsCount = 0; fpsAcc = 0;
+        }
+
+        if (!cfg.paused) stepSimulation(dt, time);
+        const basis = updateCamera(dt, time);
+        renderFrame(time, basis);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        initSimulation();
+        if (!initWebGL()) return;
+        bindUI();
+        updateTriCount();
+        window.addEventListener("resize", resizeRenderer);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

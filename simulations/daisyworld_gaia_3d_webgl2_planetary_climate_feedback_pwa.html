@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#030710" />
+  <meta name="description" content="DAISYWORLD: GAIA 3D — 100% self-contained WebGL2 3D simulation of James Lovelock and Andrew Watson's (1983) Daisyworld planetary climate feedback model." />
+  <title>DAISYWORLD: GAIA 3D — Planetary Climate Feedback Simulation</title>
+  <style>
+    /* =========================================================================
+       1. LUXURY OBSIDIAN & FROSTED-GLASS DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --obsidian: #030710;
+      --glass-bg: rgba(7, 13, 24, 0.62);
+      --glass-strong: rgba(5, 10, 20, 0.86);
+      --glass-border: rgba(175, 215, 255, 0.14);
+      --glass-border-hover: rgba(216, 188, 138, 0.45);
+      --text-primary: #f1f6fc;
+      --text-secondary: #92abc4;
+      --text-muted: #5a738e;
+      --champagne: #d9bc88;
+      --gaia-emerald: #34e5b8;
+      --gaia-cyan: #38bdf8;
+      --dead-orange: #f59e0b;
+      --crimson: #ff4757;
+      --daisy-black: #7c8cff;
+      --daisy-white: #f8fafc;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 48px rgba(0, 3, 10, 0.68);
+      --font-serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       2. FULLSCREEN WEBGL2 VIEWPORT
+       ========================================================================= */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #gl-canvas.paint-cursor {
+      cursor: crosshair;
+    }
+
+    #gl-canvas:active:not(.paint-cursor) {
+      cursor: grabbing;
+    }
+
+    /* =========================================================================
+       3. HUD LAYERS & CINEMA MODE
+       ========================================================================= */
+    .hud-layer {
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.hud-hidden .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top Bar */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .top-hud > * {
+      pointer-events: auto;
+    }
+
+    .brand-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 1.02rem;
+      font-weight: 400;
+      letter-spacing: 0.18em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gaia-emerald);
+      box-shadow: 0 0 12px var(--gaia-emerald);
+    }
+
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      font-variant-numeric: tabular-nums;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .telemetry-bar::-webkit-scrollbar { display: none; }
+
+    .tele-item {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .tele-lbl {
+      font-size: 0.62rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .tele-val.emerald { color: var(--gaia-emerald); }
+    .tele-val.orange { color: var(--dead-orange); }
+    .tele-val.gold { color: var(--champagne); }
+    .tele-val.cyan { color: var(--gaia-cyan); }
+    .tele-val.indigo { color: var(--daisy-black); }
+
+    .tele-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(175, 215, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* Left Scientific Charts Panel */
+    .charts-panel {
+      position: fixed;
+      top: 72px;
+      left: 16px;
+      width: 300px;
+      max-width: calc(100vw - 32px);
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .charts-panel.collapsed {
+      transform: translateX(calc(-100% - 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.6rem;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .leg-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-right: 3px;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      height: 108px;
+      background: rgba(2, 6, 14, 0.72);
+      border: 1px solid rgba(175, 215, 255, 0.1);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .chart-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Right Collapsible Studio Control Dock */
+    .studio-drawer {
+      position: fixed;
+      top: 72px;
+      right: 16px;
+      bottom: 78px;
+      width: 316px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .studio-drawer.collapsed {
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .drawer-head h2 {
+      font-family: var(--font-serif);
+      font-size: 0.86rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--champagne);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px 15px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(217, 188, 136, 0.25) transparent;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(175, 215, 255, 0.08);
+    }
+
+    .section:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .section-title {
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* Bottom Floating Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .bottom-dock::-webkit-scrollbar { display: none; }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(175, 215, 255, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons & Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.73rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text-primary);
+      border-color: var(--glass-border-hover);
+    }
+
+    .btn.active {
+      background: rgba(52, 229, 184, 0.16);
+      border-color: rgba(52, 229, 184, 0.48);
+      color: #c8fff1;
+      box-shadow: 0 0 12px rgba(52, 229, 184, 0.25);
+    }
+
+    .btn-gold {
+      background: rgba(217, 188, 136, 0.12);
+      border-color: rgba(217, 188, 136, 0.34);
+      color: #f3e2c3;
+    }
+
+    .btn-gold:hover {
+      background: rgba(217, 188, 136, 0.24);
+      border-color: var(--champagne);
+    }
+
+    .btn-danger {
+      background: rgba(255, 71, 87, 0.14);
+      border-color: rgba(255, 71, 87, 0.36);
+      color: #ffb3ba;
+    }
+
+    .btn-danger:hover {
+      background: rgba(255, 71, 87, 0.26);
+    }
+
+    .btn-rect {
+      border-radius: var(--radius-sm);
+      border-color: var(--glass-border);
+      padding: 7px 9px;
+    }
+
+    .btn-icon {
+      width: 31px;
+      height: 31px;
+      padding: 0;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+    }
+
+    .slider-meta label { color: var(--text-secondary); }
+    .slider-meta span { font-family: var(--font-mono); color: var(--text-primary); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(175, 215, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--champagne);
+      border: 2px solid #040b16;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 19px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(175, 215, 255, 0.16);
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .switch-track:before {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 2px;
+      bottom: 2px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      transition: 0.2s;
+    }
+
+    input:checked + .switch-track {
+      background: rgba(52, 229, 184, 0.3);
+      border-color: var(--gaia-emerald);
+    }
+
+    input:checked + .switch-track:before {
+      transform: translateX(17px);
+      background: var(--gaia-emerald);
+    }
+
+    /* Toast & Error Overlay */
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--champagne);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      box-shadow: var(--shadow-luxury);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(3, 7, 16, 0.95);
+    }
+
+    .error-card {
+      max-width: 540px;
+      width: 100%;
+      background: #081326;
+      border: 1px solid rgba(255, 71, 87, 0.5);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .error-card h3 { color: var(--crimson); font-size: 1rem; }
+    .error-card pre {
+      background: #030710;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #fca5a5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 960px) {
+      .charts-panel { display: none; }
+      .tele-hide-sm { display: none; }
+      .top-hud { top: 10px; left: 10px; right: 10px; }
+      .brand-title { font-size: 0.85rem; letter-spacing: 0.12em; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen WebGL2 Canvas -->
+  <canvas id="gl-canvas" aria-label="DAISYWORLD: GAIA 3D Planetary Simulation"></canvas>
+
+  <!-- Top HUD: Brand & Live Scientific Telemetry -->
+  <header class="top-hud hud-layer">
+    <div class="brand-block">
+      <div class="brand-title"><span class="brand-dot"></span>DAISYWORLD: GAIA 3D</div>
+    </div>
+
+    <div class="telemetry-bar">
+      <div class="tele-item" title="Solar Luminosity L">
+        <span class="tele-lbl">Lum</span>
+        <span class="tele-val gold" id="t-lum">0.65</span>
+      </div>
+      <div class="tele-sep"></div>
+      <div class="tele-item" title="Gaia Planetary Temperature">
+        <span class="tele-lbl">Gaia</span>
+        <span class="tele-val emerald" id="t-gaia">15.0°C</span>
+      </div>
+      <div class="tele-sep"></div>
+      <div class="tele-item" title="Dead Planet Reference Temperature">
+        <span class="tele-lbl">Dead</span>
+        <span class="tele-val orange" id="t-dead">5.0°C</span>
+      </div>
+      <div class="tele-sep tele-hide-sm"></div>
+      <div class="tele-item tele-hide-sm" title="Homeostasis Delta (Gaia - Dead)">
+        <span class="tele-lbl">ΔT</span>
+        <span class="tele-val cyan" id="t-delta">+0.0°C</span>
+      </div>
+      <div class="tele-sep tele-hide-sm"></div>
+      <div class="tele-item tele-hide-sm" title="Planetary Albedo">
+        <span class="tele-lbl">Alb</span>
+        <span class="tele-val" id="t-alb">0.50</span>
+      </div>
+      <div class="tele-sep"></div>
+      <div class="tele-item" title="Black / White Daisy Coverage">
+        <span class="tele-lbl">B/W</span>
+        <span class="tele-val indigo" id="t-bw">0% / 0%</span>
+      </div>
+      <div class="tele-sep tele-hide-sm"></div>
+      <div class="tele-item tele-hide-sm" title="Frames Per Second">
+        <span class="tele-lbl">FPS</span>
+        <span class="tele-val" id="t-fps">60</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Scientific Charts Panel -->
+  <section class="charts-panel hud-layer" id="charts-panel" aria-label="Scientific Telemetry Charts">
+    <div class="chart-header">
+      <span>Gaia Homeostasis Curve</span>
+      <div class="chart-legend">
+        <span><i class="leg-dot" style="background:var(--gaia-emerald);"></i>Gaia</span>
+        <span><i class="leg-dot" style="background:var(--dead-orange);"></i>Dead</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart-temp"></canvas>
+    </div>
+
+    <div class="chart-header" style="margin-top:2px;">
+      <span>Biosphere Coverage</span>
+      <div class="chart-legend">
+        <span><i class="leg-dot" style="background:var(--daisy-black);"></i>Black</span>
+        <span><i class="leg-dot" style="background:var(--daisy-white);"></i>White</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart-pop"></canvas>
+    </div>
+  </section>
+
+  <!-- Right Collapsible Studio Control Dock -->
+  <aside class="studio-drawer hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Gaia Studio</h2>
+      <button class="btn btn-icon" id="btn-close-studio" style="width:28px;height:28px;" title="Collapse Panel">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body">
+      <!-- Solar Evolution -->
+      <div class="section">
+        <div class="section-title">Solar Evolution</div>
+        <div class="toggle-row">
+          <span>Auto Solar Ramp (0.60 → 1.65)</span>
+          <label class="switch"><input type="checkbox" id="chk-ramp" checked /><span class="switch-track"></span></label>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-lum">Solar Luminosity (L)</label><span id="v-lum">0.65</span></div>
+          <input type="range" id="sl-lum" min="0.50" max="1.70" step="0.01" value="0.65" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-speed">Simulation Speed</label><span id="v-speed">1.5×</span></div>
+          <input type="range" id="sl-speed" min="0.5" max="4.0" step="0.25" value="1.5" />
+        </div>
+      </div>
+
+      <!-- Shader View Modes -->
+      <div class="section">
+        <div class="section-title">Shader Visualization</div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-view="0">Natural</button>
+          <button class="btn btn-rect" data-view="1">Thermal IR</button>
+          <button class="btn btn-rect" data-view="2">Albedo</button>
+        </div>
+      </div>
+
+      <!-- Globe Interaction Tool -->
+      <div class="section">
+        <div class="section-title">Globe Interaction Tool</div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-tool="orbit">Orbit Camera</button>
+          <button class="btn btn-rect" data-tool="black">Paint Black</button>
+          <button class="btn btn-rect" data-tool="white">Paint White</button>
+          <button class="btn btn-rect" data-tool="scorch">Scorch / Clear</button>
+        </div>
+      </div>
+
+      <!-- Perturbations -->
+      <div class="section">
+        <div class="section-title">Planetary Perturbations</div>
+        <div class="grid-2">
+          <button class="btn btn-rect btn-gold" id="btn-flare">Solar Flare</button>
+          <button class="btn btn-rect" id="btn-winter">Asteroid Winter</button>
+          <button class="btn btn-rect btn-danger" id="btn-plague">Plague (-50%)</button>
+          <button class="btn btn-rect" id="btn-reset">Reset Young Sun</button>
+        </div>
+      </div>
+
+      <!-- Watson & Lovelock Parameters -->
+      <div class="section">
+        <div class="section-title">Watson &amp; Lovelock (1983)</div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-gamma">Death Rate (γ)</label><span id="v-gamma">0.30</span></div>
+          <input type="range" id="sl-gamma" min="0.10" max="0.60" step="0.02" value="0.30" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-ag">Bare Soil Albedo (A_g)</label><span id="v-ag">0.50</span></div>
+          <input type="range" id="sl-ag" min="0.35" max="0.65" step="0.01" value="0.50" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-lat">Latitude Gradient</label><span id="v-lat">14°C</span></div>
+          <input type="range" id="sl-lat" min="0" max="28" step="1" value="14" />
+        </div>
+        <div class="toggle-row">
+          <span>Auto-Orbit Planet</span>
+          <label class="switch"><input type="checkbox" id="chk-orbit" checked /><span class="switch-track"></span></label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Action Dock -->
+  <nav class="bottom-dock hud-layer" aria-label="Quick Controls">
+    <button class="btn btn-icon active" id="btn-play" title="Play / Pause (Space)">
+      <svg id="ico-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      <svg id="ico-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btn-audio" title="Toggle Cosmic Ambient Audio">
+      <svg id="ico-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="ico-sound" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34e5b8" stroke-width="2" stroke-linecap="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+    </button>
+    <div class="dock-sep"></div>
+    <button class="btn" id="btn-toggle-charts" title="Toggle Scientific Charts">Charts</button>
+    <button class="btn" id="btn-toggle-studio" title="Toggle Gaia Studio">Studio</button>
+    <button class="btn btn-icon" id="btn-hud" title="Hide HUD (H)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <div class="dock-sep"></div>
+    <button class="btn btn-gold" id="btn-save-pwa" title="Download Self-Contained PWA">Save PWA</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3>WebGL2 Initialization Notice</h3>
+      <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.45;">DAISYWORLD: GAIA 3D requires WebGL2 (GLSL ES 3.00). Details:</p>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><radialGradient id="g" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#34e5b8"/><stop offset="55%" stop-color="#0b3b5c"/><stop offset="100%" stop-color="#030710"/></radialGradient></defs>
+            <rect width="512" height="512" rx="116" fill="#030710"/>
+            <circle cx="256" cy="256" r="168" fill="url(#g)" stroke="#38bdf8" stroke-width="6" opacity="0.9"/>
+            <circle cx="210" cy="220" r="24" fill="#1e1b4b" stroke="#7c8cff" stroke-width="6"/>
+            <circle cx="210" cy="220" r="8" fill="#f59e0b"/>
+            <circle cx="295" cy="275" r="26" fill="#f8fafc"/>
+            <circle cx="295" cy="275" r="9" fill="#f59e0b"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          const manifest = {
+            name: "DAISYWORLD: GAIA 3D",
+            short_name: "Daisyworld 3D",
+            description: "WebGL2 3D Planetary Climate Feedback Simulation (Watson & Lovelock 1983)",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#030710",
+            theme_color: "#030710",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. PROCEDURAL COSMIC WEB AUDIO SYNTHESIZER
+         ========================================================================= */
+      class GaiaAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.master = null;
+          this.osc1 = null;
+          this.osc2 = null;
+          this.filter = null;
+          this.lastChime = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this._init();
+            } catch (_) {
+              return false;
+            }
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          this.enabled = !this.enabled;
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(this.enabled ? 0.28 : 0.0, now, 0.35);
+          return this.enabled;
+        }
+
+        _init() {
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0;
+          this.master.connect(this.ctx.destination);
+
+          this.filter = this.ctx.createBiquadFilter();
+          this.filter.type = "lowpass";
+          this.filter.frequency.value = 260;
+          this.filter.Q.value = 1.6;
+          this.filter.connect(this.master);
+
+          this.osc1 = this.ctx.createOscillator();
+          this.osc1.type = "sine";
+          this.osc1.frequency.value = 73.42; // D2
+
+          this.osc2 = this.ctx.createOscillator();
+          this.osc2.type = "triangle";
+          this.osc2.frequency.value = 110.0; // A2
+
+          const g1 = this.ctx.createGain(); g1.gain.value = 0.25;
+          const g2 = this.ctx.createGain(); g2.gain.value = 0.12;
+          this.osc1.connect(g1); g1.connect(this.filter);
+          this.osc2.connect(g2); g2.connect(this.filter);
+          this.osc1.start();
+          this.osc2.start();
+        }
+
+        update(tempC, lifeFrac) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const tNorm = Math.max(0, Math.min(1, (tempC + 20) / 80));
+          const baseFreq = 65.4 + tNorm * 22.0;
+          this.osc1.frequency.setTargetAtTime(baseFreq, now, 0.25);
+          this.osc2.frequency.setTargetAtTime(baseFreq * 1.5, now, 0.25);
+          this.filter.frequency.setTargetAtTime(180 + lifeFrac * 520 + tNorm * 160, now, 0.25);
+
+          if (lifeFrac > 0.05 && now - this.lastChime > (2.6 - lifeFrac * 1.4)) {
+            this.lastChime = now;
+            const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+            const f = scale[Math.floor(Math.random() * scale.length)];
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.045 * lifeFrac, now + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+            o.connect(g); g.connect(this.master);
+            o.start(now); o.stop(now + 1.4);
+          }
+        }
+      }
+
+      const audio = new GaiaAudio();
+
+      /* =========================================================================
+         3. MINIMAL 3D MATRIX & VECTOR MATH
+         ========================================================================= */
+      function mat4Perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5);
+        const nf = 1.0 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect; out[5] = f;
+        out[10] = (far + near) * nf; out[11] = -1;
+        out[14] = 2 * far * near * nf;
+        return out;
+      }
+
+      function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+        let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+        const zl = Math.hypot(zx, zy, zz) || 1;
+        zx /= zl; zy /= zl; zz /= zl;
+        let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+        const xl = Math.hypot(xx, xy, xz) || 1;
+        xx /= xl; xy /= xl; xz /= xl;
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * ex + xy * ey + xz * ez);
+        out[13] = -(yx * ex + yy * ey + yz * ez);
+        out[14] = -(zx * ex + zy * ey + zz * ez);
+        out[15] = 1;
+        return out;
+      }
+
+      function mat4Multiply(out, a, b) {
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+          out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      /* =========================================================================
+         4. WATSON & LOVELOCK (1983) 3D FIBONACCI-SPHERE DAISYWORLD ENGINE
+         ========================================================================= */
+      const PATCH_COUNT = 3600;
+      const PLANET_RADIUS = 3.2;
+      const SOLAR_S = 917.0;          // W/m^2
+      const SIGMA = 5.67e-8;          // Stefan-Boltzmann W/(m^2 K^4)
+      const Q_HEAT = 2.06e9;          // K^4 local albedo coupling
+      const OPT_TEMP_K = 295.5;       // 22.5°C optimal daisy growth temp
+      const A_BLACK = 0.25;
+      const A_WHITE = 0.75;
+
+      const sim = {
+        L: 0.65,
+        autoRamp: true,
+        speed: 1.5,
+        gamma: 0.30,
+        A_g: 0.50,
+        latGradient: 14.0,
+        viewMode: 0,      // 0: Natural, 1: Thermal IR, 2: Albedo
+        tool: "orbit",    // orbit | black | white | scorch
+        autoOrbit: true,
+        paused: false,
+        flareBoost: 0.0,
+        winterDrop: 0.0,
+        // Live computed telemetry
+        A_p: 0.50,
+        T_p: 273.15,
+        T_dead: 273.15,
+        f_b: 0.0,
+        f_w: 0.0,
+        f_g: 1.0,
+        planetSpin: 0.0
+      };
+
+      // Flat SoA arrays for 3,600 patches
+      const patchPos = new Float32Array(PATCH_COUNT * 3); // unit sphere normals
+      const patchLat = new Float32Array(PATCH_COUNT);
+      const patchState = new Uint8Array(PATCH_COUNT);     // 0: bare, 1: black, 2: white
+      const patchBloom = new Float32Array(PATCH_COUNT);   // 0..1 visual maturity
+      const patchTemp = new Float32Array(PATCH_COUNT);    // Kelvin
+      const patchPhase = new Float32Array(PATCH_COUNT);
+      const patchNeighbors = new Uint16Array(PATCH_COUNT * 6);
+
+      // Instanced GPU buffer: vec4(nx, ny, nz, state) + vec4(bloom, tempNorm, phase, albedo)
+      const instA = new Float32Array(PATCH_COUNT * 4);
+      const instB = new Float32Array(PATCH_COUNT * 4);
+
+      const history = []; // { L, T_gaia, T_dead, f_b, f_w }
+      const MAX_HIST = 240;
+
+      function initFibonacciPatches() {
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          const y = 1 - (i / (PATCH_COUNT - 1)) * 2;
+          const r = Math.sqrt(Math.max(0, 1 - y * y));
+          const theta = goldenAngle * i;
+          const x = Math.cos(theta) * r;
+          const z = Math.sin(theta) * r;
+          patchPos[i * 3] = x;
+          patchPos[i * 3 + 1] = y;
+          patchPos[i * 3 + 2] = z;
+          patchLat[i] = Math.asin(Math.max(-1, Math.min(1, y))) / (Math.PI * 0.5); // -1..1
+          patchPhase[i] = Math.random() * Math.PI * 2;
+        }
+
+        // Fast 3D spatial bucket neighbor precomputation (K = 6 nearest neighbors)
+        const G = 12;
+        const buckets = new Array(G * G * G);
+        for (let i = 0; i < buckets.length; i++) buckets[i] = [];
+        const bIdx = (x, y, z) => {
+          const ix = Math.max(0, Math.min(G - 1, Math.floor((x + 1) * 0.5 * G)));
+          const iy = Math.max(0, Math.min(G - 1, Math.floor((y + 1) * 0.5 * G)));
+          const iz = Math.max(0, Math.min(G - 1, Math.floor((z + 1) * 0.5 * G)));
+          return (iz * G + iy) * G + ix;
+        };
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          buckets[bIdx(patchPos[i * 3], patchPos[i * 3 + 1], patchPos[i * 3 + 2])].push(i);
+        }
+
+        const bestDist = new Float32Array(6);
+        const bestId = new Uint16Array(6);
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          const px = patchPos[i * 3], py = patchPos[i * 3 + 1], pz = patchPos[i * 3 + 2];
+          const cx = Math.max(0, Math.min(G - 1, Math.floor((px + 1) * 0.5 * G)));
+          const cy = Math.max(0, Math.min(G - 1, Math.floor((py + 1) * 0.5 * G)));
+          const cz = Math.max(0, Math.min(G - 1, Math.floor((pz + 1) * 0.5 * G)));
+          bestDist.fill(999);
+          for (let dz = -1; dz <= 1; dz++) {
+            const nz = cz + dz; if (nz < 0 || nz >= G) continue;
+            for (let dy = -1; dy <= 1; dy++) {
+              const ny = cy + dy; if (ny < 0 || ny >= G) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const nx = cx + dx; if (nx < 0 || nx >= G) continue;
+                const list = buckets[(nz * G + ny) * G + nx];
+                for (let k = 0; k < list.length; k++) {
+                  const j = list[k];
+                  if (j === i) continue;
+                  const ox = px - patchPos[j * 3], oy = py - patchPos[j * 3 + 1], oz = pz - patchPos[j * 3 + 2];
+                  const d2 = ox * ox + oy * oy + oz * oz;
+                  if (d2 < bestDist[5]) {
+                    let pos = 5;
+                    while (pos > 0 && d2 < bestDist[pos - 1]) {
+                      bestDist[pos] = bestDist[pos - 1];
+                      bestId[pos] = bestId[pos - 1];
+                      pos--;
+                    }
+                    bestDist[pos] = d2;
+                    bestId[pos] = j;
+                  }
+                }
+              }
+            }
+          }
+          for (let n = 0; n < 6; n++) patchNeighbors[i * 6 + n] = bestId[n];
+        }
+      }
+
+      function resetWorld() {
+        sim.L = 0.65;
+        sim.flareBoost = 0.0;
+        sim.winterDrop = 0.0;
+        history.length = 0;
+
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          patchState[i] = 0;
+          patchBloom[i] = 0.0;
+          // Seed a few initial pioneer clusters near the equator
+          if (Math.abs(patchLat[i]) < 0.35 && Math.random() < 0.06) {
+            patchState[i] = Math.random() < 0.72 ? 1 : 2;
+            patchBloom[i] = 0.4 + Math.random() * 0.5;
+          }
+        }
+        document.getElementById("sl-lum").value = sim.L.toFixed(2);
+        document.getElementById("v-lum").textContent = sim.L.toFixed(2);
+        stepDaisyworld(0.016, true);
+      }
+
+      function growthRate(tempK) {
+        const d = OPT_TEMP_K - tempK;
+        return Math.max(0.0, 1.0 - 0.003265 * d * d);
+      }
+
+      let histTimer = 0;
+
+      function stepDaisyworld(dt, forceRecord = false) {
+        const sDt = dt * sim.speed;
+
+        // Smooth Solar Ramp & Perturbation Decay
+        if (sim.autoRamp && !sim.paused) {
+          sim.L += sDt * 0.016;
+          if (sim.L > 1.65) sim.L = 1.65;
+          document.getElementById("sl-lum").value = sim.L.toFixed(2);
+          document.getElementById("v-lum").textContent = sim.L.toFixed(2);
+        }
+        if (sim.flareBoost > 0) sim.flareBoost = Math.max(0, sim.flareBoost - dt * 0.09);
+        if (sim.winterDrop > 0) sim.winterDrop = Math.max(0, sim.winterDrop - dt * 0.08);
+
+        const L_eff = Math.max(0.35, sim.L + sim.flareBoost - sim.winterDrop);
+
+        // Count fractions weighted by bloom maturity
+        let bSum = 0, wSum = 0;
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          if (patchState[i] === 1) bSum += patchBloom[i];
+          else if (patchState[i] === 2) wSum += patchBloom[i];
+        }
+        sim.f_b = bSum / PATCH_COUNT;
+        sim.f_w = wSum / PATCH_COUNT;
+        sim.f_g = Math.max(0, 1.0 - sim.f_b - sim.f_w);
+
+        // Watson & Lovelock (1983) Radiative Equilibrium
+        sim.A_p = sim.f_g * sim.A_g + sim.f_b * A_BLACK + sim.f_w * A_WHITE;
+        const Tp4 = (SOLAR_S * L_eff * (1.0 - sim.A_p)) / SIGMA;
+        sim.T_p = Math.pow(Math.max(1.0, Tp4), 0.25);
+        const Tdead4 = (SOLAR_S * L_eff * (1.0 - sim.A_g)) / SIGMA;
+        sim.T_dead = Math.pow(Math.max(1.0, Tdead4), 0.25);
+
+        // Update local patch temperatures, blooms, death & probabilistic spread
+        const stepProb = Math.min(0.45, sDt * 0.9);
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          const st = patchState[i];
+          const bl = patchBloom[i];
+          const A_local = st === 1 ? (sim.A_g + (A_BLACK - sim.A_g) * bl)
+                        : st === 2 ? (sim.A_g + (A_WHITE - sim.A_g) * bl)
+                        : sim.A_g;
+
+          // Local temperature with albedo coupling + latitude insolation gradient
+          const lat = patchLat[i];
+          const latOffset = sim.latGradient * (0.45 - 1.35 * lat * lat);
+          const T_loc = Math.pow(Math.max(1.0, Tp4 + Q_HEAT * (sim.A_p - A_local)), 0.25) + latOffset;
+          patchTemp[i] = T_loc;
+
+          if (!sim.paused) {
+            if (st === 1 || st === 2) {
+              // Grow toward full bloom
+              patchBloom[i] = Math.min(1.0, bl + sDt * 1.4);
+              // Natural death rate γ (accelerated if outside habitable bounds)
+              const beta = growthRate(T_loc);
+              const deathP = (sim.gamma + (beta <= 0.001 ? 0.65 : 0.0)) * stepProb;
+              if (Math.random() < deathP) {
+                patchState[i] = 0;
+                patchBloom[i] = 0.0;
+              } else if (beta > 0.02 && bl > 0.45 && Math.random() < beta * stepProb * 1.85) {
+                // Spread to a random bare neighbor on the sphere
+                const nb = patchNeighbors[i * 6 + Math.floor(Math.random() * 6)];
+                if (patchState[nb] === 0) {
+                  patchState[nb] = st;
+                  patchBloom[nb] = 0.12;
+                }
+              }
+            } else {
+              // Bare ground: decay residual bloom & allow rare spontaneous seeding in habitable window
+              patchBloom[i] = Math.max(0.0, bl - sDt * 1.8);
+              const beta = growthRate(T_loc);
+              if (beta > 0.08 && Math.random() < 0.0008 * beta * stepProb) {
+                patchState[i] = Math.random() < 0.5 ? 1 : 2;
+                patchBloom[i] = 0.15;
+              }
+            }
+          }
+
+          // Pack instanced GPU arrays
+          const i4 = i * 4;
+          instA[i4]     = patchPos[i * 3];
+          instA[i4 + 1] = patchPos[i * 3 + 1];
+          instA[i4 + 2] = patchPos[i * 3 + 2];
+          instA[i4 + 3] = patchState[i];
+
+          const tempNorm = Math.max(0, Math.min(1, (T_loc - 253.15) / 80.0)); // -20°C..60°C
+          instB[i4]     = patchBloom[i];
+          instB[i4 + 1] = tempNorm;
+          instB[i4 + 2] = patchPhase[i];
+          instB[i4 + 3] = A_local;
+        }
+
+        // Record history for live scientific charts
+        histTimer += dt;
+        if (forceRecord || (!sim.paused && histTimer >= 0.35)) {
+          histTimer = 0;
+          history.push({
+            L: sim.L,
+            T_gaia: sim.T_p - 273.15,
+            T_dead: sim.T_dead - 273.15,
+            f_b: sim.f_b,
+            f_w: sim.f_w
+          });
+          if (history.length > MAX_HIST) history.shift();
+          drawCharts();
+        }
+
+        updateTelemetryUI();
+        audio.update(sim.T_p - 273.15, sim.f_b + sim.f_w);
+      }
+
+      /* =========================================================================
+         5. PROCEDURAL 3D GEOMETRY (HIGH-RES SPHERE & ARTICULATED 3D DAISY)
+         ========================================================================= */
+      function buildSphereGeometry(latSegs, lonSegs, radius) {
+        const pos = [], norm = [], idx = [];
+        for (let y = 0; y <= latSegs; y++) {
+          const v = y / latSegs;
+          const phi = v * Math.PI;
+          for (let x = 0; x <= lonSegs; x++) {
+            const u = x / lonSegs;
+            const theta = u * Math.PI * 2;
+            const nx = -Math.cos(theta) * Math.sin(phi);
+            const ny = Math.cos(phi);
+            const nz = Math.sin(theta) * Math.sin(phi);
+            pos.push(nx * radius, ny * radius, nz * radius);
+            norm.push(nx, ny, nz);
+          }
+        }
+        for (let y = 0; y < latSegs; y++) {
+          for (let x = 0; x < lonSegs; x++) {
+            const a = y * (lonSegs + 1) + x;
+            const b = a + lonSegs + 1;
+            idx.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+      }
+
+      // Articulated 3D Multi-Petal Daisy Blossom (10 sculpted petals + raised golden center dome)
+      function buildDaisyGeometry() {
+        const pos = [], norm = [], part = [], idx = []; // part: 0 = petal, 1 = center disc
+        const petals = 10;
+        for (let p = 0; p < petals; p++) {
+          const a = (p / petals) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const rx = -sa, rz = ca;
+          const base = pos.length / 3;
+          // 4 vertices per diamond-elliptic petal slightly cupped upward
+          const p0 = [ca * 0.025, 0.032, sa * 0.025];
+          const p1 = [ca * 0.075 + rx * 0.026, 0.044, sa * 0.075 + rz * 0.026];
+          const p2 = [ca * 0.135, 0.038, sa * 0.135];
+          const p3 = [ca * 0.075 - rx * 0.026, 0.044, sa * 0.075 - rz * 0.026];
+          pos.push(...p0, ...p1, ...p2, ...p3);
+          norm.push(0, 1, 0, rx * 0.25, 0.96, rz * 0.25, ca * 0.2, 0.98, sa * 0.2, -rx * 0.25, 0.96, -rz * 0.25);
+          part.push(0, 0, 0, 0);
+          idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+
+        // Raised golden center dome (octagonal pyramid)
+        const cBase = pos.length / 3;
+        pos.push(0, 0.056, 0);
+        norm.push(0, 1, 0);
+        part.push(1);
+        const cSegs = 8;
+        for (let s = 0; s < cSegs; s++) {
+          const a = (s / cSegs) * Math.PI * 2;
+          pos.push(Math.cos(a) * 0.036, 0.035, Math.sin(a) * 0.036);
+          norm.push(Math.cos(a) * 0.4, 0.9, Math.sin(a) * 0.4);
+          part.push(1);
+        }
+        for (let s = 0; s < cSegs; s++) {
+          const next = (s + 1) % cSegs;
+          idx.push(cBase, cBase + 1 + s, cBase + 1 + next);
+        }
+
+        return {
+          positions: new Float32Array(pos),
+          normals: new Float32Array(norm),
+          parts: new Float32Array(part),
+          indices: new Uint16Array(idx)
+        };
+      }
+
+      /* =========================================================================
+         6. GLSL ES 3.00 SHADERS
+         ========================================================================= */
+      const VS_QUAD = `#version 300 es
+      layout(location = 0) in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }`;
+
+      const FS_SKYBOX = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform vec3 uCamRight;
+      uniform vec3 uCamUp;
+      uniform vec3 uCamFwd;
+      uniform float uAspect;
+      uniform float uTanHalfFov;
+      uniform float uTime;
+      uniform float uLum;
+      uniform vec3 uSunDir;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 ray = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+
+        // Deep cosmic backdrop with subtle nebula glow
+        vec3 col = vec3(0.008, 0.014, 0.032);
+        float neb = sin(ray.x * 3.0 + ray.y * 2.2) * cos(ray.z * 2.7 - ray.y * 1.8);
+        col += vec3(0.015, 0.035, 0.075) * smoothstep(-0.2, 0.9, neb);
+        col += vec3(0.04, 0.018, 0.065) * smoothstep(0.3, 1.0, sin(ray.z * 4.0 + ray.x * 2.0));
+
+        // Crisp procedural starfield
+        vec3 cell = floor(ray * 220.0);
+        float h = hash(cell);
+        if (h > 0.992) {
+          float twinkle = 0.65 + 0.35 * sin(uTime * 2.5 + h * 100.0);
+          col += vec3(0.82, 0.9, 1.0) * smoothstep(0.992, 0.9995, h) * twinkle * 1.4;
+        }
+
+        // Dynamic 3D Sun Orb & Animated Plasma Corona
+        vec3 sDir = normalize(uSunDir);
+        float sd = max(dot(ray, sDir), 0.0);
+        // Sun color shifts from warm amber-red (L=0.6) -> bright gold (L=1.0) -> scorching blue-white (L=1.6)
+        float lNorm = clamp((uLum - 0.55) / 1.1, 0.0, 1.0);
+        vec3 sunCol = mix(vec3(1.0, 0.42, 0.16), vec3(1.0, 0.88, 0.58), smoothstep(0.0, 0.5, lNorm));
+        sunCol = mix(sunCol, vec3(0.82, 0.93, 1.0), smoothstep(0.5, 1.0, lNorm));
+
+        float corona = pow(sd, 18.0) * (0.35 + lNorm * 0.45) + pow(sd, 160.0) * (0.9 + lNorm * 0.8);
+        float disc = smoothstep(0.9982, 0.9992, sd) * (1.8 + lNorm * 1.2);
+        col += sunCol * (corona + disc);
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_PLANET = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      uniform mat4 uViewProj;
+      uniform float uSpin;
+      out vec3 vLocalPos;
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      void main() {
+        float c = cos(uSpin), s = sin(uSpin);
+        vec3 wp = vec3(aPos.x * c + aPos.z * s, aPos.y, -aPos.x * s + aPos.z * c);
+        vec3 wn = vec3(aNorm.x * c + aNorm.z * s, aNorm.y, -aNorm.x * s + aNorm.z * c);
+        vLocalPos = aNorm;
+        vWorldPos = wp;
+        vNormal = normalize(wn);
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_PLANET = `#version 300 es
+      precision highp float;
+      in vec3 vLocalPos;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      out vec4 fragColor;
+
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uTime;
+      uniform float uTempC;
+      uniform float uLum;
+      uniform float uBareAlbedo;
+      uniform float uLatGrad;
+      uniform int uViewMode;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      float noise(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+              mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+              mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }
+
+      float fbm(vec3 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p *= 2.05;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      vec3 thermalPalette(float tNorm) {
+        vec3 c0 = vec3(0.06, 0.22, 0.72); // frozen blue
+        vec3 c1 = vec3(0.08, 0.78, 0.62); // optimal emerald
+        vec3 c2 = vec3(0.96, 0.72, 0.12); // warm gold
+        vec3 c3 = vec3(0.92, 0.14, 0.18); // scorching crimson
+        if (tNorm < 0.42) return mix(c0, c1, tNorm / 0.42);
+        if (tNorm < 0.72) return mix(c1, c2, (tNorm - 0.42) / 0.30);
+        return mix(c2, c3, (tNorm - 0.72) / 0.28);
+      }
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 L = normalize(uSunDir);
+        vec3 V = normalize(uCamPos - vWorldPos);
+
+        float lat = abs(vLocalPos.y);
+        float latTempC = uTempC + uLatGrad * (0.45 - 1.35 * lat * lat);
+
+        if (uViewMode == 1) {
+          // Thermal IR Mode
+          float tNorm = clamp((latTempC + 20.0) / 80.0, 0.0, 1.0);
+          vec3 col = thermalPalette(tNorm) * (0.65 + 0.35 * max(dot(N, L), 0.0));
+          fragColor = vec4(col, 1.0);
+          return;
+        }
+        if (uViewMode == 2) {
+          // Albedo Map Mode
+          float a = uBareAlbedo;
+          vec3 col = vec3(a) * (0.72 + 0.28 * max(dot(N, L), 0.0));
+          fragColor = vec4(col, 1.0);
+          return;
+        }
+
+        // Natural Gaia Procedural Terrain Soil
+        float n = fbm(vLocalPos * 4.5);
+        vec3 soil = mix(vec3(0.24, 0.20, 0.16), vec3(0.42, 0.35, 0.28), n);
+
+        // Arid heat-cracked tint above 40°C
+        float heat = smoothstep(35.0, 52.0, latTempC);
+        soil = mix(soil, vec3(0.56, 0.28, 0.16), heat * 0.7);
+
+        // Dynamic polar ice caps below 0°C
+        float iceMask = smoothstep(2.0, -7.0, latTempC + (n - 0.5) * 6.0);
+        soil = mix(soil, vec3(0.84, 0.92, 0.98), iceMask);
+
+        // Animated translucent cloud layer
+        float cloud = fbm(vLocalPos * 3.2 + vec3(uTime * 0.025, 0.0, -uTime * 0.018));
+        float cloudAlpha = smoothstep(0.54, 0.78, cloud) * (1.0 - heat * 0.65) * 0.48;
+        vec3 albedo = mix(soil, vec3(0.95, 0.98, 1.0), cloudAlpha);
+
+        float diff = max(dot(N, L), 0.0);
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        vec3 col = albedo * (0.14 + diff * 0.92);
+        col += vec3(0.22, 0.56, 0.88) * rim * (0.28 + diff * 0.35);
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_DAISY = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in float aPart;
+      layout(location = 3) in vec4 aInstA; // xyz: unit normal, w: state
+      layout(location = 4) in vec4 aInstB; // x: bloom, y: tempNorm, z: phase, w: albedo
+
+      uniform mat4 uViewProj;
+      uniform float uSpin;
+      uniform float uTime;
+      uniform float uRadius;
+
+      out vec3 vNormal;
+      out vec3 vWorldPos;
+      out float vPart;
+      out float vState;
+      out float vTempNorm;
+      out float vAlbedo;
+
+      void main() {
+        float st = aInstA.w;
+        float bloom = aInstB.x;
+        if (st < 0.5 || bloom < 0.02) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+
+        // Rotate patch normal with planet spin
+        float c = cos(uSpin), s = sin(uSpin);
+        vec3 up = normalize(vec3(aInstA.x * c + aInstA.z * s, aInstA.y, -aInstA.x * s + aInstA.z * c));
+        vec3 ref = abs(up.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        vec3 right = normalize(cross(ref, up));
+        vec3 fwd = cross(up, right);
+
+        // Gentle solar-wind sway + bud-to-blossom scale
+        float sway = sin(uTime * 2.2 + aInstB.z) * 0.08 * bloom;
+        vec3 lp = aPos * (0.25 + 0.85 * bloom);
+        lp.x += sway * lp.y;
+
+        vec3 worldPos = up * uRadius + right * lp.x + up * lp.y + fwd * lp.z;
+        vec3 worldNorm = normalize(right * aNorm.x + up * aNorm.y + fwd * aNorm.z);
+
+        vWorldPos = worldPos;
+        vNormal = worldNorm;
+        vPart = aPart;
+        vState = st;
+        vTempNorm = aInstB.y;
+        vAlbedo = aInstB.w;
+        gl_Position = uViewProj * vec4(worldPos, 1.0);
+      }`;
+
+      const FS_DAISY = `#version 300 es
+      precision highp float;
+      in vec3 vNormal;
+      in vec3 vWorldPos;
+      in float vPart;
+      in float vState;
+      in float vTempNorm;
+      in float vAlbedo;
+      out vec4 fragColor;
+
+      uniform vec3 uSunDir;
+      uniform int uViewMode;
+
+      vec3 thermalPalette(float tNorm) {
+        vec3 c0 = vec3(0.06, 0.22, 0.72);
+        vec3 c1 = vec3(0.08, 0.78, 0.62);
+        vec3 c2 = vec3(0.96, 0.72, 0.12);
+        vec3 c3 = vec3(0.92, 0.14, 0.18);
+        if (tNorm < 0.42) return mix(c0, c1, tNorm / 0.42);
+        if (tNorm < 0.72) return mix(c1, c2, (tNorm - 0.42) / 0.30);
+        return mix(c2, c3, (tNorm - 0.72) / 0.28);
+      }
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 L = normalize(uSunDir);
+        float diff = max(dot(N, L), 0.0);
+
+        if (uViewMode == 1) {
+          fragColor = vec4(thermalPalette(vTempNorm) * (0.72 + 0.28 * diff), 1.0);
+          return;
+        }
+        if (uViewMode == 2) {
+          fragColor = vec4(vec3(vAlbedo) * (0.75 + 0.25 * diff), 1.0);
+          return;
+        }
+
+        vec3 col;
+        if (vPart > 0.5) {
+          // Warm golden-amber center
+          col = vState < 1.5 ? vec3(0.95, 0.68, 0.16) : vec3(1.0, 0.82, 0.22);
+        } else {
+          // Black Daisy (rich obsidian-indigo velvety petals) vs White Daisy (luminous ivory-pearl)
+          col = vState < 1.5 ? vec3(0.11, 0.13, 0.26) : vec3(0.96, 0.97, 0.99);
+        }
+
+        col *= (0.26 + diff * 0.86);
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      const VS_ATMO = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      uniform mat4 uViewProj;
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      void main() {
+        vWorldPos = aPos;
+        vNormal = normalize(aNorm);
+        gl_Position = uViewProj * vec4(aPos, 1.0);
+      }`;
+
+      const FS_ATMO = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      out vec4 fragColor;
+      uniform vec3 uCamPos;
+      uniform vec3 uSunDir;
+      uniform float uTempC;
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 L = normalize(uSunDir);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float sunLit = smoothstep(-0.35, 0.75, dot(N, L));
+        float heat = smoothstep(28.0, 52.0, uTempC);
+        vec3 atmoCol = mix(vec3(0.24, 0.72, 1.0), vec3(1.0, 0.45, 0.22), heat);
+        float alpha = fresnel * (0.28 + sunLit * 0.82) * 0.75;
+        fragColor = vec4(atmoCol * alpha, alpha);
+      }`;
+
+      const FS_BLOOM_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      uniform float uExtract;
+      void main() {
+        float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 res = vec3(0.0);
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.4).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.68, 1.15, lum);
+          }
+          res += s * w[abs(i)];
+        }
+        fragColor = vec4(res, 1.0);
+      }`;
+
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uScene;
+      uniform sampler2D uBloom;
+      vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+      void main() {
+        vec3 col = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * 0.72;
+        col = aces(col * 1.08);
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.48;
+        col *= clamp(vig, 0.45, 1.0);
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         7. WEBGL2 PIPELINE INITIALIZATION
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+      let progSky, progPlanet, progDaisy, progAtmo, progBlur, progComp;
+      let vaoQuad, vaoPlanet, vaoAtmo, vaoDaisy;
+      let bufInstA, bufInstB;
+      let fboScene, fboBloomA, fboBloomB;
+      let planetGeo, atmoGeo, daisyGeo;
+      let renderW = 1, renderH = 1;
+
+      function showError(msg) {
+        document.getElementById("error-log").textContent = msg;
+        document.getElementById("error-overlay").style.display = "flex";
+      }
+
+      function compile(type, src, name) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(`[${name}] ` + gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      function makeProg(vs, fs, name) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, name + " VS"));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, name + " FS"));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error(`[${name} Link] ` + gl.getProgramInfoLog(p));
+        }
+        return p;
+      }
+
+      function createFBO(w, h, withDepth) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        let rbo = null;
+        if (withDepth) {
+          rbo = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbo);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, rbo, w, h };
+      }
+
+      function destroyFBO(o) {
+        if (!o) return;
+        gl.deleteTexture(o.tex);
+        if (o.rbo) gl.deleteRenderbuffer(o.rbo);
+        gl.deleteFramebuffer(o.fbo);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+        if (!gl) {
+          showError("WebGL2 is not supported by this browser or GPU.");
+          return false;
+        }
+        try {
+          progSky    = makeProg(VS_QUAD, FS_SKYBOX, "Skybox");
+          progPlanet = makeProg(VS_PLANET, FS_PLANET, "Planet");
+          progDaisy  = makeProg(VS_DAISY, FS_DAISY, "Daisy");
+          progAtmo   = makeProg(VS_ATMO, FS_ATMO, "Atmo");
+          progBlur   = makeProg(VS_QUAD, FS_BLOOM_BLUR, "Blur");
+          progComp   = makeProg(VS_QUAD, FS_COMPOSITE, "Composite");
+        } catch (err) {
+          showError(err.message);
+          return false;
+        }
+
+        // Fullscreen Quad
+        vaoQuad = gl.createVertexArray();
+        gl.bindVertexArray(vaoQuad);
+        const qb = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        // Planet Sphere
+        planetGeo = buildSphereGeometry(48, 64, PLANET_RADIUS);
+        vaoPlanet = gl.createVertexArray();
+        gl.bindVertexArray(vaoPlanet);
+        const pbP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pbP);
+        gl.bufferData(gl.ARRAY_BUFFER, planetGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const pbN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pbN);
+        gl.bufferData(gl.ARRAY_BUFFER, planetGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        const pbI = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pbI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, planetGeo.indices, gl.STATIC_DRAW);
+
+        // Atmosphere Shell
+        atmoGeo = buildSphereGeometry(36, 48, PLANET_RADIUS * 1.075);
+        vaoAtmo = gl.createVertexArray();
+        gl.bindVertexArray(vaoAtmo);
+        const abP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, abP);
+        gl.bufferData(gl.ARRAY_BUFFER, atmoGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const abN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, abN);
+        gl.bufferData(gl.ARRAY_BUFFER, atmoGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        const abI = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, abI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, atmoGeo.indices, gl.STATIC_DRAW);
+
+        // Instanced 3D Daisies
+        daisyGeo = buildDaisyGeometry();
+        vaoDaisy = gl.createVertexArray();
+        gl.bindVertexArray(vaoDaisy);
+        const dbP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dbP);
+        gl.bufferData(gl.ARRAY_BUFFER, daisyGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        const dbN = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dbN);
+        gl.bufferData(gl.ARRAY_BUFFER, daisyGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        const dbPt = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dbPt);
+        gl.bufferData(gl.ARRAY_BUFFER, daisyGeo.parts, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+        const dbI = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, dbI);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, daisyGeo.indices, gl.STATIC_DRAW);
+
+        bufInstA = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufInstA);
+        gl.bufferData(gl.ARRAY_BUFFER, instA.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(3, 1);
+
+        bufInstB = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufInstB);
+        gl.bufferData(gl.ARRAY_BUFFER, instB.byteLength, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(4, 1);
+
+        gl.bindVertexArray(null);
+        resize();
+        return true;
+      }
+
+      function resize() {
+        if (!gl) return;
+        const dpr = Math.min(2.0, window.devicePixelRatio || 1);
+        renderW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        renderH = Math.max(1, Math.floor(window.innerHeight * dpr));
+        canvas.width = renderW;
+        canvas.height = renderH;
+        destroyFBO(fboScene); destroyFBO(fboBloomA); destroyFBO(fboBloomB);
+        fboScene  = createFBO(renderW, renderH, true);
+        fboBloomA = createFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), false);
+        fboBloomB = createFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), false);
+        drawCharts();
+      }
+
+      /* =========================================================================
+         8. CAMERA, RAY-SPHERE GLOBE PAINTING & RENDER LOOP
+         ========================================================================= */
+      const cam = {
+        yaw: 0.45, pitch: 0.25, dist: 9.6,
+        targetYaw: 0.45, targetPitch: 0.25, targetDist: 9.6,
+        eyeX: 0, eyeY: 2, eyeZ: 9.6,
+        fov: 46 * Math.PI / 180
+      };
+      const projMat = new Float32Array(16);
+      const viewMat = new Float32Array(16);
+      const viewProj = new Float32Array(16);
+      const SUN_DIR = [0.76, 0.34, 0.55];
+      let lastBasis = null;
+
+      function updateCamera(dt) {
+        if (sim.autoOrbit && !isPointerDown && sim.tool === "orbit") {
+          cam.targetYaw += dt * 0.12;
+        }
+        cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, dt * 7.5);
+        cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 7.5);
+        cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 7.5);
+
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        cam.eyeX = cam.dist * cp * Math.sin(cam.yaw);
+        cam.eyeY = cam.dist * sp;
+        cam.eyeZ = cam.dist * cp * Math.cos(cam.yaw);
+
+        const aspect = renderW / Math.max(1, renderH);
+        mat4Perspective(projMat, cam.fov, aspect, 0.1, 100.0);
+        mat4LookAt(viewMat, cam.eyeX, cam.eyeY, cam.eyeZ, 0, 0, 0, 0, 1, 0);
+        mat4Multiply(viewProj, projMat, viewMat);
+
+        let fx = -cam.eyeX, fy = -cam.eyeY, fz = -cam.eyeZ;
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+        let rx = -fz, ry = 0, rz = fx;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; ry /= rl; rz /= rl;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+        lastBasis = { aspect, tanHalfFov: Math.tan(cam.fov * 0.5), fx, fy, fz, rx, ry, rz, ux, uy, uz };
+        return lastBasis;
+      }
+
+      // Ray-sphere intersection to paint Black/White daisies or Scorch directly onto the 3D globe
+      function paintGlobeAt(clientX, clientY) {
+        if (!lastBasis) return;
+        const rect = canvas.getBoundingClientRect();
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+        const b = lastBasis;
+        let dx = b.fx + b.rx * (ndcX * b.aspect * b.tanHalfFov) + b.ux * (ndcY * b.tanHalfFov);
+        let dy = b.fy + b.ry * (ndcX * b.aspect * b.tanHalfFov) + b.uy * (ndcY * b.tanHalfFov);
+        let dz = b.fz + b.rz * (ndcX * b.aspect * b.tanHalfFov) + b.uz * (ndcY * b.tanHalfFov);
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        dx /= dl; dy /= dl; dz /= dl;
+
+        const ocX = cam.eyeX, ocY = cam.eyeY, ocZ = cam.eyeZ;
+        const B = ocX * dx + ocY * dy + ocZ * dz;
+        const C = ocX * ocX + ocY * ocY + ocZ * ocZ - PLANET_RADIUS * PLANET_RADIUS;
+        const disc = B * B - C;
+        if (disc < 0) return;
+
+        const t = -B - Math.sqrt(disc);
+        if (t <= 0) return;
+        const hx = (ocX + dx * t) / PLANET_RADIUS;
+        const hy = (ocY + dy * t) / PLANET_RADIUS;
+        const hz = (ocZ + dz * t) / PLANET_RADIUS;
+
+        // Un-rotate hit point by -planetSpin into local patch space
+        const c = Math.cos(-sim.planetSpin), s = Math.sin(-sim.planetSpin);
+        const lx = hx * c + hz * s;
+        const ly = hy;
+        const lz = -hx * s + hz * c;
+
+        const newState = sim.tool === "black" ? 1 : (sim.tool === "white" ? 2 : 0);
+        const brushCos = Math.cos(0.24);
+        for (let i = 0; i < PATCH_COUNT; i++) {
+          const dot = lx * patchPos[i * 3] + ly * patchPos[i * 3 + 1] + lz * patchPos[i * 3 + 2];
+          if (dot > brushCos) {
+            patchState[i] = newState;
+            patchBloom[i] = newState === 0 ? 0.0 : 0.85;
+          }
+        }
+      }
+
+      function renderFrame(time, basis) {
+        const tempC = sim.T_p - 273.15;
+
+        // PASS 1: Scene FBO
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.clearColor(0.01, 0.02, 0.04, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // 1A. Cosmic Skybox + Dynamic 3D Sun
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.useProgram(progSky);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progSky, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progSky, "uLum"), sim.L + sim.flareBoost);
+        gl.uniform3fv(gl.getUniformLocation(progSky, "uSunDir"), SUN_DIR);
+        gl.bindVertexArray(vaoQuad);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // 1B. Procedural 3D Planet Sphere
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.useProgram(progPlanet);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progPlanet, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uSpin"), sim.planetSpin);
+        gl.uniform3f(gl.getUniformLocation(progPlanet, "uCamPos"), cam.eyeX, cam.eyeY, cam.eyeZ);
+        gl.uniform3fv(gl.getUniformLocation(progPlanet, "uSunDir"), SUN_DIR);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uTempC"), tempC);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uLum"), sim.L);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uBareAlbedo"), sim.A_g);
+        gl.uniform1f(gl.getUniformLocation(progPlanet, "uLatGrad"), sim.latGradient);
+        gl.uniform1i(gl.getUniformLocation(progPlanet, "uViewMode"), sim.viewMode);
+        gl.bindVertexArray(vaoPlanet);
+        gl.drawElements(gl.TRIANGLES, planetGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+
+        // 1C. Hardware-Instanced 3D Daisy Blossoms
+        gl.useProgram(progDaisy);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progDaisy, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progDaisy, "uSpin"), sim.planetSpin);
+        gl.uniform1f(gl.getUniformLocation(progDaisy, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progDaisy, "uRadius"), PLANET_RADIUS);
+        gl.uniform3fv(gl.getUniformLocation(progDaisy, "uSunDir"), SUN_DIR);
+        gl.uniform1i(gl.getUniformLocation(progDaisy, "uViewMode"), sim.viewMode);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstA);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, instA);
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufInstB);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, instB);
+        gl.bindVertexArray(vaoDaisy);
+        gl.drawElementsInstanced(gl.TRIANGLES, daisyGeo.indices.length, gl.UNSIGNED_SHORT, 0, PATCH_COUNT);
+
+        // 1D. Fresnel Rayleigh Atmospheric Halo (Natural Mode)
+        if (sim.viewMode === 0) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.ONE, gl.ONE);
+          gl.depthMask(false);
+          gl.useProgram(progAtmo);
+          gl.uniformMatrix4fv(gl.getUniformLocation(progAtmo, "uViewProj"), false, viewProj);
+          gl.uniform3f(gl.getUniformLocation(progAtmo, "uCamPos"), cam.eyeX, cam.eyeY, cam.eyeZ);
+          gl.uniform3fv(gl.getUniformLocation(progAtmo, "uSunDir"), SUN_DIR);
+          gl.uniform1f(gl.getUniformLocation(progAtmo, "uTempC"), tempC);
+          gl.bindVertexArray(vaoAtmo);
+          gl.drawElements(gl.TRIANGLES, atmoGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          gl.depthMask(true);
+        }
+
+        // PASS 2 & 3: Separable Gaussian Bloom
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.bindVertexArray(vaoQuad);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // PASS 4: ACES Filmic Composite
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      /* =========================================================================
+         9. LIVE DUAL HIGH-DPI SCIENTIFIC CHARTS
+         ========================================================================= */
+      function drawCharts() {
+        drawTempChart();
+        drawPopChart();
+      }
+
+      function setupChart(id) {
+        const c = document.getElementById(id);
+        const r = c.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return null;
+        const dpr = window.devicePixelRatio || 1;
+        c.width = Math.floor(r.width * dpr);
+        c.height = Math.floor(r.height * dpr);
+        const ctx = c.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: r.width, h: r.height };
+      }
+
+      function drawTempChart() {
+        const g = setupChart("chart-temp");
+        if (!g) return;
+        const { ctx, w, h } = g;
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid & optimal 22.5°C reference line
+        const yOf = (tempC) => h - 8 - ((tempC + 20) / 80) * (h - 16);
+        const yOpt = yOf(22.5);
+        ctx.strokeStyle = "rgba(52, 229, 184, 0.22)";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(0, yOpt); ctx.lineTo(w, yOpt); ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (history.length < 2) return;
+        const xOf = (L) => 6 + ((L - 0.50) / 1.20) * (w - 12);
+
+        // Dead Planet Temp (dashed orange)
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = xOf(history[i].L), y = yOf(history[i].T_dead);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Gaia Temp (bright emerald)
+        ctx.strokeStyle = "#34e5b8";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = xOf(history[i].L), y = yOf(history[i].T_gaia);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      function drawPopChart() {
+        const g = setupChart("chart-pop");
+        if (!g) return;
+        const { ctx, w, h } = g;
+        ctx.clearRect(0, 0, w, h);
+        if (history.length < 2) return;
+
+        const stepX = w / (MAX_HIST - 1);
+        const yOf = (f) => h - 6 - f * (h - 12);
+
+        // Black Daisy %
+        ctx.strokeStyle = "#7c8cff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX, y = yOf(history[i].f_b);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // White Daisy %
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX, y = yOf(history[i].f_w);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      /* =========================================================================
+         10. UI TELEMETRY & INTERACTION BINDINGS
+         ========================================================================= */
+      let isPointerDown = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2300);
+      }
+
+      function updateTelemetryUI() {
+        const tGaia = sim.T_p - 273.15;
+        const tDead = sim.T_dead - 273.15;
+        const delta = tGaia - tDead;
+        document.getElementById("t-lum").textContent = sim.L.toFixed(2);
+        document.getElementById("t-gaia").textContent = tGaia.toFixed(1) + "°C";
+        document.getElementById("t-dead").textContent = tDead.toFixed(1) + "°C";
+        document.getElementById("t-delta").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + "°C";
+        document.getElementById("t-alb").textContent = sim.A_p.toFixed(2);
+        document.getElementById("t-bw").textContent = `${Math.round(sim.f_b * 100)}% / ${Math.round(sim.f_w * 100)}%`;
+      }
+
+      function bindUI() {
+        if (window.innerWidth < 1024) {
+          document.getElementById("studio-drawer").classList.add("collapsed");
+        }
+
+        // Pointer / Touch Orbit & Globe Painting
+        canvas.addEventListener("mousedown", (e) => {
+          isPointerDown = true;
+          lastX = e.clientX; lastY = e.clientY;
+          if (sim.tool !== "orbit") paintGlobeAt(e.clientX, e.clientY);
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!isPointerDown) return;
+          if (sim.tool !== "orbit") {
+            paintGlobeAt(e.clientX, e.clientY);
+          } else {
+            cam.targetYaw -= (e.clientX - lastX) * 0.007;
+            cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + (e.clientY - lastY) * 0.007));
+          }
+          lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener("mouseup", () => { isPointerDown = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          cam.targetDist = Math.max(5.2, Math.min(18.0, cam.targetDist + e.deltaY * 0.01));
+        }, { passive: false });
+
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) {
+            isPointerDown = true;
+            lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+            if (sim.tool !== "orbit") paintGlobeAt(lastX, lastY);
+          } else if (e.touches.length === 2) {
+            isPointerDown = false;
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          e.preventDefault();
+          if (e.touches.length === 1 && isPointerDown) {
+            const x = e.touches[0].clientX, y = e.touches[0].clientY;
+            if (sim.tool !== "orbit") paintGlobeAt(x, y);
+            else {
+              cam.targetYaw -= (x - lastX) * 0.008;
+              cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + (y - lastY) * 0.008));
+            }
+            lastX = x; lastY = y;
+          } else if (e.touches.length === 2) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (pinchDist > 0) cam.targetDist = Math.max(5.2, Math.min(18.0, cam.targetDist - (d - pinchDist) * 0.025));
+            pinchDist = d;
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchend", () => { isPointerDown = false; pinchDist = 0; });
+
+        // Play / Pause & Cinema Mode
+        const togglePlay = () => {
+          sim.paused = !sim.paused;
+          document.getElementById("ico-play").style.display = sim.paused ? "block" : "none";
+          document.getElementById("ico-pause").style.display = sim.paused ? "none" : "block";
+        };
+        document.getElementById("btn-play").addEventListener("click", togglePlay);
+        document.getElementById("btn-hud").addEventListener("click", () => document.body.classList.toggle("hud-hidden"));
+        window.addEventListener("keydown", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+          if (e.key === "h" || e.key === "H") document.body.classList.toggle("hud-hidden");
+        });
+
+        // Audio
+        document.getElementById("btn-audio").addEventListener("click", () => {
+          const on = audio.toggle();
+          document.getElementById("ico-muted").style.display = on ? "none" : "block";
+          document.getElementById("ico-sound").style.display = on ? "block" : "none";
+          showToast(on ? "Cosmic Ambient Audio Active" : "Audio Muted");
+        });
+
+        // Drawers
+        const studio = document.getElementById("studio-drawer");
+        const charts = document.getElementById("charts-panel");
+        document.getElementById("btn-toggle-studio").addEventListener("click", () => studio.classList.toggle("collapsed"));
+        document.getElementById("btn-close-studio").addEventListener("click", () => studio.classList.add("collapsed"));
+        document.getElementById("btn-toggle-charts").addEventListener("click", () => {
+          charts.classList.toggle("collapsed");
+          if (!charts.classList.contains("collapsed")) setTimeout(drawCharts, 40);
+        });
+
+        // View Modes
+        document.querySelectorAll("[data-view]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            sim.viewMode = parseInt(btn.dataset.view, 10);
+            showToast(`Shader View: ${btn.textContent}`);
+          });
+        });
+
+        // Globe Interaction Tools
+        document.querySelectorAll("[data-tool]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            sim.tool = btn.dataset.tool;
+            canvas.classList.toggle("paint-cursor", sim.tool !== "orbit");
+            showToast(`Tool: ${btn.textContent}`);
+          });
+        });
+
+        // Perturbations
+        document.getElementById("btn-flare").addEventListener("click", () => {
+          sim.flareBoost = 0.45;
+          showToast("Solar Flare! Temporary Luminosity Spike");
+        });
+        document.getElementById("btn-winter").addEventListener("click", () => {
+          sim.winterDrop = 0.42;
+          showToast("Asteroid Winter! Dust Veil Cooling");
+        });
+        document.getElementById("btn-plague").addEventListener("click", () => {
+          for (let i = 0; i < PATCH_COUNT; i++) {
+            if (patchState[i] !== 0 && Math.random() < 0.5) {
+              patchState[i] = 0;
+              patchBloom[i] = 0.0;
+            }
+          }
+          showToast("Plague Event: 50% of Daisies Culled");
+        });
+        document.getElementById("btn-reset").addEventListener("click", () => {
+          resetWorld();
+          showToast("Reset to Young Sun (L = 0.65)");
+        });
+
+        // Sliders & Toggles
+        document.getElementById("chk-ramp").addEventListener("change", (e) => { sim.autoRamp = e.target.checked; });
+        document.getElementById("chk-orbit").addEventListener("change", (e) => { sim.autoOrbit = e.target.checked; });
+        document.getElementById("sl-lum").addEventListener("input", (e) => {
+          sim.L = parseFloat(e.target.value);
+          sim.autoRamp = false;
+          document.getElementById("chk-ramp").checked = false;
+          document.getElementById("v-lum").textContent = sim.L.toFixed(2);
+        });
+        document.getElementById("sl-speed").addEventListener("input", (e) => {
+          sim.speed = parseFloat(e.target.value);
+          document.getElementById("v-speed").textContent = sim.speed.toFixed(2) + "×";
+        });
+        document.getElementById("sl-gamma").addEventListener("input", (e) => {
+          sim.gamma = parseFloat(e.target.value);
+          document.getElementById("v-gamma").textContent = sim.gamma.toFixed(2);
+        });
+        document.getElementById("sl-ag").addEventListener("input", (e) => {
+          sim.A_g = parseFloat(e.target.value);
+          document.getElementById("v-ag").textContent = sim.A_g.toFixed(2);
+        });
+        document.getElementById("sl-lat").addEventListener("input", (e) => {
+          sim.latGradient = parseFloat(e.target.value);
+          document.getElementById("v-lat").textContent = sim.latGradient + "°C";
+        });
+
+        // Save Self-Contained PWA
+        document.getElementById("btn-save-pwa").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "daisyworld-gaia-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved daisyworld-gaia-3d-pwa.html");
+        });
+      }
+
+      /* =========================================================================
+         11. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0, fpsCount = 0, fpsAcc = 0;
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const rawMs = ts - lastTs;
+        const dt = Math.min(0.05, rawMs * 0.001);
+        lastTs = ts;
+
+        fpsCount++;
+        fpsAcc += rawMs;
+        if (fpsAcc >= 450) {
+          document.getElementById("t-fps").textContent = Math.round((fpsCount * 1000) / fpsAcc);
+          fpsCount = 0; fpsAcc = 0;
+        }
+
+        if (!sim.paused) {
+          sim.planetSpin += dt * 0.08 * sim.speed;
+        }
+        stepDaisyworld(dt);
+        const basis = updateCamera(dt);
+        renderFrame(ts * 0.001, basis);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        initFibonacciPatches();
+        if (!initWebGL()) return;
+        bindUI();
+        resetWorld();
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

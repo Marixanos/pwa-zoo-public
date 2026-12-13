@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#14080e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>ACK! ACK! DOOM — Mars Attacks! Raycaster PWA</title>
+  <style>
+    :root {
+      --bg: #0a0508;
+      --metal-light: #5a5f6b;
+      --metal-mid: #3a3f4a;
+      --metal-dark: #1d2026;
+      --neon-green: #39ff14;
+      --neon-cyan: #00f0ff;
+      --neon-pink: #ff3b9a;
+      --mars-red: #e62e2e;
+      --gold: #ffd700;
+      --text: #f3f4f6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #game-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+    }
+
+    /* Top utility bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: linear-gradient(180deg, #252830 0%, #15171c 100%);
+      border-bottom: 2px solid #000;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+      z-index: 30;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+      color: var(--neon-green);
+      text-shadow: 0 0 8px rgba(57, 255, 20, 0.55);
+    }
+
+    .brand span.ack {
+      color: var(--neon-pink);
+      text-shadow: 0 0 8px rgba(255, 59, 154, 0.6);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .retro-btn {
+      background: linear-gradient(180deg, #4a505e 0%, #2a2e38 100%);
+      color: #fff;
+      border: 2px solid #111;
+      border-top-color: #7c8496;
+      border-left-color: #7c8496;
+      border-radius: 4px;
+      padding: 4px 9px;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: transform 0.06s, filter 0.12s;
+    }
+
+    .retro-btn:hover {
+      filter: brightness(1.18);
+    }
+
+    .retro-btn:active {
+      transform: translateY(1px);
+      border-top-color: #111;
+      border-left-color: #111;
+      border-bottom-color: #7c8496;
+      border-right-color: #7c8496;
+    }
+
+    .retro-btn.primary {
+      background: linear-gradient(180deg, #c92424 0%, #7d1111 100%);
+      border-top-color: #ff6b6b;
+      border-left-color: #ff6b6b;
+    }
+
+    .retro-btn.active {
+      background: linear-gradient(180deg, #1b8a2f 0%, #0e4f1a 100%);
+      border-top-color: #5cff78;
+      border-left-color: #5cff78;
+    }
+
+    /* Main 3D Viewport */
+    #viewport-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: #050205;
+      cursor: crosshair;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Minimap */
+    #minimapCanvas {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 136px;
+      height: 136px;
+      border: 2px solid var(--neon-green);
+      border-radius: 6px;
+      background: rgba(6, 16, 10, 0.78);
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Center crosshair */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(57, 255, 20, 0.85);
+      box-shadow: 0 0 4px #000;
+    }
+    #crosshair::before {
+      top: 8px; left: 0; width: 18px; height: 2px;
+    }
+    #crosshair::after {
+      left: 8px; top: 0; width: 2px; height: 18px;
+    }
+
+    /* Floating toast message */
+    #hud-toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 10, 20, 0.88);
+      border: 2px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 15;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Weapon indicator pill */
+    #weapon-pill {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(12, 14, 18, 0.82);
+      border: 2px solid #555;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--gold);
+      z-index: 10;
+      pointer-events: none;
+      text-align: right;
+    }
+
+    /* Classic DOOM Bottom HUD */
+    #doom-hud {
+      height: 82px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 6px),
+        linear-gradient(180deg, #545964 0%, #373b44 48%, #262930 100%);
+      border-top: 3px solid #7d8494;
+      box-shadow: inset 0 2px 0 #111, inset 0 -3px 6px rgba(0,0,0,0.7);
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 86px 1fr 1fr;
+      align-items: center;
+      padding: 4px 8px;
+      gap: 6px;
+      z-index: 25;
+    }
+
+    .hud-cell {
+      background: linear-gradient(180deg, #1b1d22 0%, #2a2d35 100%);
+      border: 2px solid #111;
+      border-bottom-color: #676e7c;
+      border-right-color: #676e7c;
+      border-radius: 4px;
+      height: 68px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 4px;
+      overflow: hidden;
+    }
+
+    .hud-val {
+      font-size: clamp(1.15rem, 2.5vw, 1.85rem);
+      font-weight: 900;
+      color: #ff2b2b;
+      text-shadow: 0 0 8px rgba(255, 43, 43, 0.55), 2px 2px 0 #000;
+      line-height: 1.05;
+    }
+
+    .hud-val.green {
+      color: var(--neon-green);
+      text-shadow: 0 0 8px rgba(57, 255, 20, 0.5), 2px 2px 0 #000;
+    }
+
+    .hud-val.cyan {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.5), 2px 2px 0 #000;
+    }
+
+    .hud-val.gold {
+      color: var(--gold);
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.45), 2px 2px 0 #000;
+    }
+
+    .hud-lbl {
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #b8becb;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    #marine-box {
+      height: 70px;
+      width: 78px;
+      margin: 0 auto;
+      background: #14171d;
+      border: 3px solid #111;
+      border-bottom-color: #7c8496;
+      border-right-color: #7c8496;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #marineCanvas {
+      width: 68px;
+      height: 68px;
+      image-rendering: pixelated;
+    }
+
+    /* Overlays (Title, Pause, Sector Clear, Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 35%, rgba(45, 10, 28, 0.92), rgba(6, 3, 8, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, #221c26 0%, #120f16 100%);
+      border: 3px solid var(--neon-green);
+      border-radius: 10px;
+      padding: 20px 22px;
+      box-shadow: 0 0 36px rgba(57, 255, 20, 0.25), 0 12px 40px rgba(0,0,0,0.8);
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: clamp(1.7rem, 4.5vw, 2.5rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--neon-green);
+      text-shadow: 0 0 12px rgba(57, 255, 20, 0.7), 3px 3px 0 #520028;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 0.9rem;
+      color: var(--neon-pink);
+      font-weight: 700;
+      margin-bottom: 14px;
+      letter-spacing: 1px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(57, 255, 20, 0.3);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.76rem;
+      line-height: 1.45;
+      margin-bottom: 16px;
+      color: #d8dee9;
+    }
+
+    .controls-grid b {
+      color: var(--neon-cyan);
+    }
+
+    .modal-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .modal-btns .retro-btn {
+      padding: 10px 18px;
+      font-size: 0.9rem;
+    }
+
+    /* Mobile / Touch Controls */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+
+    #touch-controls.visible {
+      display: block;
+    }
+
+    .touch-pad {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      display: grid;
+      grid-template-columns: 52px 52px 52px;
+      grid-template-rows: 52px 52px;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .touch-actions {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      display: grid;
+      grid-template-columns: 56px 56px;
+      grid-template-rows: 52px 58px;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .t-btn {
+      background: rgba(30, 36, 48, 0.72);
+      border: 2px solid rgba(57, 255, 20, 0.65);
+      border-radius: 10px;
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .t-btn:active, .t-btn.pressed {
+      background: rgba(57, 255, 20, 0.45);
+      transform: scale(0.95);
+    }
+
+    .t-btn.fire {
+      grid-column: span 2;
+      background: rgba(210, 30, 30, 0.78);
+      border-color: #ff6b6b;
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 640px) {
+      #doom-hud {
+        height: 70px;
+        grid-template-columns: 1fr 1fr 1fr 68px 1fr 1fr;
+        gap: 4px;
+        padding: 3px 4px;
+      }
+      .hud-cell { height: 58px; }
+      #marine-box { width: 62px; height: 60px; }
+      #marineCanvas { width: 54px; height: 54px; }
+      #minimapCanvas { width: 96px; height: 96px; }
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div id="game-shell">
+  <!-- Top Bar -->
+  <header id="top-bar">
+    <div class="brand">
+      <span>👽</span>
+      <span class="ack">ACK! ACK!</span>
+      <span>DOOM</span>
+    </div>
+    <div class="top-actions">
+      <button class="retro-btn" id="btnRadar" title="Toggle Radar (M)">📡 Radar</button>
+      <button class="retro-btn" id="btnTouch" title="Toggle Touch Controls">📱 Touch</button>
+      <button class="retro-btn" id="btnMute" title="Mute/Unmute Audio">🔊 Sound</button>
+      <button class="retro-btn" id="btnPause" title="Pause (P)">⏸ Pause</button>
+      <button class="retro-btn primary" id="btnSaveHtml" title="Download Standalone PWA HTML">💾 Save HTML</button>
+    </div>
+  </header>
+
+  <!-- 3D Raycaster Viewport -->
+  <main id="viewport-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="minimapCanvas" width="144" height="144"></canvas>
+    <div id="crosshair"></div>
+    <div id="hud-toast">SECTOR 1 — MARS INVASION!</div>
+    <div id="weapon-pill">
+      <div id="wpnName">1: ATOMIC RAY-PISTOL</div>
+      <div style="color:#8cf; font-size:0.65rem;">[1] RAY-PISTOL | [2] SONIC DISH</div>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touch-controls">
+      <div class="touch-pad">
+        <div></div>
+        <button class="t-btn" data-key="KeyW">▲</button>
+        <div></div>
+        <button class="t-btn" data-key="KeyA">◀</button>
+        <button class="t-btn" data-key="KeyS">▼</button>
+        <button class="t-btn" data-key="KeyD">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button class="t-btn" data-key="ArrowLeft">↺</button>
+        <button class="t-btn" data-key="ArrowRight">↻</button>
+        <button class="t-btn fire" id="touchFire">🔥 FIRE</button>
+      </div>
+      <button class="t-btn" id="touchWeapon" style="position:absolute; bottom:134px; right:14px; width:118px; height:38px; font-size:0.75rem; pointer-events:auto;">🔫 SWITCH WPN</button>
+    </div>
+
+    <!-- Title / Pause / Game Over Overlay -->
+    <div id="overlay" class="overlay">
+      <div class="modal-card">
+        <div class="modal-title" id="overlayTitle">ACK! ACK! DOOM</div>
+        <div class="modal-sub" id="overlaySub">THE MARTIANS HAVE LANDED — SHATTER THEIR HELMETS!</div>
+        <div class="controls-grid" id="overlayInfo">
+          <div><b>Move / Strafe:</b> W A S D</div>
+          <div><b>Aim / Turn:</b> Mouse or ← →</div>
+          <div><b>Fire Weapon:</b> Click or Space</div>
+          <div><b>Weapons:</b> [1] Ray-Pistol, [2] Sonic Dish</div>
+          <div><b>Radar Map:</b> Key M</div>
+          <div><b>Pause:</b> Key P or Esc</div>
+        </div>
+        <div class="modal-btns">
+          <button class="retro-btn primary" id="btnStart">▶ PLAY SECTOR 1</button>
+          <button class="retro-btn" id="btnRestart" style="display:none;">🔄 RESTART</button>
+          <button class="retro-btn" id="btnSaveHtmlModal">💾 SAVE HTML PWA</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Classic DOOM Metallic HUD -->
+  <footer id="doom-hud">
+    <div class="hud-cell">
+      <div class="hud-val gold" id="hudAmmo">60</div>
+      <div class="hud-lbl">AMMO</div>
+    </div>
+    <div class="hud-cell">
+      <div class="hud-val" id="hudHealth">100%</div>
+      <div class="hud-lbl">HEALTH</div>
+    </div>
+    <div class="hud-cell">
+      <div class="hud-val cyan" id="hudArmor">50%</div>
+      <div class="hud-lbl">ARMOR</div>
+    </div>
+    <div id="marine-box">
+      <canvas id="marineCanvas" width="32" height="32"></canvas>
+    </div>
+    <div class="hud-cell">
+      <div class="hud-val green" id="hudSector">1 / 3</div>
+      <div class="hud-lbl">SECTOR</div>
+    </div>
+    <div class="hud-cell">
+      <div class="hud-val gold" id="hudScore">0</div>
+      <div class="hud-lbl" id="hudKills">KILLS: 0</div>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* ============================================================================
+   1. SELF-CONTAINED PWA BOOTSTRAP (INLINE SVG ICON, MANIFEST BLOB, SW BLOB)
+   ============================================================================ */
+(function initPWA() {
+  const martianSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    <rect width="256" height="256" rx="44" fill="#120614"/>
+    <circle cx="128" cy="112" r="84" fill="rgba(0,240,255,0.22)" stroke="#00f0ff" stroke-width="6"/>
+    <path d="M72 108 C65 55, 115 36, 128 56 C141 36, 191 55, 184 108 C180 128, 76 128, 72 108 Z" fill="#ff5ca8"/>
+    <path d="M90 78 Q108 66 124 84 M132 82 Q150 64 168 82 M88 100 Q114 90 126 106 M132 104 Q152 92 170 104" stroke="#8a124e" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="128" cy="144" rx="42" ry="38" fill="#68d624"/>
+    <circle cx="108" cy="136" r="14" fill="#fff" stroke="#d91e1e" stroke-width="3"/>
+    <circle cx="148" cy="136" r="14" fill="#fff" stroke="#d91e1e" stroke-width="3"/>
+    <circle cx="108" cy="136" r="5" fill="#111"/>
+    <circle cx="148" cy="136" r="5" fill="#111"/>
+    <rect x="104" y="160" width="48" height="16" rx="4" fill="#fff"/>
+    <path d="M114 160 v16 M124 160 v16 M134 160 v16 M144 160 v16" stroke="#1b3a08" stroke-width="3"/>
+    <path d="M76 196 Q128 176 180 196 L196 244 L60 244 Z" fill="#b81d24"/>
+    <ellipse cx="128" cy="192" rx="54" ry="11" fill="#ffd700"/>
+  </svg>`;
+  const iconDataUrl = 'data:image/svg+xml;base64,' + btoa(martianSvg);
+
+  const manifest = {
+    name: 'ACK! ACK! DOOM — Mars Attacks! Raycaster',
+    short_name: 'ACK! DOOM',
+    start_url: '.',
+    display: 'standalone',
+    background_color: '#0a0508',
+    theme_color: '#14080e',
+    icons: [{ src: iconDataUrl, sizes: '256x256', type: 'image/svg+xml' }]
+  };
+
+  try {
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(link);
+
+    const favicon = document.createElement('link');
+    favicon.rel = 'icon';
+    favicon.href = iconDataUrl;
+    document.head.appendChild(favicon);
+  } catch (e) {
+    console.warn('Manifest injection skipped:', e);
+  }
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    try {
+      const swCode = `
+        const CACHE = 'ack-ack-doom-v1';
+        self.addEventListener('install', e => { self.skipWaiting(); });
+        self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+        self.addEventListener('fetch', e => {
+          e.respondWith(
+            fetch(e.request).then(res => {
+              const clone = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, clone)).catch(()=>{});
+              return res;
+            }).catch(() => caches.match(e.request))
+          );
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    } catch (e) {}
+  }
+})();
+
+/* ============================================================================
+   2. PROCEDURAL WEB AUDIO SYNTHESIZER (ZERO EXTERNAL SOUND FILES)
+   ============================================================================ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  playRaygun() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(140, t + 0.14);
+    gain.gain.setValueAtTime(0.22, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+
+  playSonicCannon() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const gain = this.ctx.createGain();
+
+    // Slim Whitman warbling high-pitched vibrato wave!
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(760, t);
+    osc.frequency.linearRampToValueAtTime(980, t + 0.14);
+    osc.frequency.linearRampToValueAtTime(680, t + 0.34);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(28, t);
+    lfoGain.gain.setValueAtTime(130, t);
+
+    lfo.connect(lfoGain).connect(osc.frequency);
+    gain.gain.setValueAtTime(0.24, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    lfo.start(t);
+    osc.stop(t + 0.36);
+    lfo.stop(t + 0.36);
+  }
+
+  playAckAck() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // Two nasal "ACK! ACK!" bursts
+    [0, 0.13].forEach((offset, idx) => {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(idx === 0 ? 310 : 355, t + offset);
+      osc.frequency.linearRampToValueAtTime(230, t + offset + 0.09);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, t + offset);
+      filter.Q.setValueAtTime(4.5, t + offset);
+
+      gain.gain.setValueAtTime(0.001, t + offset);
+      gain.gain.linearRampToValueAtTime(0.24, t + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.1);
+
+      osc.connect(filter).connect(gain).connect(this.ctx.destination);
+      osc.start(t + offset);
+      osc.stop(t + offset + 0.11);
+    });
+  }
+
+  playHelmetShatter() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+
+    // White noise burst for glass shatter + slime splat
+    const bufferSize = this.ctx.sampleRate * 0.28;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.32));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1800, t);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.28, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+    noise.connect(filter).connect(gain).connect(this.ctx.destination);
+    noise.start(t);
+
+    // Low wet splat
+    const splat = this.ctx.createOscillator();
+    const sGain = this.ctx.createGain();
+    splat.type = 'triangle';
+    splat.frequency.setValueAtTime(220, t);
+    splat.frequency.exponentialRampToValueAtTime(55, t + 0.18);
+    sGain.gain.setValueAtTime(0.25, t);
+    sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    splat.connect(sGain).connect(this.ctx.destination);
+    splat.start(t);
+    splat.stop(t + 0.2);
+  }
+
+  playPlayerHit() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(130, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.18);
+    gain.gain.setValueAtTime(0.25, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  playPickup() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [523.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t + i * 0.055);
+      gain.gain.setValueAtTime(0.15, t + i * 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.12);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t + i * 0.055);
+      osc.stop(t + i * 0.055 + 0.13);
+    });
+  }
+}
+
+const sfx = new SoundEngine();
+
+/* ============================================================================
+   3. PROCEDURAL 64x64 WALL TEXTURES & MARTIAN / PICKUP SPRITES
+   ============================================================================ */
+function createOffscreen(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+const WALL_TEXTURES = {};
+
+function generateWallTextures() {
+  // 1: Steel Base Bulkheads
+  {
+    const c = createOffscreen(64, 64);
+    const g = c.getContext('2d');
+    g.fillStyle = '#484e5a';
+    g.fillRect(0, 0, 64, 64);
+    // Subtle metallic noise
+    for (let y = 0; y < 64; y += 2) {
+      g.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)';
+      g.fillRect(0, y, 64, 1);
+    }
+    // Panel borders
+    g.strokeStyle = '#1e2229';
+    g.lineWidth = 2;
+    g.strokeRect(2, 2, 60, 28);
+    g.strokeRect(2, 34, 60, 28);
+    g.strokeStyle = '#6f7787';
+    g.lineWidth = 1;
+    g.strokeRect(4, 4, 56, 24);
+    g.strokeRect(4, 36, 56, 24);
+    // Rivets
+    g.fillStyle = '#8b94a6';
+    [[7,7],[57,7],[7,25],[57,25],[7,39],[57,39],[7,57],[57,57]].forEach(([x,y]) => {
+      g.fillRect(x, y, 2, 2);
+    });
+    WALL_TEXTURES[1] = c;
+  }
+
+  // 2: Martian Tech Panels (glowing green/cyan circuits)
+  {
+    const c = createOffscreen(64, 64);
+    const g = c.getContext('2d');
+    g.fillStyle = '#1a1f2e';
+    g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = '#0c1018';
+    g.lineWidth = 3;
+    g.strokeRect(1, 1, 62, 62);
+    // Alien circuit lines
+    g.strokeStyle = '#00f0ff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(8, 12); g.lineTo(28, 12); g.lineTo(36, 22); g.lineTo(56, 22);
+    g.moveTo(10, 50); g.lineTo(26, 50); g.lineTo(34, 40); g.lineTo(54, 40);
+    g.stroke();
+    // Glowing green core
+    g.fillStyle = '#39ff14';
+    g.fillRect(26, 26, 12, 12);
+    g.fillStyle = '#c8ffbe';
+    g.fillRect(29, 29, 6, 6);
+    // Nodes
+    g.fillStyle = '#ff3b9a';
+    g.fillRect(8, 10, 4, 4);
+    g.fillRect(52, 20, 4, 4);
+    g.fillRect(52, 38, 4, 4);
+    WALL_TEXTURES[2] = c;
+  }
+
+  // 3: Warning Hazard Stripes
+  {
+    const c = createOffscreen(64, 64);
+    const g = c.getContext('2d');
+    g.fillStyle = '#2b2d32';
+    g.fillRect(0, 0, 64, 64);
+    // Top & bottom hazard band
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, 64, 16);
+    g.rect(0, 48, 64, 16);
+    g.clip();
+    g.fillStyle = '#e6b800';
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#141414';
+    for (let i = -64; i < 128; i += 16) {
+      g.beginPath();
+      g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i - 8, 64); g.lineTo(i - 16, 64);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    // Middle reinforced plate
+    g.fillStyle = '#3c404a';
+    g.fillRect(4, 20, 56, 24);
+    g.strokeStyle = '#111';
+    g.strokeRect(4, 20, 56, 24);
+    g.fillStyle = '#ff3b3b';
+    g.fillRect(28, 29, 8, 6);
+    WALL_TEXTURES[3] = c;
+  }
+
+  // 4: Red Martian Rock Walls
+  {
+    const c = createOffscreen(64, 64);
+    const g = c.getContext('2d');
+    g.fillStyle = '#6b2419';
+    g.fillRect(0, 0, 64, 64);
+    const colors = ['#8c3222', '#521910', '#a34029', '#3d120b'];
+    for (let y = 0; y < 64; y += 8) {
+      for (let x = 0; x < 64; x += 8) {
+        g.fillStyle = colors[((x * 7 + y * 13) >> 3) & 3];
+        g.fillRect(x, y, 8, 8);
+      }
+    }
+    // Craggy strata lines
+    g.strokeStyle = '#2e0c07';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, 18); g.lineTo(20, 22); g.lineTo(44, 15); g.lineTo(64, 20);
+    g.moveTo(0, 44); g.lineTo(28, 40); g.lineTo(50, 48); g.lineTo(64, 42);
+    g.stroke();
+    WALL_TEXTURES[4] = c;
+  }
+}
+
+/* Procedurally render detailed Mars Attacks! Martian sprites */
+const SPRITES = {
+  soldier: {},
+  commander: {},
+  medkit: null,
+  ammo: null,
+  boltEnemy: null,
+  boltPlayer: null
+};
+
+function drawMartianSprite(isCommander, state) {
+  const c = createOffscreen(64, 80);
+  const g = c.getContext('2d');
+
+  if (state === 'dead') {
+    // Shattered glass + green Martian slime splat + burst brain
+    g.fillStyle = '#2ee61c';
+    g.beginPath();
+    g.ellipse(32, 68, 24, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#7cff6b';
+    g.beginPath();
+    g.ellipse(26, 66, 10, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    // Burst pink brain chunks
+    g.fillStyle = '#ff4da6';
+    g.fillRect(22, 61, 8, 5);
+    g.fillRect(34, 63, 9, 5);
+    // Shattered cyan helmet shards
+    g.fillStyle = 'rgba(0, 240, 255, 0.85)';
+    g.beginPath();
+    g.moveTo(12, 66); g.lineTo(18, 59); g.lineTo(21, 67); g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(46, 62); g.lineTo(54, 67); g.lineTo(44, 69); g.closePath(); g.fill();
+    // Dropped raygun
+    g.fillStyle = '#bfc8d6';
+    g.fillRect(42, 70, 12, 4);
+    return c;
+  }
+
+  const walkOffset = state === 'walk1' ? -2 : state === 'walk2' ? 2 : 0;
+  const suitMain = isCommander ? '#5e176e' : '#b81d24';
+  const suitDark = isCommander ? '#3b0c47' : '#7a0f15';
+  const trimColor = isCommander ? '#ffd700' : '#39ff14';
+
+  // Commander Cape
+  if (isCommander) {
+    g.fillStyle = '#4a0d5c';
+    g.beginPath();
+    g.moveTo(14, 38); g.lineTo(50, 38); g.lineTo(58, 72); g.lineTo(6, 72);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#ffd700';
+    g.lineWidth = 2;
+    g.stroke();
+  }
+
+  // Legs
+  g.fillStyle = suitDark;
+  g.fillRect(22, 58 + walkOffset, 8, 16);
+  g.fillRect(34, 58 - walkOffset, 8, 16);
+  // Boots
+  g.fillStyle = '#1b1d22';
+  g.fillRect(20, 72 + walkOffset, 10, 6);
+  g.fillRect(34, 72 - walkOffset, 10, 6);
+
+  // Torso (Classic red/burgundy Martian space suit)
+  g.fillStyle = suitMain;
+  g.fillRect(18, 38, 28, 22);
+  // Bulbous shoulders
+  g.beginPath();
+  g.arc(17, 43, 7, 0, Math.PI * 2);
+  g.arc(47, 43, 7, 0, Math.PI * 2);
+  g.fill();
+  // Chest rib stripes
+  g.fillStyle = suitDark;
+  g.fillRect(22, 44, 20, 3);
+  g.fillRect(22, 50, 20, 3);
+  // Gold/green collar ring
+  g.fillStyle = trimColor;
+  g.beginPath();
+  g.ellipse(32, 38, 16, 4, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // Exposed pulsing pink/magenta brain
+  g.fillStyle = state === 'hit' ? '#ffffff' : '#ff4fa3';
+  g.beginPath();
+  g.ellipse(32, 17, 17, 13, 0, 0, Math.PI * 2);
+  g.fill();
+  // Dark cortical brain wrinkles
+  if (state !== 'hit') {
+    g.strokeStyle = '#991254';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(20, 14); g.quadraticCurveTo(26, 9, 31, 15);
+    g.moveTo(33, 15); g.quadraticCurveTo(39, 9, 44, 15);
+    g.moveTo(19, 20); g.quadraticCurveTo(26, 17, 32, 21);
+    g.moveTo(32, 21); g.quadraticCurveTo(38, 17, 45, 20);
+    g.stroke();
+  }
+
+  // Lime-green skeletal alien skull face
+  g.fillStyle = state === 'hit' ? '#ffffff' : '#6be320';
+  g.beginPath();
+  g.ellipse(32, 28, 11, 10, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // Huge bulging bloodshot eyes
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(27, 25, 4.2, 0, Math.PI * 2);
+  g.arc(37, 25, 4.2, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#e61919';
+  g.lineWidth = 1.2;
+  g.stroke();
+  // Pupils
+  g.fillStyle = '#111';
+  g.beginPath();
+  g.arc(27, 25, 1.6, 0, Math.PI * 2);
+  g.arc(37, 25, 1.6, 0, Math.PI * 2);
+  g.fill();
+
+  // Chattering white skeletal teeth
+  const mouthOpen = state === 'attack' ? 5 : 3;
+  g.fillStyle = '#ffffff';
+  g.fillRect(25, 31, 14, mouthOpen);
+  g.fillStyle = '#1a3808';
+  for (let tx = 27; tx <= 37; tx += 3) {
+    g.fillRect(tx, 31, 1, mouthOpen);
+  }
+
+  // Translucent cyan glass bubble helmet + specular gleam
+  g.fillStyle = 'rgba(0, 240, 255, 0.22)';
+  g.strokeStyle = 'rgba(0, 240, 255, 0.85)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(32, 22, 20, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // Specular highlight
+  g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(32, 22, 16, -2.5, -1.7);
+  g.stroke();
+
+  // Silver/green atomic raygun
+  const gunY = state === 'attack' ? 42 : 48;
+  g.fillStyle = '#c9d2e0';
+  g.fillRect(46, gunY, 13, 5);
+  g.fillStyle = '#39ff14';
+  g.fillRect(57, gunY + 1, 5, 3);
+  if (state === 'attack') {
+    g.fillStyle = '#39ff14';
+    g.beginPath();
+    g.arc(61, gunY + 2.5, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  return c;
+}
+
+function generateAllSprites() {
+  ['walk1', 'walk2', 'attack', 'hit', 'dead'].forEach(st => {
+    SPRITES.soldier[st] = drawMartianSprite(false, st);
+    SPRITES.commander[st] = drawMartianSprite(true, st);
+  });
+
+  // Medkit sprite
+  {
+    const c = createOffscreen(32, 32);
+    const g = c.getContext('2d');
+    g.fillStyle = '#e5e7eb';
+    g.fillRect(5, 8, 22, 18);
+    g.strokeStyle = '#374151';
+    g.lineWidth = 2;
+    g.strokeRect(5, 8, 22, 18);
+    g.fillStyle = '#ef4444';
+    g.fillRect(13, 11, 6, 12);
+    g.fillRect(10, 14, 12, 6);
+    SPRITES.medkit = c;
+  }
+
+  // Ammo cell sprite
+  {
+    const c = createOffscreen(32, 32);
+    const g = c.getContext('2d');
+    g.fillStyle = '#374151';
+    g.fillRect(7, 7, 18, 20);
+    g.fillStyle = '#00f0ff';
+    g.fillRect(10, 10, 12, 14);
+    g.fillStyle = '#ffd700';
+    g.fillRect(7, 15, 18, 4);
+    SPRITES.ammo = c;
+  }
+
+  // Enemy plasma bolt
+  {
+    const c = createOffscreen(24, 24);
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(12, 12, 2, 12, 12, 11);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.4, '#39ff14');
+    grad.addColorStop(1, 'rgba(57,255,20,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 24, 24);
+    SPRITES.boltEnemy = c;
+  }
+}
+
+/* ============================================================================
+   4. LEVEL DATA (3 DISTINCT SECTORS WITH INCREASING MARTIAN WAVES)
+   ============================================================================ */
+const SECTORS = [
+  {
+    name: 'SECTOR 1: AREA 51 OUTPOST',
+    map: [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,0,2,2,0,0,3,0,0,1],
+      [1,0,0,3,0,0,0,0,0,0,0,0,3,0,0,1],
+      [1,0,0,3,0,0,1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,1,0,1,1,0,0,2,0,1],
+      [1,1,0,1,1,0,0,0,0,0,0,0,0,2,0,1],
+      [1,0,0,0,0,0,0,2,0,0,2,0,0,0,0,1],
+      [1,0,0,0,0,0,0,2,0,0,2,0,0,0,0,1],
+      [1,0,3,0,0,0,0,0,0,0,0,0,1,1,0,1],
+      [1,0,3,0,1,1,0,0,0,0,0,0,1,0,0,1],
+      [1,0,0,0,1,0,0,0,3,3,0,0,0,0,0,1],
+      [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ],
+    spawn: { x: 2.5, y: 2.5, angle: 0 },
+    enemies: [
+      { x: 10.5, y: 2.5, type: 'soldier' },
+      { x: 13.5, y: 4.5, type: 'soldier' },
+      { x: 8.5, y: 7.5, type: 'soldier' },
+      { x: 3.5, y: 11.5, type: 'soldier' },
+      { x: 13.5, y: 11.5, type: 'commander' }
+    ],
+    pickups: [
+      { x: 5.5, y: 7.5, kind: 'ammo' },
+      { x: 11.5, y: 7.5, kind: 'medkit' },
+      { x: 6.5, y: 11.5, kind: 'ammo' }
+    ]
+  },
+  {
+    name: 'SECTOR 2: MARTIAN SAUCER DECK',
+    map: [
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+      [2,0,0,0,0,2,0,0,0,0,2,0,0,0,0,2],
+      [2,0,3,0,0,0,0,0,0,0,0,0,0,3,0,2],
+      [2,0,0,0,0,2,0,2,2,0,2,0,0,0,0,2],
+      [2,2,0,2,2,2,0,0,0,0,2,2,2,0,2,2],
+      [2,0,0,0,0,0,0,3,3,0,0,0,0,0,0,2],
+      [2,0,2,0,0,0,0,0,0,0,0,0,0,2,0,2],
+      [2,0,2,0,0,0,0,0,0,0,0,0,0,2,0,2],
+      [2,0,0,0,0,2,0,3,3,0,2,0,0,0,0,2],
+      [2,2,0,2,2,2,0,0,0,0,2,2,2,0,2,2],
+      [2,0,0,0,0,0,0,2,2,0,0,0,0,0,0,2],
+      [2,0,3,0,0,0,0,0,0,0,0,0,0,3,0,2],
+      [2,0,0,0,0,2,0,0,0,0,2,0,0,0,0,2],
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+    ],
+    spawn: { x: 2.5, y: 1.5, angle: 0.4 },
+    enemies: [
+      { x: 7.5, y: 2.5, type: 'soldier' },
+      { x: 13.5, y: 1.5, type: 'soldier' },
+      { x: 4.5, y: 6.5, type: 'soldier' },
+      { x: 11.5, y: 6.5, type: 'commander' },
+      { x: 7.5, y: 11.5, type: 'soldier' },
+      { x: 13.5, y: 12.5, type: 'commander' }
+    ],
+    pickups: [
+      { x: 7.5, y: 6.5, kind: 'medkit' },
+      { x: 1.5, y: 7.5, kind: 'ammo' },
+      { x: 14.5, y: 7.5, kind: 'ammo' }
+    ]
+  },
+  {
+    name: 'SECTOR 3: RED PLANET CITADEL',
+    map: [
+      [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4],
+      [4,0,0,0,0,0,0,4,4,0,0,0,0,0,0,4],
+      [4,0,4,4,0,0,0,0,0,0,0,0,4,4,0,4],
+      [4,0,4,0,0,2,0,0,0,0,2,0,0,4,0,4],
+      [4,0,0,0,0,0,0,3,3,0,0,0,0,0,0,4],
+      [4,0,0,2,0,0,0,0,0,0,0,0,2,0,0,4],
+      [4,4,0,0,0,0,4,0,0,4,0,0,0,0,4,4],
+      [4,4,0,0,0,0,4,0,0,4,0,0,0,0,4,4],
+      [4,0,0,2,0,0,0,0,0,0,0,0,2,0,0,4],
+      [4,0,0,0,0,0,0,3,3,0,0,0,0,0,0,4],
+      [4,0,4,0,0,2,0,0,0,0,2,0,0,4,0,4],
+      [4,0,4,4,0,0,0,0,0,0,0,0,4,4,0,4],
+      [4,0,0,0,0,0,0,4,4,0,0,0,0,0,0,4],
+      [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]
+    ],
+    spawn: { x: 1.5, y: 1.5, angle: 0.2 },
+    enemies: [
+      { x: 14.5, y: 1.5, type: 'soldier' },
+      { x: 7.5, y: 3.5, type: 'commander' },
+      { x: 4.5, y: 6.5, type: 'soldier' },
+      { x: 11.5, y: 6.5, type: 'soldier' },
+      { x: 7.5, y: 7.5, type: 'commander' },
+      { x: 3.5, y: 12.5, type: 'soldier' },
+      { x: 14.5, y: 12.5, type: 'commander' }
+    ],
+    pickups: [
+      { x: 7.5, y: 5.5, kind: 'ammo' },
+      { x: 7.5, y: 8.5, kind: 'medkit' },
+      { x: 1.5, y: 12.5, kind: 'ammo' },
+      { x: 14.5, y: 6.5, kind: 'medkit' }
+    ]
+  }
+];
+
+/* ============================================================================
+   5. CORE GAME STATE & ENGINE
+   ============================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+const marineCanvas = document.getElementById('marineCanvas');
+const marineCtx = marineCanvas.getContext('2d');
+
+// Internal retro raycaster resolution for crisp 60FPS performance
+const VIEW_W = 480;
+const VIEW_H = 270;
+canvas.width = VIEW_W;
+canvas.height = VIEW_H;
+const zBuffer = new Float32Array(VIEW_W);
+
+let gameState = 'title'; // title | playing | paused | gameover | victory
+let currentSectorIdx = 0;
+let showRadar = true;
+let keys = {};
+
+const player = {
+  x: 2.5, y: 2.5, angle: 0,
+  hp: 100, armor: 50, ammo: 60,
+  score: 0, kills: 0,
+  weapon: 1, // 1 = Ray-Pistol, 2 = Sonic Dish Cannon
+  fireCooldown: 0,
+  recoil: 0,
+  muzzleFlash: 0,
+  sonicWave: 0,
+  bobPhase: 0,
+  damageFlash: 0,
+  pickupFlash: 0
+};
+
+let currentMap = [];
+let enemies = [];
+let pickups = [];
+let projectiles = [];
+let toastTimer = 0;
+
+function showToast(msg, duration = 2.4) {
+  const el = document.getElementById('hud-toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  toastTimer = duration;
+}
+
+function loadSector(idx, resetPlayerStats = false) {
+  currentSectorIdx = idx;
+  const sec = SECTORS[idx];
+  currentMap = sec.map.map(row => row.slice());
+  player.x = sec.spawn.x;
+  player.y = sec.spawn.y;
+  player.angle = sec.spawn.angle;
+  if (resetPlayerStats) {
+    player.hp = 100;
+    player.armor = 50;
+    player.ammo = 60;
+    player.score = 0;
+    player.kills = 0;
+    player.weapon = 1;
+  } else {
+    player.hp = Math.min(100, player.hp + 25);
+    player.ammo = Math.min(99, player.ammo + 20);
+  }
+  player.fireCooldown = 0;
+  player.recoil = 0;
+  player.muzzleFlash = 0;
+  player.sonicWave = 0;
+
+  enemies = sec.enemies.map(e => ({
+    x: e.x, y: e.y,
+    type: e.type,
+    hp: e.type === 'commander' ? 95 : 45,
+    maxHp: e.type === 'commander' ? 95 : 45,
+    alive: true,
+    state: 'walk1',
+    animTimer: Math.random() * 0.5,
+    hitTimer: 0,
+    attackTimer: 1.0 + Math.random() * 1.4,
+    alerted: false
+  }));
+
+  pickups = sec.pickups.map(p => ({ ...p, taken: false }));
+  projectiles = [];
+  updateHud();
+  showToast(sec.name, 2.8);
+}
+
+function isWall(x, y) {
+  const mx = Math.floor(x);
+  const my = Math.floor(y);
+  if (my < 0 || my >= currentMap.length || mx < 0 || mx >= currentMap[0].length) return true;
+  return currentMap[my][mx] > 0;
+}
+
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  const steps = Math.ceil(dist * 6);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (isWall(x1 + dx * t, y1 + dy * t)) return false;
+  }
+  return true;
+}
+
+function switchWeapon(num) {
+  player.weapon = num;
+  document.getElementById('wpnName').textContent =
+    num === 1 ? '1: ATOMIC RAY-PISTOL' : '2: SONIC DISH CANNON';
+  showToast(num === 1 ? 'ATOMIC RAY-PISTOL READY' : 'SONIC DISH CANNON (SLIM WHITMAN MODE!)', 1.5);
+}
+
+function fireWeapon() {
+  if (gameState !== 'playing' || player.fireCooldown > 0) return;
+
+  if (player.weapon === 1) {
+    if (player.ammo <= 0) {
+      showToast('OUT OF AMMO! SWITCH TO SONIC DISH OR FIND CELLS!', 1.5);
+      return;
+    }
+    player.ammo--;
+    player.fireCooldown = 0.22;
+    player.recoil = 1.0;
+    player.muzzleFlash = 0.11;
+    sfx.playRaygun();
+
+    // Hitscan check along player view center
+    let bestEnemy = null;
+    let bestDist = 14;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > bestDist) continue;
+      let ang = Math.atan2(dy, dx) - player.angle;
+      while (ang < -Math.PI) ang += Math.PI * 2;
+      while (ang > Math.PI) ang -= Math.PI * 2;
+      if (Math.abs(ang) < 0.14 && hasLineOfSight(player.x, player.y, e.x, e.y)) {
+        bestDist = dist;
+        bestEnemy = e;
+      }
+    }
+    if (bestEnemy) {
+      damageEnemy(bestEnemy, 26);
+    }
+  } else {
+    // Weapon 2: Sonic Dish Cannon (uses 2 ammo or works at low power if 0)
+    const cost = player.ammo >= 2 ? 2 : 0;
+    player.ammo -= cost;
+    player.fireCooldown = 0.48;
+    player.recoil = 1.25;
+    player.sonicWave = 0.32;
+    sfx.playSonicCannon();
+
+    // Cone AoE damage!
+    const dmg = cost > 0 ? 34 : 18;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 6.5) continue;
+      let ang = Math.atan2(dy, dx) - player.angle;
+      while (ang < -Math.PI) ang += Math.PI * 2;
+      while (ang > Math.PI) ang -= Math.PI * 2;
+      if (Math.abs(ang) < 0.45 && hasLineOfSight(player.x, player.y, e.x, e.y)) {
+        damageEnemy(e, dmg);
+      }
+    }
+  }
+  updateHud();
+}
+
+function damageEnemy(e, dmg) {
+  e.hp -= dmg;
+  e.hitTimer = 0.16;
+  e.alerted = true;
+  if (e.hp <= 0) {
+    e.alive = false;
+    e.state = 'dead';
+    player.kills++;
+    player.score += e.type === 'commander' ? 250 : 100;
+    sfx.playHelmetShatter();
+    showToast(e.type === 'commander' ? 'COMMANDER HELMET SHATTERED! +250' : 'ACK! MARTIAN SPLATTERED! +100', 1.4);
+
+    // Check sector clear
+    if (enemies.every(en => !en.alive)) {
+      setTimeout(() => {
+        if (gameState !== 'playing') return;
+        if (currentSectorIdx + 1 < SECTORS.length) {
+          loadSector(currentSectorIdx + 1, false);
+        } else {
+          endGame(true);
+        }
+      }, 1100);
+    }
+  }
+}
+
+function damagePlayer(amount) {
+  let dmg = amount;
+  if (player.armor > 0) {
+    const absorbed = Math.min(player.armor, Math.ceil(dmg * 0.5));
+    player.armor -= absorbed;
+    dmg -= absorbed;
+  }
+  player.hp = Math.max(0, player.hp - dmg);
+  player.damageFlash = 0.28;
+  sfx.playPlayerHit();
+  updateHud();
+  if (player.hp <= 0) {
+    endGame(false);
+  }
+}
+
+function endGame(victory) {
+  gameState = victory ? 'victory' : 'gameover';
+  if (document.pointerLockElement) document.exitPointerLock();
+  const ov = document.getElementById('overlay');
+  ov.classList.remove('hidden');
+  document.getElementById('overlayTitle').textContent = victory ? 'EARTH SAVED!' : 'YOU WERE DISINTEGRATED!';
+  document.getElementById('overlaySub').textContent = victory
+    ? `ALL 3 SECTORS CLEARED! FINAL SCORE: ${player.score} | MARTIANS SPLATTERED: ${player.kills}`
+    : `THE MARTIANS LAUGHED: "ACK! ACK!" — SCORE: ${player.score}`;
+  document.getElementById('btnStart').style.display = 'none';
+  document.getElementById('btnRestart').style.display = 'inline-block';
+}
+
+/* ============================================================================
+   6. UPDATE LOOP (MOVEMENT, AI, PROJECTILES, PICKUPS)
+   ============================================================================ */
+function update(dt) {
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) document.getElementById('hud-toast').style.opacity = '0';
+  }
+
+  if (gameState !== 'playing') return;
+
+  // Cooldowns & timers
+  if (player.fireCooldown > 0) player.fireCooldown -= dt;
+  if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 5.5);
+  if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt);
+  if (player.sonicWave > 0) player.sonicWave = Math.max(0, player.sonicWave - dt);
+  if (player.damageFlash > 0) player.damageFlash = Math.max(0, player.damageFlash - dt);
+  if (player.pickupFlash > 0) player.pickupFlash = Math.max(0, player.pickupFlash - dt);
+
+  // Turning
+  const turnSpeed = 2.4;
+  if (keys['ArrowLeft'] || keys['KeyQ']) player.angle -= turnSpeed * dt;
+  if (keys['ArrowRight'] || keys['KeyE']) player.angle += turnSpeed * dt;
+
+  // Movement
+  const moveSpeed = 3.6;
+  let moveX = 0, moveY = 0;
+  const cosA = Math.cos(player.angle);
+  const sinA = Math.sin(player.angle);
+
+  if (keys['KeyW'] || keys['ArrowUp']) { moveX += cosA; moveY += sinA; }
+  if (keys['KeyS'] || keys['ArrowDown']) { moveX -= cosA; moveY -= sinA; }
+  if (keys['KeyA']) { moveX += sinA; moveY -= cosA; }
+  if (keys['KeyD']) { moveX -= sinA; moveY += cosA; }
+
+  const mag = Math.hypot(moveX, moveY);
+  if (mag > 0.01) {
+    moveX = (moveX / mag) * moveSpeed * dt;
+    moveY = (moveY / mag) * moveSpeed * dt;
+    const pad = 0.24;
+    if (!isWall(player.x + moveX + Math.sign(moveX) * pad, player.y)) player.x += moveX;
+    if (!isWall(player.x, player.y + moveY + Math.sign(moveY) * pad)) player.y += moveY;
+    player.bobPhase += dt * 11;
+  }
+
+  if (keys['Space']) fireWeapon();
+
+  // Pickups
+  for (const p of pickups) {
+    if (p.taken) continue;
+    if (Math.hypot(p.x - player.x, p.y - player.y) < 0.65) {
+      if (p.kind === 'medkit' && player.hp < 100) {
+        p.taken = true;
+        player.hp = Math.min(100, player.hp + 30);
+        player.pickupFlash = 0.22;
+        sfx.playPickup();
+        showToast('+30 HEALTH MEDKIT', 1.2);
+        updateHud();
+      } else if (p.kind === 'ammo') {
+        p.taken = true;
+        player.ammo = Math.min(99, player.ammo + 20);
+        player.pickupFlash = 0.22;
+        sfx.playPickup();
+        showToast('+20 ATOMIC CELLS', 1.2);
+        updateHud();
+      }
+    }
+  }
+
+  // Enemy AI
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.hitTimer > 0) {
+      e.hitTimer -= dt;
+      e.state = 'hit';
+      continue;
+    }
+
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    const los = dist < 12 && hasLineOfSight(e.x, e.y, player.x, player.y);
+
+    if (los && !e.alerted) {
+      e.alerted = true;
+      sfx.playAckAck();
+    }
+
+    if (e.alerted) {
+      // Move toward player if not too close
+      if (dist > 2.2) {
+        const spd = (e.type === 'commander' ? 1.45 : 1.2) * dt;
+        const nx = (dx / dist) * spd;
+        const ny = (dy / dist) * spd;
+        if (!isWall(e.x + nx * 2.5, e.y)) e.x += nx;
+        if (!isWall(e.x, e.y + ny * 2.5)) e.y += ny;
+      }
+
+      e.animTimer += dt;
+      e.attackTimer -= dt;
+
+      if (e.attackTimer <= 0 && los) {
+        e.state = 'attack';
+        e.attackTimer = e.type === 'commander' ? 1.35 : 1.9;
+        // Fire glowing bolt toward player
+        const bSpd = e.type === 'commander' ? 5.6 : 4.6;
+        projectiles.push({
+          x: e.x, y: e.y,
+          vx: (dx / dist) * bSpd,
+          vy: (dy / dist) * bSpd,
+          dmg: e.type === 'commander' ? 14 : 9,
+          life: 3.0
+        });
+        if (Math.random() < 0.45) sfx.playAckAck();
+      } else if (e.attackTimer > 0.2) {
+        e.state = Math.floor(e.animTimer * 4) % 2 === 0 ? 'walk1' : 'walk2';
+      }
+    }
+  }
+
+  // Projectiles
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const b = projectiles[i];
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+    if (b.life <= 0 || isWall(b.x, b.y)) {
+      projectiles.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(b.x - player.x, b.y - player.y) < 0.38) {
+      damagePlayer(b.dmg);
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+/* ============================================================================
+   7. 2.5D DDA RAYCASTER RENDERER + SPRITES + VIEWMODEL + HUD PORTRAIT
+   ============================================================================ */
+function render3D() {
+  const halfH = VIEW_H / 2;
+
+  // Ceiling & Floor gradients
+  const ceilGrad = ctx.createLinearGradient(0, 0, 0, halfH);
+  ceilGrad.addColorStop(0, '#0a0612');
+  ceilGrad.addColorStop(1, '#1d1026');
+  ctx.fillStyle = ceilGrad;
+  ctx.fillRect(0, 0, VIEW_W, halfH);
+
+  const floorGrad = ctx.createLinearGradient(0, halfH, 0, VIEW_H);
+  floorGrad.addColorStop(0, '#17141c');
+  floorGrad.addColorStop(1, '#32292d');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, halfH, VIEW_W, halfH);
+
+  const fov = Math.PI / 3;
+  const dirX = Math.cos(player.angle);
+  const dirY = Math.sin(player.angle);
+  const planeX = -dirY * Math.tan(fov / 2);
+  const planeY = dirX * Math.tan(fov / 2);
+
+  // Raycast every screen column
+  for (let x = 0; x < VIEW_W; x++) {
+    const cameraX = (2 * x) / VIEW_W - 1;
+    const rayDirX = dirX + planeX * cameraX;
+    const rayDirY = dirY + planeY * cameraX;
+
+    let mapX = Math.floor(player.x);
+    let mapY = Math.floor(player.y);
+
+    const deltaDistX = rayDirX === 0 ? 1e30 : Math.abs(1 / rayDirX);
+    const deltaDistY = rayDirY === 0 ? 1e30 : Math.abs(1 / rayDirY);
+
+    let stepX, stepY, sideDistX, sideDistY;
+    if (rayDirX < 0) {
+      stepX = -1;
+      sideDistX = (player.x - mapX) * deltaDistX;
+    } else {
+      stepX = 1;
+      sideDistX = (mapX + 1.0 - player.x) * deltaDistX;
+    }
+    if (rayDirY < 0) {
+      stepY = -1;
+      sideDistY = (player.y - mapY) * deltaDistY;
+    } else {
+      stepY = 1;
+      sideDistY = (mapY + 1.0 - player.y) * deltaDistY;
+    }
+
+    let hit = 0, side = 0, guard = 0;
+    while (hit === 0 && guard++ < 48) {
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+      }
+      if (mapY >= 0 && mapY < currentMap.length && mapX >= 0 && mapX < currentMap[0].length) {
+        hit = currentMap[mapY][mapX];
+      } else {
+        hit = 1;
+      }
+    }
+
+    const perpWallDist = Math.max(0.08, side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY));
+    zBuffer[x] = perpWallDist;
+
+    const lineHeight = Math.floor(VIEW_H / perpWallDist);
+    const drawStart = Math.floor(-lineHeight / 2 + halfH);
+
+    let wallX = side === 0 ? player.y + perpWallDist * rayDirY : player.x + perpWallDist * rayDirX;
+    wallX -= Math.floor(wallX);
+    const texX = Math.floor(wallX * 64) & 63;
+
+    const tex = WALL_TEXTURES[hit] || WALL_TEXTURES[1];
+    ctx.drawImage(tex, texX, 0, 1, 64, x, drawStart, 1, lineHeight);
+
+    // Distance darkness + side shading + muzzle flash boost
+    let shade = Math.min(0.84, perpWallDist * 0.085 + (side === 1 ? 0.16 : 0));
+    if (player.muzzleFlash > 0) shade = Math.max(0, shade - 0.28);
+    if (shade > 0.02) {
+      ctx.fillStyle = `rgba(6, 2, 10, ${shade.toFixed(2)})`;
+      ctx.fillRect(x, drawStart, 1, lineHeight);
+    }
+  }
+
+  // Collect all sprites (enemies, pickups, projectiles) and sort far-to-near
+  const renderList = [];
+  for (const e of enemies) {
+    renderList.push({
+      x: e.x, y: e.y,
+      dist: Math.hypot(e.x - player.x, e.y - player.y),
+      img: (e.type === 'commander' ? SPRITES.commander : SPRITES.soldier)[e.state],
+      scale: e.type === 'commander' ? 1.08 : 0.96,
+      vShift: 0
+    });
+  }
+  for (const p of pickups) {
+    if (p.taken) continue;
+    renderList.push({
+      x: p.x, y: p.y,
+      dist: Math.hypot(p.x - player.x, p.y - player.y),
+      img: p.kind === 'medkit' ? SPRITES.medkit : SPRITES.ammo,
+      scale: 0.45,
+      vShift: 0.28
+    });
+  }
+  for (const b of projectiles) {
+    renderList.push({
+      x: b.x, y: b.y,
+      dist: Math.hypot(b.x - player.x, b.y - player.y),
+      img: SPRITES.boltEnemy,
+      scale: 0.35,
+      vShift: 0.02
+    });
+  }
+  renderList.sort((a, b) => b.dist - a.dist);
+
+  const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+  for (const sp of renderList) {
+    const sx = sp.x - player.x;
+    const sy = sp.y - player.y;
+    const transformX = invDet * (dirY * sx - dirX * sy);
+    const transformY = invDet * (-planeY * sx + planeX * sy);
+    if (transformY <= 0.12) continue;
+
+    const spriteScreenX = Math.floor((VIEW_W / 2) * (1 + transformX / transformY));
+    const spriteH = Math.abs(Math.floor((VIEW_H / transformY) * sp.scale));
+    const spriteW = Math.floor(spriteH * (sp.img.width / sp.img.height));
+    const drawStartY = Math.floor(-spriteH / 2 + halfH + (VIEW_H / transformY) * sp.vShift);
+    const drawStartX = Math.floor(spriteScreenX - spriteW / 2);
+
+    const startCol = Math.max(0, drawStartX);
+    const endCol = Math.min(VIEW_W - 1, drawStartX + spriteW);
+
+    for (let stripe = startCol; stripe < endCol; stripe++) {
+      if (transformY < zBuffer[stripe]) {
+        const texX = Math.floor(((stripe - drawStartX) * sp.img.width) / spriteW);
+        ctx.drawImage(sp.img, texX, 0, 1, sp.img.height, stripe, drawStartY, 1, spriteH);
+      }
+    }
+  }
+
+  // Sonic wave ring visual effect
+  if (player.sonicWave > 0) {
+    const prog = 1 - player.sonicWave / 0.32;
+    ctx.save();
+    ctx.strokeStyle = `rgba(0, 240, 255, ${(1 - prog) * 0.9})`;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(VIEW_W / 2, VIEW_H / 2, 20 + prog * 170, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 59, 154, ${(1 - prog) * 0.7})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(VIEW_W / 2, VIEW_H / 2, 10 + prog * 120, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // First-person weapon viewmodel
+  drawWeaponViewmodel();
+
+  // Screen damage / pickup flash
+  if (player.damageFlash > 0) {
+    ctx.fillStyle = `rgba(220, 20, 20, ${player.damageFlash * 1.4})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  } else if (player.pickupFlash > 0) {
+    ctx.fillStyle = `rgba(57, 255, 20, ${player.pickupFlash * 1.1})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+}
+
+function drawWeaponViewmodel() {
+  const bobX = Math.cos(player.bobPhase) * 6;
+  const bobY = Math.abs(Math.sin(player.bobPhase)) * 6 + player.recoil * 18;
+  const cx = VIEW_W / 2 + bobX;
+  const by = VIEW_H + 8 + bobY;
+
+  ctx.save();
+  if (player.weapon === 1) {
+    // Atomic Ray-Pistol
+    if (player.muzzleFlash > 0) {
+      const grad = ctx.createRadialGradient(cx, by - 95, 2, cx, by - 95, 36);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, '#39ff14');
+      grad.addColorStop(1, 'rgba(57,255,20,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, by - 95, 36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Barrel
+    ctx.fillStyle = '#8b95a5';
+    ctx.fillRect(cx - 10, by - 88, 20, 52);
+    ctx.fillStyle = '#39ff14';
+    ctx.fillRect(cx - 5, by - 84, 10, 12);
+    // Cooling rings
+    ctx.fillStyle = '#d1d5db';
+    ctx.fillRect(cx - 15, by - 72, 30, 5);
+    ctx.fillRect(cx - 15, by - 60, 30, 5);
+    // Grip
+    ctx.fillStyle = '#b81d24';
+    ctx.fillRect(cx - 14, by - 40, 28, 42);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(cx - 8, by - 36, 16, 36);
+  } else {
+    // Sonic Dish Cannon (Slim Whitman retro dish emitter)
+    ctx.fillStyle = '#4b5563';
+    ctx.fillRect(cx - 18, by - 46, 36, 48);
+    // Satellite dish
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.ellipse(cx, by - 64, 42, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Dish inner emitter
+    ctx.fillStyle = player.sonicWave > 0 ? '#ff3b9a' : '#00f0ff';
+    ctx.beginPath();
+    ctx.arc(cx, by - 64, 10, 0, Math.PI * 2);
+    ctx.fill();
+    // Emitter spike
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, by - 64);
+    ctx.lineTo(cx, by - 92);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function renderMinimap() {
+  miniCanvas.style.display = showRadar ? 'block' : 'none';
+  if (!showRadar) return;
+
+  const w = miniCanvas.width;
+  const h = miniCanvas.height;
+  miniCtx.clearRect(0, 0, w, h);
+
+  const rows = currentMap.length;
+  const cols = currentMap[0].length;
+  const cw = w / cols;
+  const ch = h / rows;
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (currentMap[y][x] > 0) {
+        miniCtx.fillStyle = currentMap[y][x] === 4 ? '#8c3222' : '#264d2b';
+        miniCtx.fillRect(x * cw, y * ch, cw - 0.5, ch - 0.5);
+      }
+    }
+  }
+
+  // Pickups
+  for (const p of pickups) {
+    if (p.taken) continue;
+    miniCtx.fillStyle = p.kind === 'medkit' ? '#ff4444' : '#00f0ff';
+    miniCtx.fillRect(p.x * cw - 2, p.y * ch - 2, 4, 4);
+  }
+
+  // Enemies
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    miniCtx.fillStyle = e.type === 'commander' ? '#ff3b9a' : '#39ff14';
+    miniCtx.beginPath();
+    miniCtx.arc(e.x * cw, e.y * ch, 2.8, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+
+  // Player & FOV cone
+  const px = player.x * cw;
+  const py = player.y * ch;
+  miniCtx.fillStyle = 'rgba(255, 215, 0, 0.25)';
+  miniCtx.beginPath();
+  miniCtx.moveTo(px, py);
+  miniCtx.arc(px, py, 20, player.angle - 0.52, player.angle + 0.52);
+  miniCtx.closePath();
+  miniCtx.fill();
+
+  miniCtx.fillStyle = '#ffd700';
+  miniCtx.beginPath();
+  miniCtx.arc(px, py, 3, 0, Math.PI * 2);
+  miniCtx.fill();
+}
+
+function renderMarinePortrait(timeSec) {
+  const g = marineCtx;
+  g.clearRect(0, 0, 32, 32);
+
+  // Background
+  g.fillStyle = '#181c24';
+  g.fillRect(0, 0, 32, 32);
+
+  // Helmet / hair
+  g.fillStyle = '#4a3525';
+  g.fillRect(7, 4, 18, 7);
+  // Face
+  g.fillStyle = player.hp < 35 ? '#d9a08c' : '#f2c19e';
+  g.fillRect(8, 9, 16, 16);
+  // Neck & armor collar
+  g.fillStyle = '#2d5a34';
+  g.fillRect(5, 25, 22, 7);
+
+  // Bruise if low health
+  if (player.hp < 50) {
+    g.fillStyle = '#a82020';
+    g.fillRect(19, 17, 3, 3);
+  }
+
+  // Eyes looking left/right
+  const look = Math.round(Math.sin(timeSec * 1.4));
+  g.fillStyle = '#ffffff';
+  g.fillRect(10, 14, 4, 3);
+  g.fillRect(18, 14, 4, 3);
+  g.fillStyle = '#111111';
+  g.fillRect(11 + look, 15, 2, 2);
+  g.fillRect(19 + look, 15, 2, 2);
+
+  // Mouth (grin when shooting, grimace at low HP)
+  if (player.muzzleFlash > 0 || player.sonicWave > 0) {
+    g.fillStyle = '#ffffff';
+    g.fillRect(11, 20, 10, 3);
+  } else if (player.hp < 35) {
+    g.fillStyle = '#5c1414';
+    g.fillRect(12, 21, 8, 2);
+  } else {
+    g.fillStyle = '#6b3e2e';
+    g.fillRect(13, 21, 6, 1);
+  }
+}
+
+function updateHud() {
+  document.getElementById('hudAmmo').textContent = player.ammo;
+  document.getElementById('hudHealth').textContent = `${player.hp}%`;
+  document.getElementById('hudArmor').textContent = `${player.armor}%`;
+  document.getElementById('hudSector').textContent = `${currentSectorIdx + 1} / ${SECTORS.length}`;
+  document.getElementById('hudScore').textContent = player.score;
+  document.getElementById('hudKills').textContent = `KILLS: ${player.kills}`;
+}
+
+/* ============================================================================
+   8. INPUTS, POINTER LOCK, TOUCH CONTROLS & SAVE HTML
+   ============================================================================ */
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Digit1') switchWeapon(1);
+  if (e.code === 'Digit2') switchWeapon(2);
+  if (e.code === 'KeyM') {
+    showRadar = !showRadar;
+    document.getElementById('btnRadar').classList.toggle('active', showRadar);
+  }
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (gameState === 'playing') pauseGame();
+    else if (gameState === 'paused') resumeGame();
+  }
+});
+
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+canvas.addEventListener('click', () => {
+  if (gameState === 'playing') {
+    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+      canvas.requestPointerLock();
+    }
+    fireWeapon();
+  }
+});
+
+window.addEventListener('mousemove', e => {
+  if (gameState === 'playing' && document.pointerLockElement === canvas) {
+    player.angle += e.movementX * 0.0032;
+  }
+});
+
+function startGame() {
+  sfx.init();
+  document.getElementById('overlay').classList.add('hidden');
+  loadSector(0, true);
+  gameState = 'playing';
+}
+
+function pauseGame() {
+  gameState = 'paused';
+  if (document.pointerLockElement) document.exitPointerLock();
+  const ov = document.getElementById('overlay');
+  ov.classList.remove('hidden');
+  document.getElementById('overlayTitle').textContent = 'PAUSED';
+  document.getElementById('overlaySub').textContent = 'THE MARTIANS ARE WAITING...';
+  document.getElementById('btnStart').textContent = '▶ RESUME';
+  document.getElementById('btnStart').style.display = 'inline-block';
+  document.getElementById('btnRestart').style.display = 'inline-block';
+}
+
+function resumeGame() {
+  document.getElementById('overlay').classList.add('hidden');
+  gameState = 'playing';
+}
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (gameState === 'paused') resumeGame();
+  else startGame();
+});
+
+document.getElementById('btnRestart').addEventListener('click', startGame);
+
+document.getElementById('btnPause').addEventListener('click', () => {
+  if (gameState === 'playing') pauseGame();
+  else if (gameState === 'paused') resumeGame();
+});
+
+document.getElementById('btnRadar').addEventListener('click', () => {
+  showRadar = !showRadar;
+  document.getElementById('btnRadar').classList.toggle('active', showRadar);
+});
+
+document.getElementById('btnMute').addEventListener('click', e => {
+  sfx.muted = !sfx.muted;
+  e.target.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound';
+});
+
+const touchEl = document.getElementById('touch-controls');
+function toggleTouchUI(force) {
+  const show = typeof force === 'boolean' ? force : !touchEl.classList.contains('visible');
+  touchEl.classList.toggle('visible', show);
+  document.getElementById('btnTouch').classList.toggle('active', show);
+}
+document.getElementById('btnTouch').addEventListener('click', () => toggleTouchUI());
+
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  toggleTouchUI(true);
+}
+
+document.querySelectorAll('.t-btn[data-key]').forEach(btn => {
+  const code = btn.dataset.key;
+  const press = e => { e.preventDefault(); keys[code] = true; btn.classList.add('pressed'); };
+  const release = e => { e.preventDefault(); keys[code] = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('touchstart', press, { passive: false });
+  btn.addEventListener('touchend', release, { passive: false });
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+});
+
+const touchFire = document.getElementById('touchFire');
+touchFire.addEventListener('touchstart', e => { e.preventDefault(); fireWeapon(); }, { passive: false });
+touchFire.addEventListener('mousedown', e => { e.preventDefault(); fireWeapon(); });
+
+document.getElementById('touchWeapon').addEventListener('click', () => {
+  switchWeapon(player.weapon === 1 ? 2 : 1);
+});
+
+// Download self-contained HTML PWA
+function saveStandaloneHtml() {
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mars-attacks-doom-pwa.html';
+  a.click();
+}
+document.getElementById('btnSaveHtml').addEventListener('click', saveStandaloneHtml);
+document.getElementById('btnSaveHtmlModal').addEventListener('click', saveStandaloneHtml);
+
+/* ============================================================================
+   9. MAIN LOOP BOOTSTRAP
+   ============================================================================ */
+let lastTime = performance.now();
+
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  render3D();
+  renderMinimap();
+  renderMarinePortrait(now * 0.001);
+
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+  generateWallTextures();
+  generateAllSprites();
+  loadSector(0, true);
+  document.getElementById('btnRadar').classList.add('active');
+  requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>

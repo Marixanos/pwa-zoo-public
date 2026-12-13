@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#031320" />
+  <meta name="description" content="A.K. Dewdney's Wa-Tor predator-prey ocean simulation — self-contained PWA with procedural tropical reef fish and frightening apex sharks." />
+  <title>Wa-Tor Abyss — Predator-Prey Ocean Simulation</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & DEEP-SEA GLASSMORPHIC THEME
+       ========================================================================= */
+    :root {
+      --bg-abyss: #020b14;
+      --bg-surface: rgba(5, 22, 38, 0.72);
+      --bg-surface-strong: rgba(4, 18, 32, 0.88);
+      --border-glass: rgba(110, 210, 255, 0.18);
+      --border-glass-hover: rgba(110, 210, 255, 0.38);
+      --text-primary: #eaf7ff;
+      --text-secondary: #8fb8d1;
+      --text-muted: #5c859e;
+      --accent-fish: #2ce6c8;
+      --accent-fish-glow: rgba(44, 230, 200, 0.35);
+      --accent-shark: #ff4757;
+      --accent-shark-glow: rgba(255, 71, 87, 0.35);
+      --accent-gold: #ffbe3b;
+      --accent-blue: #38bdf8;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-glass: 0 12px 36px rgba(0, 5, 12, 0.55);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-abyss);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       FULLSCREEN OCEAN CANVAS
+       ========================================================================= */
+    #ocean-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 0%, #0a3c59 0%, #041d31 45%, #020b14 100%);
+    }
+
+    #ocean-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* =========================================================================
+       FLOATING TOP TELEMETRY & QUICK CONTROLS BAR
+       ========================================================================= */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .glass-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      box-shadow: var(--shadow-glass);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .telemetry-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+
+    .stat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .stat-dot.chronon { background: var(--accent-blue); box-shadow: 0 0 8px var(--accent-blue); }
+    .stat-dot.fish { background: var(--accent-fish); box-shadow: 0 0 8px var(--accent-fish); }
+    .stat-dot.shark { background: var(--accent-shark); box-shadow: 0 0 8px var(--accent-shark); }
+    .stat-dot.eaten { background: var(--accent-gold); box-shadow: 0 0 8px var(--accent-gold); }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.9rem;
+      min-width: 28px;
+    }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* =========================================================================
+       BUTTONS & INTERACTIVE CONTROLS
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-glass);
+      background: rgba(12, 42, 68, 0.72);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(20, 62, 98, 0.88);
+      border-color: var(--border-glass-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-icon {
+      padding: 8px;
+      border-radius: 999px;
+      width: 36px;
+      height: 36px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .btn-active {
+      background: rgba(44, 230, 200, 0.22);
+      border-color: var(--accent-fish);
+      color: #a7ffef;
+      box-shadow: 0 0 12px var(--accent-fish-glow);
+    }
+
+    .btn-active-shark {
+      background: rgba(255, 71, 87, 0.24);
+      border-color: var(--accent-shark);
+      color: #ffb3ba;
+      box-shadow: 0 0 12px var(--accent-shark-glow);
+    }
+
+    /* =========================================================================
+       COLLAPSIBLE SIDEBAR / DRAWER HUD
+       ========================================================================= */
+    .hud-drawer {
+      position: fixed;
+      top: 72px;
+      right: 12px;
+      bottom: 12px;
+      width: 340px;
+      max-width: calc(100vw - 24px);
+      z-index: 25;
+      background: var(--bg-surface-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .hud-drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-glass);
+      background: rgba(8, 28, 48, 0.6);
+    }
+
+    .drawer-header h2 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(110, 210, 255, 0.25) transparent;
+    }
+
+    .section-card {
+      background: rgba(8, 28, 46, 0.55);
+      border: 1px solid rgba(110, 210, 255, 0.12);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Chart Container */
+    .chart-wrap {
+      width: 100%;
+      height: 112px;
+      background: rgba(2, 11, 20, 0.75);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(110, 210, 255, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+
+    #chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Sliders */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+    }
+
+    .control-header label {
+      color: var(--text-secondary);
+    }
+
+    .control-header span {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(110, 210, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+    }
+
+    /* Presets & Brush Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .select-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-glass);
+      background: rgba(4, 18, 32, 0.85);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    /* Toggles */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      padding: 2px 0;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-switch {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(110, 210, 255, 0.18);
+      transition: 0.2s;
+      border-radius: 999px;
+      border: 1px solid var(--border-glass);
+    }
+
+    .slider-switch:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #eaf7ff;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider-switch {
+      background-color: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    input:checked + .slider-switch:before {
+      transform: translateX(18px);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(4, 22, 38, 0.92);
+      border: 1px solid var(--accent-blue);
+      color: var(--text-primary);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .top-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .brand-badge {
+        display: none;
+      }
+      .telemetry-group {
+        gap: 10px;
+      }
+      .stat-label {
+        display: none;
+      }
+      .hud-drawer {
+        top: 66px;
+        width: calc(100vw - 24px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen Interactive Ocean Canvas -->
+  <div id="ocean-container">
+    <canvas id="ocean-canvas" aria-label="Wa-Tor Ocean Simulation"></canvas>
+  </div>
+
+  <!-- Floating Top Telemetry & Quick Controls -->
+  <header class="top-bar">
+    <div class="glass-pill">
+      <div class="brand-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12c3-5 8-7 13-5 3 1 5 3 7 5-2 2-4 4-7 5-5 2-10 0-13-5z"/>
+          <circle cx="16" cy="11" r="1.2" fill="#38bdf8"/>
+        </svg>
+        <span>WA-TOR ABYSS</span>
+        <span class="brand-badge">1984 Dewdney</span>
+      </div>
+      <div class="telemetry-group">
+        <div class="stat-item" title="Chronons elapsed">
+          <span class="stat-dot chronon"></span>
+          <span class="stat-label">Chronon</span>
+          <span class="stat-value" id="stat-chronon">0</span>
+        </div>
+        <div class="stat-item" title="Living Fish">
+          <span class="stat-dot fish"></span>
+          <span class="stat-label">Fish</span>
+          <span class="stat-value" id="stat-fish" style="color: var(--accent-fish);">0</span>
+        </div>
+        <div class="stat-item" title="Living Sharks">
+          <span class="stat-dot shark"></span>
+          <span class="stat-label">Sharks</span>
+          <span class="stat-value" id="stat-shark" style="color: var(--accent-shark);">0</span>
+        </div>
+        <div class="stat-item" title="Total Fish Eaten">
+          <span class="stat-dot eaten"></span>
+          <span class="stat-label">Eaten</span>
+          <span class="stat-value" id="stat-eaten" style="color: var(--accent-gold);">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-pill quick-actions">
+      <button class="btn btn-primary btn-icon" id="btn-play-pause" title="Play / Pause (Space)">
+        <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-step" title="Step +1 Chronon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-reset-quick" title="Reset Ocean">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-sound" title="Toggle Underwater Audio">
+        <svg id="icon-muted" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="icon-sound" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2ce6c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <button class="btn" id="btn-toggle-hud" title="Toggle Controls Drawer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Controls</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Glassmorphic Control & Analytics Drawer -->
+  <aside class="hud-drawer" id="hud-drawer">
+    <div class="drawer-header">
+      <h2>Ecosystem Lab</h2>
+      <button class="btn btn-icon" id="btn-close-hud" title="Collapse Panel" style="width:30px;height:30px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Live Lotka-Volterra Population Chart -->
+      <section class="section-card">
+        <div class="section-title">
+          <span>Lotka-Volterra Population</span>
+          <span style="font-size:0.68rem;color:var(--text-muted);">Live Wave</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-canvas"></canvas>
+        </div>
+      </section>
+
+      <!-- Interactive Ocean Brush -->
+      <section class="section-card">
+        <div class="section-title">
+          <span>Interactive Ocean Brush</span>
+          <span style="font-size:0.68rem;color:var(--text-muted);">Click / Drag</span>
+        </div>
+        <div class="grid-3">
+          <button class="btn btn-active" id="brush-fish">Fish</button>
+          <button class="btn" id="brush-shark">Shark</button>
+          <button class="btn" id="brush-erase">Erase</button>
+        </div>
+        <select class="select-input" id="brush-species" aria-label="Select Species">
+          <option value="random">Random Tropical Reef Fish</option>
+          <option value="mandarin">Mandarin Dragonet (Cyan & Orange)</option>
+          <option value="emperor">Emperor Angelfish (Royal Blue & Gold)</option>
+          <option value="clown">Clownfish (Tangerine & Pearl)</option>
+          <option value="moorish">Moorish Idol (Black, White & Canary)</option>
+          <option value="tang">Regal Blue Tang (Cobalt & Sunlit Tail)</option>
+          <option value="betta">Iridescent Betta (Magenta-Gold Veil)</option>
+        </select>
+      </section>
+
+      <!-- Ecosystem Presets -->
+      <section class="section-card">
+        <div class="section-title"><span>Ecosystem Presets</span></div>
+        <div class="grid-2">
+          <button class="btn" data-preset="classic">Classic Balance</button>
+          <button class="btn" data-preset="paradise">Coral Paradise</button>
+          <button class="btn" data-preset="frenzy">Shark Frenzy</button>
+          <button class="btn" data-preset="abyssal">Abyssal Survival</button>
+        </div>
+      </section>
+
+      <!-- Simulation Parameters -->
+      <section class="section-card">
+        <div class="section-title"><span>Dewdney Parameters</span></div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-speed">Speed (Chronons / sec)</label>
+            <span id="val-speed">2.5</span>
+          </div>
+          <input type="range" id="slider-speed" min="0.5" max="10" step="0.5" value="2.5" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-fbreed">Fish Breed (fbreed)</label>
+            <span id="val-fbreed">3</span>
+          </div>
+          <input type="range" id="slider-fbreed" min="1" max="15" step="1" value="3" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-sbreed">Shark Breed (sbreed)</label>
+            <span id="val-sbreed">9</span>
+          </div>
+          <input type="range" id="slider-sbreed" min="2" max="25" step="1" value="9" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-starve">Shark Starve (starve)</label>
+            <span id="val-starve">4</span>
+          </div>
+          <input type="range" id="slider-starve" min="1" max="15" step="1" value="4" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-density">Grid Size (Cols)</label>
+            <span id="val-density">32</span>
+          </div>
+          <input type="range" id="slider-density" min="18" max="48" step="2" value="32" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-init-fish">Initial Fish %</label>
+            <span id="val-init-fish">26%</span>
+          </div>
+          <input type="range" id="slider-init-fish" min="5" max="60" step="1" value="26" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="slider-init-shark">Initial Sharks %</label>
+            <span id="val-init-shark">5%</span>
+          </div>
+          <input type="range" id="slider-init-shark" min="1" max="25" step="1" value="5" />
+        </div>
+      </section>
+
+      <!-- Rules & PWA Packaging -->
+      <section class="section-card">
+        <div class="section-title"><span>Rules & Packaging</span></div>
+
+        <div class="toggle-row">
+          <span>8-Way Movement (Moore)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-moore" />
+            <span class="slider-switch"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>Auto-Rescue Extinction</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-rescue" />
+            <span class="slider-switch"></span>
+          </label>
+        </div>
+
+        <div class="grid-2" style="margin-top: 4px;">
+          <button class="btn btn-primary" id="btn-reset">Reset World</button>
+          <button class="btn" id="btn-save-pwa">Save PWA</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Toast Message Box (Replaces alert/confirm) -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. PWA MANIFEST & INLINE SERVICE WORKER REGISTRATION
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs>
+              <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0b4668"/>
+                <stop offset="100%" stop-color="#020b14"/>
+              </linearGradient>
+            </defs>
+            <rect width="512" height="512" rx="110" fill="url(#bg)"/>
+            <path d="M90 290 C170 200, 320 190, 420 265 C340 315, 190 335, 90 290 Z" fill="#2c3a47"/>
+            <path d="M235 210 L275 130 L300 212 Z" fill="#1e272e"/>
+            <circle cx="360" cy="255" r="10" fill="#ff4757"/>
+            <path d="M130 140 C170 110, 220 115, 250 145 C220 175, 170 180, 130 140 Z" fill="#2ce6c8"/>
+            <circle cx="220" cy="140" r="6" fill="#020b14"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+
+          const manifest = {
+            name: "Wa-Tor Abyss — Predator-Prey Ocean Simulation",
+            short_name: "Wa-Tor Abyss",
+            description: "Self-contained A.K. Dewdney Wa-Tor ocean simulation with tropical reef fish and apex sharks.",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#020b14",
+            theme_color: "#031320",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+
+          const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+          const manifestLink = document.createElement("link");
+          manifestLink.rel = "manifest";
+          manifestLink.href = URL.createObjectURL(manifestBlob);
+          document.head.appendChild(manifestLink);
+
+          if ("serviceWorker" in navigator) {
+            const swCode = `
+              const CACHE_NAME = 'wator-abyss-v1';
+              self.addEventListener('install', (e) => self.skipWaiting());
+              self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+              self.addEventListener('fetch', (e) => {
+                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: "application/javascript" });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+          }
+        } catch (err) {
+          // Gracefully ignore in restricted sandboxed previews
+        }
+      }
+
+      /* =========================================================================
+         2. WEB AUDIO SYNTHESIZER (UNDERWATER AMBIENCE & SHARK CRUNCH)
+         ========================================================================= */
+      class OceanAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.ambienceGain = null;
+          this.lastBiteTime = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            try {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioCtx();
+              this._setupAmbience();
+            } catch (e) {
+              return false;
+            }
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+          this.enabled = !this.enabled;
+          if (this.ambienceGain) {
+            const now = this.ctx.currentTime;
+            this.ambienceGain.gain.cancelScheduledValues(now);
+            this.ambienceGain.gain.setTargetAtTime(this.enabled ? 0.06 : 0.0, now, 0.25);
+          }
+          return this.enabled;
+        }
+
+        _setupAmbience() {
+          const bufferSize = this.ctx.sampleRate * 2;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+          let lastOut = 0.0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            output[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = output[i];
+            output[i] *= 3.2;
+          }
+
+          const whiteNoise = this.ctx.createBufferSource();
+          whiteNoise.buffer = noiseBuffer;
+          whiteNoise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 180;
+
+          this.ambienceGain = this.ctx.createGain();
+          this.ambienceGain.gain.value = 0.0;
+
+          whiteNoise.connect(filter);
+          filter.connect(this.ambienceGain);
+          this.ambienceGain.connect(this.ctx.destination);
+          whiteNoise.start(0);
+        }
+
+        playSharkBite() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastBiteTime < 0.14) return;
+          this.lastBiteTime = now;
+
+          // Low menacing thump/crunch
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(360, now);
+          filter.frequency.exponentialRampToValueAtTime(80, now + 0.14);
+
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+      }
+
+      const audio = new OceanAudio();
+
+      /* =========================================================================
+         3. SIMULATION STATE & SPECIES DEFINITIONS
+         ========================================================================= */
+      const FISH_SPECIES = ["mandarin", "emperor", "clown", "moorish", "tang", "betta"];
+      const SHARK_VARIANTS = ["greatwhite", "tiger", "hammerhead"];
+
+      const DIRS_4 = [
+        [0, -1], [1, 0], [0, 1], [-1, 0]
+      ];
+      const DIRS_8 = [
+        [0, -1], [1, -1], [1, 0], [1, 1],
+        [0, 1], [-1, 1], [-1, 0], [-1, -1]
+      ];
+
+      const PRESETS = {
+        classic: { fbreed: 3, sbreed: 9, starve: 4, initFish: 26, initShark: 5, speed: 2.5, moore: false },
+        paradise: { fbreed: 2, sbreed: 12, starve: 3, initFish: 42, initShark: 3, speed: 2.0, moore: false },
+        frenzy: { fbreed: 2, sbreed: 6, starve: 5, initFish: 35, initShark: 12, speed: 4.0, moore: true },
+        abyssal: { fbreed: 5, sbreed: 11, starve: 6, initFish: 18, initShark: 4, speed: 3.0, moore: false }
+      };
+
+      const config = {
+        cols: 32,
+        rows: 20,
+        fbreed: 3,
+        sbreed: 9,
+        starve: 4,
+        initFishPct: 26,
+        initSharkPct: 5,
+        speed: 2.5, // chronons per second
+        useMoore: false,
+        autoRescue: false
+      };
+
+      let grid = [];
+      let chronon = 0;
+      let fishCount = 0;
+      let sharkCount = 0;
+      let totalEaten = 0;
+      let running = true;
+      let chrononAccumulator = 0;
+      let interpT = 1; // 0..1 smooth sub-chronon interpolation
+      let history = []; // { fish, shark }
+      const MAX_HISTORY = 180;
+
+      // Ambient particles & feeding frenzy bursts
+      let bubbles = [];
+      let plankton = [];
+      let particles = [];
+
+      // Brush state
+      let brushMode = "fish"; // "fish" | "shark" | "erase"
+      let brushSpecies = "random";
+      let isPointerDown = false;
+
+      // DOM elements
+      const oceanCanvas = document.getElementById("ocean-canvas");
+      const ctx = oceanCanvas.getContext("2d");
+      const chartCanvas = document.getElementById("chart-canvas");
+      const chartCtx = chartCanvas.getContext("2d");
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let cellW = 32;
+      let cellH = 32;
+
+      /* =========================================================================
+         4. CREATURE FACTORY & GRID MANAGEMENT
+         ========================================================================= */
+      let nextEntityId = 1;
+
+      function createFish(x, y, species = null) {
+        const sp = species && FISH_SPECIES.includes(species)
+          ? species
+          : FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+        return {
+          id: nextEntityId++,
+          type: "fish",
+          species: sp,
+          x, y,
+          prevX: x, prevY: y,
+          angle: Math.random() * Math.PI * 2,
+          targetAngle: Math.random() * Math.PI * 2,
+          breedTimer: Math.floor(Math.random() * config.fbreed),
+          movedChronon: chronon,
+          phase: Math.random() * Math.PI * 2,
+          scale: 0.88 + Math.random() * 0.22
+        };
+      }
+
+      function createShark(x, y, variant = null) {
+        const v = variant && SHARK_VARIANTS.includes(variant)
+          ? variant
+          : SHARK_VARIANTS[Math.floor(Math.random() * SHARK_VARIANTS.length)];
+        return {
+          id: nextEntityId++,
+          type: "shark",
+          variant: v,
+          x, y,
+          prevX: x, prevY: y,
+          angle: Math.random() * Math.PI * 2,
+          targetAngle: Math.random() * Math.PI * 2,
+          breedTimer: Math.floor(Math.random() * config.sbreed),
+          starveTimer: 0,
+          movedChronon: chronon,
+          phase: Math.random() * Math.PI * 2,
+          jawOpen: 0, // 0..1 snapping jaw animation
+          lunge: 0,   // 0..1 lunging thrust animation
+          scale: 0.94 + Math.random() * 0.16
+        };
+      }
+
+      function computeGridDimensions() {
+        const aspect = viewW / Math.max(1, viewH);
+        config.rows = Math.max(12, Math.round(config.cols / Math.max(0.65, aspect)));
+        cellW = viewW / config.cols;
+        cellH = viewH / config.rows;
+      }
+
+      function initWorld() {
+        computeGridDimensions();
+        grid = new Array(config.cols * config.rows).fill(null);
+        chronon = 0;
+        totalEaten = 0;
+        chrononAccumulator = 0;
+        interpT = 1;
+        history = [];
+        particles = [];
+
+        const totalCells = config.cols * config.rows;
+        const indices = Array.from({ length: totalCells }, (_, i) => i);
+        // Fisher-Yates shuffle
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+
+        const targetFish = Math.floor(totalCells * (config.initFishPct / 100));
+        const targetSharks = Math.floor(totalCells * (config.initSharkPct / 100));
+
+        let idx = 0;
+        for (let i = 0; i < targetFish && idx < totalCells; i++, idx++) {
+          const cellIdx = indices[idx];
+          const x = cellIdx % config.cols;
+          const y = Math.floor(cellIdx / config.cols);
+          grid[cellIdx] = createFish(x, y);
+        }
+        for (let i = 0; i < targetSharks && idx < totalCells; i++, idx++) {
+          const cellIdx = indices[idx];
+          const x = cellIdx % config.cols;
+          const y = Math.floor(cellIdx / config.cols);
+          grid[cellIdx] = createShark(x, y);
+        }
+
+        recountPopulations();
+        recordHistory();
+        updateTelemetryUI();
+        drawChart();
+      }
+
+      function initAmbience() {
+        bubbles = [];
+        plankton = [];
+        for (let i = 0; i < 36; i++) {
+          bubbles.push({
+            x: Math.random() * viewW,
+            y: Math.random() * viewH,
+            r: 1.5 + Math.random() * 4,
+            speed: 14 + Math.random() * 26,
+            wobble: Math.random() * Math.PI * 2
+          });
+        }
+        for (let i = 0; i < 65; i++) {
+          plankton.push({
+            x: Math.random() * viewW,
+            y: Math.random() * viewH,
+            r: 0.8 + Math.random() * 1.6,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 6,
+            alpha: 0.15 + Math.random() * 0.35
+          });
+        }
+      }
+
+      function idxOf(x, y) {
+        return y * config.cols + x;
+      }
+
+      function wrapX(x) {
+        return (x + config.cols) % config.cols;
+      }
+
+      function wrapY(y) {
+        return (y + config.rows) % config.rows;
+      }
+
+      function recountPopulations() {
+        let f = 0, s = 0;
+        for (let i = 0; i < grid.length; i++) {
+          const c = grid[i];
+          if (!c) continue;
+          if (c.type === "fish") f++;
+          else s++;
+        }
+        fishCount = f;
+        sharkCount = s;
+      }
+
+      function recordHistory() {
+        history.push({ fish: fishCount, shark: sharkCount });
+        if (history.length > MAX_HISTORY) history.shift();
+      }
+
+      /* =========================================================================
+         5. AUTHENTIC A.K. DEWDNEY WA-TOR CHRONON ENGINE
+         ========================================================================= */
+      function spawnFeedingBurst(gridX, gridY) {
+        const px = (gridX + 0.5) * cellW;
+        const py = (gridY + 0.5) * cellH;
+        // Crimson blood mist + agitated micro-bubbles
+        for (let i = 0; i < 16; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 25 + Math.random() * 85;
+          const isBubble = i > 10;
+          particles.push({
+            x: px,
+            y: py,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (isBubble ? 25 : 0),
+            r: isBubble ? (1.8 + Math.random() * 2.8) : (2.5 + Math.random() * 5.5),
+            life: 1.0,
+            decay: isBubble ? (0.9 + Math.random() * 0.6) : (1.3 + Math.random() * 0.9),
+            color: isBubble ? "rgba(200, 245, 255, 0.7)" : "rgba(220, 20, 48, 0.72)",
+            isBubble
+          });
+        }
+      }
+
+      function stepChronon() {
+        chronon++;
+        const dirs = config.useMoore ? DIRS_8 : DIRS_4;
+        const total = grid.length;
+
+        // Lock previous positions for smooth sub-chronon interpolation
+        for (let i = 0; i < total; i++) {
+          const c = grid[i];
+          if (c) {
+            c.prevX = c.x;
+            c.prevY = c.y;
+          }
+        }
+
+        // Fisher-Yates randomized update order (eliminates directional scan bias)
+        const order = new Array(total);
+        for (let i = 0; i < total; i++) order[i] = i;
+        for (let i = total - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+
+        let biteOccurred = false;
+
+        for (let k = 0; k < total; k++) {
+          const cellIdx = order[k];
+          const creature = grid[cellIdx];
+          if (!creature || creature.movedChronon === chronon) continue;
+
+          creature.movedChronon = chronon;
+          const cx = creature.x;
+          const cy = creature.y;
+
+          if (creature.type === "fish") {
+            // --- FISH RULES ---
+            const emptyNeighbors = [];
+            for (let d = 0; d < dirs.length; d++) {
+              const nx = wrapX(cx + dirs[d][0]);
+              const ny = wrapY(cy + dirs[d][1]);
+              if (!grid[idxOf(nx, ny)]) {
+                emptyNeighbors.push({ x: nx, y: ny, dx: dirs[d][0], dy: dirs[d][1] });
+              }
+            }
+
+            creature.breedTimer++;
+
+            if (emptyNeighbors.length > 0) {
+              const target = emptyNeighbors[Math.floor(Math.random() * emptyNeighbors.length)];
+              creature.x = target.x;
+              creature.y = target.y;
+              creature.targetAngle = Math.atan2(target.dy, target.dx);
+
+              grid[idxOf(target.x, target.y)] = creature;
+
+              if (creature.breedTimer >= config.fbreed) {
+                creature.breedTimer = 0;
+                const baby = createFish(cx, cy, creature.species);
+                baby.movedChronon = chronon;
+                baby.angle = creature.targetAngle + Math.PI;
+                baby.targetAngle = baby.angle;
+                grid[cellIdx] = baby;
+              } else {
+                grid[cellIdx] = null;
+              }
+            }
+          } else {
+            // --- SHARK RULES ---
+            const fishNeighbors = [];
+            const emptyNeighbors = [];
+
+            for (let d = 0; d < dirs.length; d++) {
+              const nx = wrapX(cx + dirs[d][0]);
+              const ny = wrapY(cy + dirs[d][1]);
+              const neighbor = grid[idxOf(nx, ny)];
+              if (neighbor && neighbor.type === "fish") {
+                fishNeighbors.push({ x: nx, y: ny, dx: dirs[d][0], dy: dirs[d][1] });
+              } else if (!neighbor) {
+                emptyNeighbors.push({ x: nx, y: ny, dx: dirs[d][0], dy: dirs[d][1] });
+              }
+            }
+
+            creature.breedTimer++;
+            let moved = false;
+
+            if (fishNeighbors.length > 0) {
+              // Hunt & eat adjacent fish
+              const target = fishNeighbors[Math.floor(Math.random() * fishNeighbors.length)];
+              creature.x = target.x;
+              creature.y = target.y;
+              creature.targetAngle = Math.atan2(target.dy, target.dx);
+              creature.starveTimer = 0;
+              creature.jawOpen = 1.0;
+              creature.lunge = 1.0;
+
+              grid[idxOf(target.x, target.y)] = creature;
+              moved = true;
+              totalEaten++;
+              biteOccurred = true;
+              spawnFeedingBurst(target.x, target.y);
+            } else {
+              // No fish adjacent: increment starvation
+              creature.starveTimer++;
+              if (creature.starveTimer >= config.starve) {
+                // Shark starves to death
+                grid[cellIdx] = null;
+                continue;
+              }
+              if (emptyNeighbors.length > 0) {
+                const target = emptyNeighbors[Math.floor(Math.random() * emptyNeighbors.length)];
+                creature.x = target.x;
+                creature.y = target.y;
+                creature.targetAngle = Math.atan2(target.dy, target.dx);
+                grid[idxOf(target.x, target.y)] = creature;
+                moved = true;
+              }
+            }
+
+            if (moved) {
+              if (creature.breedTimer >= config.sbreed) {
+                creature.breedTimer = 0;
+                const pup = createShark(cx, cy, creature.variant);
+                pup.movedChronon = chronon;
+                pup.angle = creature.targetAngle + Math.PI;
+                pup.targetAngle = pup.angle;
+                grid[cellIdx] = pup;
+              } else {
+                grid[cellIdx] = null;
+              }
+            }
+          }
+        }
+
+        if (biteOccurred) {
+          audio.playSharkBite();
+        }
+
+        // Optional Auto-Rescue
+        recountPopulations();
+        if (config.autoRescue) {
+          if (fishCount < 8) spawnRandomBatch("fish", 12);
+          if (sharkCount < 2 && fishCount > 20) spawnRandomBatch("shark", 3);
+          recountPopulations();
+        }
+
+        recordHistory();
+        updateTelemetryUI();
+        drawChart();
+      }
+
+      function spawnRandomBatch(type, count) {
+        const empty = [];
+        for (let i = 0; i < grid.length; i++) {
+          if (!grid[i]) empty.push(i);
+        }
+        for (let n = 0; n < count && empty.length > 0; n++) {
+          const r = Math.floor(Math.random() * empty.length);
+          const cellIdx = empty.splice(r, 1)[0];
+          const x = cellIdx % config.cols;
+          const y = Math.floor(cellIdx / config.cols);
+          grid[cellIdx] = type === "fish" ? createFish(x, y) : createShark(x, y);
+        }
+      }
+
+      /* =========================================================================
+         6. PROCEDURAL ART: VERY BEAUTIFUL TROPICAL FISHES
+         ========================================================================= */
+      function drawBeautifulFish(c, px, py, size, time) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(c.angle);
+
+        const s = size * 0.44 * c.scale;
+        const swim = Math.sin(time * 7.5 + c.phase);
+        const finWave = Math.sin(time * 10 + c.phase);
+
+        if (c.species === "mandarin") {
+          // --- MANDARIN DRAGONET: Electric Cyan & Luminous Orange Swirls ---
+          // Flowing ribbon dorsal & ventral fins
+          ctx.fillStyle = "rgba(0, 235, 255, 0.55)";
+          ctx.beginPath();
+          ctx.moveTo(s * 0.1, -s * 0.35);
+          ctx.quadraticCurveTo(-s * 0.4, -s * 1.05 + finWave * s * 0.18, -s * 0.95, -s * 0.45);
+          ctx.lineTo(-s * 0.35, -s * 0.2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Fan tail
+          const tailGrad = ctx.createLinearGradient(-s * 0.5, 0, -s * 1.25, 0);
+          tailGrad.addColorStop(0, "#ff6b1a");
+          tailGrad.addColorStop(1, "rgba(0, 229, 255, 0.78)");
+          ctx.fillStyle = tailGrad;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.55, 0);
+          ctx.quadraticCurveTo(-s * 1.15, -s * 0.65 + swim * s * 0.25, -s * 1.25, swim * s * 0.22);
+          ctx.quadraticCurveTo(-s * 1.15, s * 0.65 + swim * s * 0.25, -s * 0.55, 0);
+          ctx.fill();
+
+          // Body gradient
+          const bodyGrad = ctx.createRadialGradient(s * 0.2, -s * 0.1, s * 0.1, 0, 0, s);
+          bodyGrad.addColorStop(0, "#ff9f1c");
+          bodyGrad.addColorStop(0.55, "#ff5400");
+          bodyGrad.addColorStop(1, "#00b4d8");
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.85, s * 0.42, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Electric cyan swirl stripes
+          ctx.strokeStyle = "#00f5ff";
+          ctx.lineWidth = Math.max(1.2, s * 0.14);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(s * 0.25, -s * 0.32);
+          ctx.quadraticCurveTo(0, 0, s * 0.2, s * 0.32);
+          ctx.moveTo(-s * 0.2, -s * 0.3);
+          ctx.quadraticCurveTo(-s * 0.42, 0, -s * 0.18, s * 0.3);
+          ctx.stroke();
+
+        } else if (c.species === "emperor") {
+          // --- EMPEROR ANGELFISH: Royal Sapphire Blue & Radiant Gold Stripes ---
+          const tailGrad = ctx.createLinearGradient(-s * 0.5, 0, -s * 1.15, 0);
+          tailGrad.addColorStop(0, "#fbbf24");
+          tailGrad.addColorStop(1, "#f59e0b");
+          ctx.fillStyle = tailGrad;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.5, 0);
+          ctx.lineTo(-s * 1.12, -s * 0.48 + swim * s * 0.22);
+          ctx.lineTo(-s * 1.12, s * 0.48 + swim * s * 0.22);
+          ctx.closePath();
+          ctx.fill();
+
+          // Deep oval body
+          const bodyGrad = ctx.createLinearGradient(-s, -s * 0.6, s, s * 0.6);
+          bodyGrad.addColorStop(0, "#1e3a8a");
+          bodyGrad.addColorStop(0.5, "#1d4ed8");
+          bodyGrad.addColorStop(1, "#0ea5e9");
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.82, s * 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Radiant golden curved stripes
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = Math.max(1.1, s * 0.1);
+          for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.moveTo(s * 0.45, i * s * 0.18);
+            ctx.quadraticCurveTo(0, i * s * 0.22, -s * 0.65, i * s * 0.14);
+            ctx.stroke();
+          }
+
+        } else if (c.species === "clown") {
+          // --- CLOWNFISH: Vibrant Tangerine & Pearl-White Bands ---
+          ctx.fillStyle = "#ff6b00";
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.55, 0);
+          ctx.quadraticCurveTo(-s * 1.1, -s * 0.5 + swim * s * 0.22, -s * 1.08, swim * s * 0.18);
+          ctx.quadraticCurveTo(-s * 1.1, s * 0.5 + swim * s * 0.22, -s * 0.55, 0);
+          ctx.fill();
+
+          const bodyGrad = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.5);
+          bodyGrad.addColorStop(0, "#ff9e2c");
+          bodyGrad.addColorStop(0.5, "#ff5e00");
+          bodyGrad.addColorStop(1, "#d94300");
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.84, s * 0.46, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pearl-white bands with delicate black trim
+          const bands = [s * 0.34, -s * 0.08, -s * 0.48];
+          for (const bx of bands) {
+            ctx.strokeStyle = "#091521";
+            ctx.lineWidth = Math.max(2.2, s * 0.22);
+            ctx.beginPath();
+            ctx.moveTo(bx, -s * 0.42);
+            ctx.quadraticCurveTo(bx - s * 0.1, 0, bx, s * 0.42);
+            ctx.stroke();
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = Math.max(1.4, s * 0.14);
+            ctx.beginPath();
+            ctx.moveTo(bx, -s * 0.4);
+            ctx.quadraticCurveTo(bx - s * 0.1, 0, bx, s * 0.4);
+            ctx.stroke();
+          }
+
+        } else if (c.species === "moorish") {
+          // --- MOORISH IDOL: Snow-White, Jet-Black, Canary-Yellow & Long Streamer ---
+          // Long graceful trailing dorsal streamer
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.lineWidth = Math.max(1.4, s * 0.12);
+          ctx.beginPath();
+          ctx.moveTo(s * 0.1, -s * 0.55);
+          ctx.bezierCurveTo(-s * 0.35, -s * 1.35, -s * 1.15, -s * 0.85 + swim * s * 0.4, -s * 1.6, -s * 0.55 + swim * s * 0.5);
+          ctx.stroke();
+
+          // Sculpted disc body
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          ctx.moveTo(s * 0.95, 0);
+          ctx.quadraticCurveTo(s * 0.2, -s * 0.78, -s * 0.65, -s * 0.45);
+          ctx.lineTo(-s * 0.85, 0);
+          ctx.lineTo(-s * 0.65, s * 0.45);
+          ctx.quadraticCurveTo(s * 0.2, s * 0.78, s * 0.95, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Canary yellow rear accent
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.ellipse(-s * 0.25, 0, s * 0.35, s * 0.46, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Jet-black dramatic vertical bands
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(s * 0.15, -s * 0.58, s * 0.28, s * 1.16);
+          ctx.fillRect(-s * 0.58, -s * 0.44, s * 0.24, s * 0.88);
+
+        } else if (c.species === "tang") {
+          // --- REGAL BLUE TANG: Cobalt Blue & Sunlit Yellow Tail ---
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.5, 0);
+          ctx.lineTo(-s * 1.18, -s * 0.48 + swim * s * 0.24);
+          ctx.lineTo(-s * 1.18, s * 0.48 + swim * s * 0.24);
+          ctx.closePath();
+          ctx.fill();
+
+          const bodyGrad = ctx.createRadialGradient(s * 0.2, -s * 0.15, s * 0.1, 0, 0, s * 0.9);
+          bodyGrad.addColorStop(0, "#38bdf8");
+          bodyGrad.addColorStop(0.5, "#0284c7");
+          bodyGrad.addColorStop(1, "#1e3a8a");
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s * 0.86, s * 0.54, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Signature dark palette marking
+          ctx.fillStyle = "#091521";
+          ctx.beginPath();
+          ctx.ellipse(-s * 0.1, -s * 0.08, s * 0.42, s * 0.22, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else {
+          // --- IRIDESCENT BETTA: Pearlescent Magenta-Violet & Gold Veil Tail ---
+          const veilGrad = ctx.createLinearGradient(-s * 0.3, 0, -s * 1.45, 0);
+          veilGrad.addColorStop(0, "rgba(232, 121, 249, 0.9)");
+          veilGrad.addColorStop(0.55, "rgba(168, 85, 247, 0.7)");
+          veilGrad.addColorStop(1, "rgba(251, 191, 36, 0.45)");
+          ctx.fillStyle = veilGrad;
+          ctx.beginPath();
+          ctx.moveTo(-s * 0.35, 0);
+          ctx.quadraticCurveTo(-s * 1.0, -s * 0.95 + swim * s * 0.3, -s * 1.45, -s * 0.3 + swim * s * 0.35);
+          ctx.quadraticCurveTo(-s * 1.25, swim * s * 0.25, -s * 1.45, s * 0.3 + swim * s * 0.35);
+          ctx.quadraticCurveTo(-s * 1.0, s * 0.95 + swim * s * 0.3, -s * 0.35, 0);
+          ctx.fill();
+
+          const bodyGrad = ctx.createLinearGradient(s * 0.8, -s * 0.4, -s * 0.6, s * 0.4);
+          bodyGrad.addColorStop(0, "#fdf4ff");
+          bodyGrad.addColorStop(0.45, "#e879f9");
+          bodyGrad.addColorStop(1, "#7e22ce");
+          ctx.fillStyle = bodyGrad;
+          ctx.beginPath();
+          ctx.ellipse(s * 0.05, 0, s * 0.78, s * 0.38, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Translucent fluttering pectoral fin
+        ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+        ctx.beginPath();
+        ctx.ellipse(s * 0.1, s * 0.18, s * 0.28, s * 0.13, 0.45 + finWave * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shimmering dorsal highlight glint
+        ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(s * 0.15, -s * 0.18, s * 0.38, s * 0.09, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright expressive eye
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(s * 0.46, -s * 0.12, Math.max(1.8, s * 0.15), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#040d17";
+        ctx.beginPath();
+        ctx.arc(s * 0.49, -s * 0.12, Math.max(1.0, s * 0.085), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(s * 0.51, -s * 0.15, Math.max(0.45, s * 0.035), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         7. PROCEDURAL ART: FRIGHTENING APEX SHARKS
+         ========================================================================= */
+      function drawFrighteningShark(c, px, py, size, time) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(c.angle);
+
+        const starveRatio = Math.min(1, c.starveTimer / Math.max(1, config.starve));
+        const isStarving = starveRatio > 0.55;
+        // Starving sharks thrash faster & look leaner/darker
+        const thrashSpeed = isStarving ? 11.5 : 6.2;
+        const swim = Math.sin(time * thrashSpeed + c.phase);
+        const s = size * 0.58 * c.scale;
+        const leanFactor = isStarving ? 0.84 : 1.0;
+
+        // Forward lunge offset when devouring prey
+        if (c.lunge > 0.01) {
+          ctx.translate(c.lunge * s * 0.35, 0);
+        }
+
+        // Sharp sweeping pectoral fins
+        ctx.fillStyle = isStarving ? "#141c24" : "#22303c";
+        ctx.beginPath();
+        ctx.moveTo(s * 0.18, s * 0.18 * leanFactor);
+        ctx.lineTo(-s * 0.22, s * 0.95 * leanFactor + swim * s * 0.08);
+        ctx.lineTo(-s * 0.42, s * 0.22 * leanFactor);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(s * 0.18, -s * 0.18 * leanFactor);
+        ctx.lineTo(-s * 0.22, -s * 0.95 * leanFactor + swim * s * 0.08);
+        ctx.lineTo(-s * 0.42, -s * 0.22 * leanFactor);
+        ctx.closePath();
+        ctx.fill();
+
+        // Powerful crescent caudal tail fin
+        ctx.fillStyle = isStarving ? "#111820" : "#1d2a36";
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.72, 0);
+        ctx.quadraticCurveTo(-s * 1.15, -s * 0.12 + swim * s * 0.22, -s * 1.42, -s * 0.68 + swim * s * 0.32);
+        ctx.quadraticCurveTo(-s * 1.12, swim * s * 0.24, -s * 1.32, s * 0.58 + swim * s * 0.32);
+        ctx.quadraticCurveTo(-s * 1.05, s * 0.12 + swim * s * 0.2, -s * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sleek muscular predatory body
+        const bodyGrad = ctx.createLinearGradient(0, -s * 0.45, 0, s * 0.45);
+        if (c.variant === "tiger") {
+          bodyGrad.addColorStop(0, isStarving ? "#10151b" : "#1f2933");
+          bodyGrad.addColorStop(0.55, isStarving ? "#1e2730" : "#334155");
+          bodyGrad.addColorStop(1, "#cbd5e1");
+        } else if (c.variant === "hammerhead") {
+          bodyGrad.addColorStop(0, isStarving ? "#121a21" : "#263544");
+          bodyGrad.addColorStop(0.55, "#3e5163");
+          bodyGrad.addColorStop(1, "#dbe4ee");
+        } else {
+          // Great White
+          bodyGrad.addColorStop(0, isStarving ? "#0f172a" : "#1e293b");
+          bodyGrad.addColorStop(0.58, isStarving ? "#263344" : "#475569");
+          bodyGrad.addColorStop(1, "#e2e8f0");
+        }
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.moveTo(s * 1.08, 0); // Pointed predatory snout
+        ctx.quadraticCurveTo(s * 0.45, -s * 0.48 * leanFactor, -s * 0.85, -s * 0.14 * leanFactor);
+        ctx.lineTo(-s * 0.85, s * 0.14 * leanFactor);
+        ctx.quadraticCurveTo(s * 0.45, s * 0.48 * leanFactor, s * 1.08, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tiger shark dark vertical stripes
+        if (c.variant === "tiger") {
+          ctx.strokeStyle = "rgba(10, 15, 22, 0.72)";
+          ctx.lineWidth = Math.max(1.2, s * 0.08);
+          for (let i = -3; i <= 2; i++) {
+            const sx = i * s * 0.22;
+            ctx.beginPath();
+            ctx.moveTo(sx, -s * 0.28 * leanFactor);
+            ctx.lineTo(sx - s * 0.06, s * 0.18 * leanFactor);
+            ctx.stroke();
+          }
+        }
+
+        // Battle scars on flanks
+        ctx.strokeStyle = "rgba(255, 235, 238, 0.32)";
+        ctx.lineWidth = Math.max(0.8, s * 0.04);
+        ctx.beginPath();
+        ctx.moveTo(s * 0.05, -s * 0.12);
+        ctx.lineTo(-s * 0.14, s * 0.04);
+        ctx.moveTo(-s * 0.02, -s * 0.16);
+        ctx.lineTo(-s * 0.2, 0);
+        ctx.stroke();
+
+        // Menacing jagged dorsal ridge fin
+        ctx.fillStyle = "#16202a";
+        ctx.beginPath();
+        ctx.moveTo(s * 0.15, -s * 0.05);
+        ctx.lineTo(-s * 0.22, -s * 0.02);
+        ctx.lineTo(-s * 0.04, -s * 0.34);
+        ctx.closePath();
+        ctx.fill();
+
+        // Five dark gill slits
+        ctx.strokeStyle = "#090f15";
+        ctx.lineWidth = Math.max(0.9, s * 0.045);
+        for (let g = 0; g < 5; g++) {
+          const gx = s * 0.34 - g * s * 0.065;
+          ctx.beginPath();
+          ctx.moveTo(gx, -s * 0.18 * leanFactor);
+          ctx.lineTo(gx - s * 0.02, -s * 0.04 * leanFactor);
+          ctx.moveTo(gx, s * 0.18 * leanFactor);
+          ctx.lineTo(gx - s * 0.02, s * 0.04 * leanFactor);
+          ctx.stroke();
+        }
+
+        // Hammerhead wide cephalofoil head
+        if (c.variant === "hammerhead") {
+          ctx.fillStyle = isStarving ? "#17222c" : "#2b3d4f";
+          ctx.beginPath();
+          ctx.roundRect(s * 0.72, -s * 0.56, s * 0.24, s * 1.12, s * 0.09);
+          ctx.fill();
+        }
+
+        // Snapping, tooth-lined predatory jaw (opens wide when hunting/eating!)
+        const jawAmount = Math.max(isStarving ? 0.28 : 0.08, c.jawOpen);
+        if (jawAmount > 0.05) {
+          ctx.fillStyle = "#5c0714";
+          ctx.beginPath();
+          ctx.ellipse(s * 0.74, 0, s * 0.24 * jawAmount, s * 0.22 * jawAmount, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Razor-sharp white jagged teeth
+          ctx.fillStyle = "#ffffff";
+          const teethCount = 5;
+          for (let t = 0; t < teethCount; t++) {
+            const ty = (-0.16 + (t / (teethCount - 1)) * 0.32) * s * jawAmount;
+            ctx.beginPath();
+            ctx.moveTo(s * 0.88, ty);
+            ctx.lineTo(s * 0.76, ty - s * 0.035);
+            ctx.lineTo(s * 0.76, ty + s * 0.035);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Cold glowing predator eyes (pale amber / crimson when feeding or starving)
+        const eyeColor = (c.jawOpen > 0.2 || isStarving) ? "#ff2a44" : "#ffb703";
+        ctx.fillStyle = eyeColor;
+        ctx.shadowColor = eyeColor;
+        ctx.shadowBlur = 7;
+
+        if (c.variant === "hammerhead") {
+          ctx.beginPath();
+          ctx.arc(s * 0.86, -s * 0.48, Math.max(1.6, s * 0.09), 0, Math.PI * 2);
+          ctx.arc(s * 0.86, s * 0.48, Math.max(1.6, s * 0.09), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(s * 0.68, -s * 0.16 * leanFactor, Math.max(1.6, s * 0.09), 0, Math.PI * 2);
+          ctx.arc(s * 0.68, s * 0.16 * leanFactor, Math.max(1.6, s * 0.09), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         8. MAIN 60FPS RENDER LOOP & SUB-CHRONON INTERPOLATION
+         ========================================================================= */
+      function lerpAngle(a, b, t) {
+        let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        return a + diff * t;
+      }
+
+      function renderOcean(dt, time) {
+        // 1. Deep sunlit-to-abyssal turquoise/indigo ocean gradient
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+        bgGrad.addColorStop(0, "#0b4668");
+        bgGrad.addColorStop(0.32, "#062a44");
+        bgGrad.addColorStop(0.75, "#031526");
+        bgGrad.addColorStop(1, "#010912");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // 2. Animated underwater caustic light shafts
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        for (let i = 0; i < 6; i++) {
+          const baseX = (viewW / 5) * i + Math.sin(time * 0.45 + i * 1.4) * 65;
+          const widthTop = 40 + Math.sin(time * 0.7 + i) * 18;
+          const widthBot = 160 + Math.cos(time * 0.5 + i) * 45;
+          const shaftGrad = ctx.createLinearGradient(baseX, 0, baseX + 90, viewH * 0.85);
+          shaftGrad.addColorStop(0, "rgba(110, 235, 255, 0.11)");
+          shaftGrad.addColorStop(0.5, "rgba(45, 195, 235, 0.04)");
+          shaftGrad.addColorStop(1, "rgba(10, 80, 120, 0)");
+
+          ctx.fillStyle = shaftGrad;
+          ctx.beginPath();
+          ctx.moveTo(baseX - widthTop, 0);
+          ctx.lineTo(baseX + widthTop, 0);
+          ctx.lineTo(baseX + 90 + widthBot, viewH);
+          ctx.lineTo(baseX + 90 - widthBot, viewH);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Floating plankton motes
+        for (let i = 0; i < plankton.length; i++) {
+          const p = plankton[i];
+          p.x = (p.x + p.vx * dt + viewW) % viewW;
+          p.y = (p.y + p.vy * dt + viewH) % viewH;
+          ctx.fillStyle = `rgba(140, 240, 255, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 4. Gentle rising air bubbles
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          b.y -= b.speed * dt;
+          b.x += Math.sin(time * 1.8 + b.wobble) * 10 * dt;
+          if (b.y < -10) {
+            b.y = viewH + 10;
+            b.x = Math.random() * viewW;
+          }
+          ctx.strokeStyle = "rgba(180, 245, 255, 0.28)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 5. Render Creatures with smooth sub-chronon toroidal interpolation
+        const easeT = interpT < 0.5
+          ? 2 * interpT * interpT
+          : 1 - Math.pow(-2 * interpT + 2, 2) / 2;
+        const unitSize = Math.min(cellW, cellH);
+
+        // Draw fish first, then sharks on top so apex predators loom over prey
+        for (let pass = 0; pass < 2; pass++) {
+          const targetType = pass === 0 ? "fish" : "shark";
+          for (let i = 0; i < grid.length; i++) {
+            const c = grid[i];
+            if (!c || c.type !== targetType) continue;
+
+            // Smooth heading rotation
+            c.angle = lerpAngle(c.angle, c.targetAngle, Math.min(1, dt * 11));
+
+            // Decay shark jaw-snap & lunge animations
+            if (c.type === "shark") {
+              if (c.jawOpen > 0) c.jawOpen = Math.max(0, c.jawOpen - dt * 2.4);
+              if (c.lunge > 0) c.lunge = Math.max(0, c.lunge - dt * 3.2);
+            }
+
+            // Handle toroidal wrap-around smoothly
+            let dx = c.x - c.prevX;
+            let dy = c.y - c.prevY;
+            if (dx > 1) dx -= config.cols;
+            if (dx < -1) dx += config.cols;
+            if (dy > 1) dy -= config.rows;
+            if (dy < -1) dy += config.rows;
+
+            let drawX = ((c.prevX + dx * easeT + config.cols) % config.cols + 0.5) * cellW;
+            let drawY = ((c.prevY + dy * easeT + config.rows) % config.rows + 0.5) * cellH;
+
+            if (c.type === "fish") {
+              drawBeautifulFish(c, drawX, drawY, unitSize, time);
+            } else {
+              drawFrighteningShark(c, drawX, drawY, unitSize, time);
+            }
+          }
+        }
+
+        // 6. Feeding Frenzy Particle Bursts
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.94;
+          pt.vy *= 0.94;
+          pt.life -= pt.decay * dt;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life);
+          if (pt.isBubble) {
+            ctx.strokeStyle = pt.color;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r * (1.2 - pt.life * 0.4), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      /* =========================================================================
+         9. LIVE LOTKA-VOLTERRA POPULATION CHART
+         ========================================================================= */
+      function drawChart() {
+        const rect = chartCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        chartCanvas.width = Math.floor(rect.width * dpr);
+        chartCanvas.height = Math.floor(rect.height * dpr);
+        chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = rect.width;
+        const h = rect.height;
+        chartCtx.clearRect(0, 0, w, h);
+
+        // Subtle grid lines
+        chartCtx.strokeStyle = "rgba(110, 210, 255, 0.08)";
+        chartCtx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h / 4) * i;
+          chartCtx.beginPath();
+          chartCtx.moveTo(0, y);
+          chartCtx.lineTo(w, y);
+          chartCtx.stroke();
+        }
+
+        if (history.length < 2) return;
+
+        let maxVal = 10;
+        for (let i = 0; i < history.length; i++) {
+          if (history[i].fish > maxVal) maxVal = history[i].fish;
+          if (history[i].shark > maxVal) maxVal = history[i].shark;
+        }
+        maxVal *= 1.12;
+
+        const padY = 8;
+        const plotH = h - padY * 2;
+        const stepX = w / (MAX_HISTORY - 1);
+
+        // Draw Fish Curve
+        chartCtx.strokeStyle = "#2ce6c8";
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX;
+          const y = h - padY - (history[i].fish / maxVal) * plotH;
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+
+        // Draw Shark Curve
+        chartCtx.strokeStyle = "#ff4757";
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX;
+          const y = h - padY - (history[i].shark / maxVal) * plotH;
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+      }
+
+      /* =========================================================================
+         10. INTERACTIVE OCEAN BRUSH & UI BINDINGS
+         ========================================================================= */
+      function applyBrushAt(clientX, clientY) {
+        const rect = oceanCanvas.getBoundingClientRect();
+        const gx = Math.floor(((clientX - rect.left) / rect.width) * config.cols);
+        const gy = Math.floor(((clientY - rect.top) / rect.height) * config.rows);
+        if (gx < 0 || gx >= config.cols || gy < 0 || gy >= config.rows) return;
+
+        const cellIdx = idxOf(gx, gy);
+        if (brushMode === "erase") {
+          grid[cellIdx] = null;
+        } else if (brushMode === "fish") {
+          grid[cellIdx] = createFish(gx, gy, brushSpecies === "random" ? null : brushSpecies);
+        } else if (brushMode === "shark") {
+          grid[cellIdx] = createShark(gx, gy);
+        }
+        recountPopulations();
+        updateTelemetryUI();
+      }
+
+      oceanCanvas.addEventListener("pointerdown", (e) => {
+        isPointerDown = true;
+        applyBrushAt(e.clientX, e.clientY);
+      });
+      oceanCanvas.addEventListener("pointermove", (e) => {
+        if (isPointerDown) applyBrushAt(e.clientX, e.clientY);
+      });
+      window.addEventListener("pointerup", () => { isPointerDown = false; });
+
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+
+      function updateTelemetryUI() {
+        document.getElementById("stat-chronon").textContent = chronon;
+        document.getElementById("stat-fish").textContent = fishCount;
+        document.getElementById("stat-shark").textContent = sharkCount;
+        document.getElementById("stat-eaten").textContent = totalEaten;
+      }
+
+      function syncControlsUI() {
+        document.getElementById("slider-speed").value = config.speed;
+        document.getElementById("val-speed").textContent = config.speed.toFixed(1);
+        document.getElementById("slider-fbreed").value = config.fbreed;
+        document.getElementById("val-fbreed").textContent = config.fbreed;
+        document.getElementById("slider-sbreed").value = config.sbreed;
+        document.getElementById("val-sbreed").textContent = config.sbreed;
+        document.getElementById("slider-starve").value = config.starve;
+        document.getElementById("val-starve").textContent = config.starve;
+        document.getElementById("slider-density").value = config.cols;
+        document.getElementById("val-density").textContent = config.cols;
+        document.getElementById("slider-init-fish").value = config.initFishPct;
+        document.getElementById("val-init-fish").textContent = config.initFishPct + "%";
+        document.getElementById("slider-init-shark").value = config.initSharkPct;
+        document.getElementById("val-init-shark").textContent = config.initSharkPct + "%";
+        document.getElementById("toggle-moore").checked = config.useMoore;
+        document.getElementById("toggle-rescue").checked = config.autoRescue;
+      }
+
+      function bindUI() {
+        const drawer = document.getElementById("hud-drawer");
+        if (window.innerWidth < 900) drawer.classList.add("collapsed");
+
+        document.getElementById("btn-toggle-hud").addEventListener("click", () => {
+          drawer.classList.toggle("collapsed");
+          if (!drawer.classList.contains("collapsed")) setTimeout(drawChart, 50);
+        });
+        document.getElementById("btn-close-hud").addEventListener("click", () => {
+          drawer.classList.add("collapsed");
+        });
+
+        const togglePlay = () => {
+          running = !running;
+          document.getElementById("icon-play").style.display = running ? "none" : "block";
+          document.getElementById("icon-pause").style.display = running ? "block" : "none";
+        };
+        document.getElementById("btn-play-pause").addEventListener("click", togglePlay);
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "SELECT") {
+            e.preventDefault();
+            togglePlay();
+          }
+        });
+
+        document.getElementById("btn-step").addEventListener("click", () => {
+          if (running) togglePlay();
+          stepChronon();
+          interpT = 1;
+        });
+
+        document.getElementById("btn-reset-quick").addEventListener("click", () => {
+          initWorld();
+          showToast("Ocean reset");
+        });
+        document.getElementById("btn-reset").addEventListener("click", () => {
+          initWorld();
+          showToast("Ocean reset with current parameters");
+        });
+
+        document.getElementById("btn-sound").addEventListener("click", () => {
+          const on = audio.toggle();
+          document.getElementById("icon-muted").style.display = on ? "none" : "block";
+          document.getElementById("icon-sound").style.display = on ? "block" : "none";
+          showToast(on ? "Underwater audio enabled" : "Audio muted");
+        });
+
+        // Brush buttons
+        const setBrush = (mode) => {
+          brushMode = mode;
+          document.getElementById("brush-fish").className = "btn" + (mode === "fish" ? " btn-active" : "");
+          document.getElementById("brush-shark").className = "btn" + (mode === "shark" ? " btn-active-shark" : "");
+          document.getElementById("brush-erase").className = "btn" + (mode === "erase" ? " btn-primary" : "");
+          document.getElementById("brush-species").style.display = mode === "fish" ? "block" : "none";
+        };
+        document.getElementById("brush-fish").addEventListener("click", () => setBrush("fish"));
+        document.getElementById("brush-shark").addEventListener("click", () => setBrush("shark"));
+        document.getElementById("brush-erase").addEventListener("click", () => setBrush("erase"));
+        document.getElementById("brush-species").addEventListener("change", (e) => {
+          brushSpecies = e.target.value;
+        });
+
+        // Presets
+        document.querySelectorAll("[data-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const p = PRESETS[btn.dataset.preset];
+            if (!p) return;
+            config.fbreed = p.fbreed;
+            config.sbreed = p.sbreed;
+            config.starve = p.starve;
+            config.initFishPct = p.initFish;
+            config.initSharkPct = p.initShark;
+            config.speed = p.speed;
+            config.useMoore = p.moore;
+            syncControlsUI();
+            initWorld();
+            showToast(`Preset loaded: ${btn.textContent}`);
+          });
+        });
+
+        // Sliders
+        document.getElementById("slider-speed").addEventListener("input", (e) => {
+          config.speed = parseFloat(e.target.value);
+          document.getElementById("val-speed").textContent = config.speed.toFixed(1);
+        });
+        document.getElementById("slider-fbreed").addEventListener("input", (e) => {
+          config.fbreed = parseInt(e.target.value, 10);
+          document.getElementById("val-fbreed").textContent = config.fbreed;
+        });
+        document.getElementById("slider-sbreed").addEventListener("input", (e) => {
+          config.sbreed = parseInt(e.target.value, 10);
+          document.getElementById("val-sbreed").textContent = config.sbreed;
+        });
+        document.getElementById("slider-starve").addEventListener("input", (e) => {
+          config.starve = parseInt(e.target.value, 10);
+          document.getElementById("val-starve").textContent = config.starve;
+        });
+        document.getElementById("slider-density").addEventListener("change", (e) => {
+          config.cols = parseInt(e.target.value, 10);
+          document.getElementById("val-density").textContent = config.cols;
+          initWorld();
+        });
+        document.getElementById("slider-density").addEventListener("input", (e) => {
+          document.getElementById("val-density").textContent = e.target.value;
+        });
+        document.getElementById("slider-init-fish").addEventListener("input", (e) => {
+          config.initFishPct = parseInt(e.target.value, 10);
+          document.getElementById("val-init-fish").textContent = config.initFishPct + "%";
+        });
+        document.getElementById("slider-init-shark").addEventListener("input", (e) => {
+          config.initSharkPct = parseInt(e.target.value, 10);
+          document.getElementById("val-init-shark").textContent = config.initSharkPct + "%";
+        });
+
+        // Toggles
+        document.getElementById("toggle-moore").addEventListener("change", (e) => {
+          config.useMoore = e.target.checked;
+          showToast(config.useMoore ? "8-Way Moore neighborhood enabled" : "Classic 4-Way von Neumann neighborhood");
+        });
+        document.getElementById("toggle-rescue").addEventListener("change", (e) => {
+          config.autoRescue = e.target.checked;
+          showToast(config.autoRescue ? "Auto-Rescue enabled" : "Pure Dewdney extinction rules");
+        });
+
+        // Save Self-Contained PWA HTML
+        document.getElementById("btn-save-pwa").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "wator-abyss-pwa.html";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved wator-abyss-pwa.html");
+        });
+      }
+
+      /* =========================================================================
+         11. RESPONSIVE HIDPI RESIZE & ANIMATION LOOP
+         ========================================================================= */
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        oceanCanvas.width = Math.floor(viewW * dpr);
+        oceanCanvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cellW = viewW / config.cols;
+        cellH = viewH / config.rows;
+        drawChart();
+      }
+
+      let lastFrameTime = 0;
+      function animate(timestamp) {
+        if (!lastFrameTime) lastFrameTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastFrameTime) / 1000);
+        lastFrameTime = timestamp;
+        const timeSec = timestamp / 1000;
+
+        if (running) {
+          const chrononDuration = 1 / config.speed;
+          chrononAccumulator += dt;
+          if (chrononAccumulator >= chrononDuration) {
+            chrononAccumulator %= chrononDuration;
+            stepChronon();
+          }
+          interpT = Math.min(1, chrononAccumulator / chrononDuration);
+        }
+
+        renderOcean(dt, timeSec);
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        bindUI();
+        syncControlsUI();
+        resizeCanvas();
+        initAmbience();
+        initWorld();
+        window.addEventListener("resize", resizeCanvas);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

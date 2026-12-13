@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#04020a" />
+  <meta name="description" content="MANDEL-TURING COSMOS 3D — Endless 3D Mandelbulb universe fused with live 3D GPU Gray-Scott Reaction-Diffusion, psychedelic optics, and generative Web Audio music." />
+  <title>MANDEL-TURING COSMOS 3D</title>
+  <style>
+    /* =========================================================================
+       1. PSYCHEDELIC OBSIDIAN & NEON IRIDESCENT GLASS DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --obsidian: #04020a;
+      --glass-bg: rgba(9, 6, 20, 0.62);
+      --glass-strong: rgba(7, 4, 16, 0.88);
+      --glass-border: rgba(190, 140, 255, 0.18);
+      --glass-border-hover: rgba(46, 242, 226, 0.55);
+      --text-primary: #f6f2ff;
+      --text-secondary: #a89bc9;
+      --text-muted: #6c5f8c;
+      --neon-cyan: #2ef2e2;
+      --neon-magenta: #ff2ea6;
+      --neon-gold: #ffd166;
+      --neon-violet: #a855f7;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 50px rgba(0, 0, 0, 0.78);
+      --font-serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       2. FULLSCREEN WEBGL2 CANVAS
+       ========================================================================= */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #gl-canvas:active { cursor: grabbing; }
+
+    /* =========================================================================
+       3. HUD LAYERS & CINEMA MODE
+       ========================================================================= */
+    .hud-layer {
+      transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.hud-hidden .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top Floating Bar */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .top-hud > * { pointer-events: auto; }
+
+    .glass-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+      box-shadow: 0 0 14px var(--neon-magenta);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      white-space: nowrap;
+      background: linear-gradient(90deg, #fff, var(--neon-cyan), var(--neon-magenta));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--neon-gold);
+      min-width: 22px;
+    }
+
+    .tele-lbl {
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(190, 140, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    /* Live Mini FFT Audio Visualizer */
+    #fft-canvas {
+      width: 84px;
+      height: 22px;
+      display: block;
+      border-radius: 4px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-primary);
+      border-color: var(--glass-border-hover);
+    }
+
+    .btn.active {
+      background: rgba(46, 242, 226, 0.18);
+      border-color: rgba(46, 242, 226, 0.6);
+      color: #d4fffc;
+      box-shadow: 0 0 14px rgba(46, 242, 226, 0.28);
+    }
+
+    .btn-audio-cta {
+      background: linear-gradient(135deg, rgba(255, 46, 166, 0.35), rgba(46, 242, 226, 0.28));
+      border: 1px solid rgba(255, 46, 166, 0.7);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 46, 166, 0.35);
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+
+    .btn-audio-cta.playing {
+      background: rgba(46, 242, 226, 0.22);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 16px rgba(46, 242, 226, 0.35);
+      animation: none;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(255, 46, 166, 0.35); }
+      50% { box-shadow: 0 0 26px rgba(46, 242, 226, 0.65); }
+    }
+
+    .btn-gold {
+      background: rgba(255, 209, 102, 0.14);
+      border-color: rgba(255, 209, 102, 0.42);
+      color: #ffefc2;
+    }
+
+    .btn-gold:hover {
+      background: rgba(255, 209, 102, 0.26);
+      border-color: var(--neon-gold);
+    }
+
+    .btn-rect {
+      border-radius: var(--radius-sm);
+      border-color: var(--glass-border);
+      padding: 6px 9px;
+    }
+
+    .btn-icon {
+      width: 31px;
+      height: 31px;
+      padding: 0;
+    }
+
+    /* =========================================================================
+       4. COLLAPSIBLE RIGHT STUDIO DRAWER
+       ========================================================================= */
+    .studio-drawer {
+      position: fixed;
+      top: 68px;
+      right: 16px;
+      bottom: 20px;
+      width: 342px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .studio-drawer.collapsed {
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .drawer-head h2 {
+      font-family: var(--font-serif);
+      font-size: 0.84rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--neon-cyan);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px 15px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(168, 85, 247, 0.35) transparent;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(190, 140, 255, 0.1);
+    }
+
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .section-title {
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--neon-gold);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    .palette-btn {
+      justify-content: space-between;
+      padding: 7px 10px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      flex-shrink: 0;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+    }
+
+    .slider-meta label { color: var(--text-secondary); }
+    .slider-meta span { font-family: var(--font-mono); color: var(--text-primary); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(190, 140, 255, 0.22);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      border: 2px solid #04020a;
+      cursor: pointer;
+      box-shadow: 0 0 8px var(--neon-cyan);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 19px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(190, 140, 255, 0.18);
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .switch-track:before {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 2px;
+      bottom: 2px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      transition: 0.2s;
+    }
+
+    input:checked + .switch-track {
+      background: rgba(46, 242, 226, 0.3);
+      border-color: var(--neon-cyan);
+    }
+
+    input:checked + .switch-track:before {
+      transform: translateX(17px);
+      background: var(--neon-cyan);
+    }
+
+    /* Toast & Hints */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--neon-cyan);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      box-shadow: var(--shadow-luxury);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .cinema-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 18px;
+      z-index: 15;
+      font-size: 0.65rem;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(4, 2, 10, 0.96);
+    }
+
+    .error-card {
+      max-width: 540px;
+      width: 100%;
+      background: #100820;
+      border: 1px solid rgba(255, 46, 166, 0.55);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .error-card h3 { color: var(--neon-magenta); font-size: 1rem; }
+    .error-card pre {
+      background: #04020a;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #fda4af;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 900px) {
+      .hide-sm, .cinema-hint { display: none; }
+      .brand-title { font-size: 0.76rem; letter-spacing: 0.1em; }
+      .top-hud { top: 10px; left: 10px; right: 10px; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="MANDEL-TURING COSMOS 3D WebGL2 Canvas"></canvas>
+
+  <!-- Top Floating HUD -->
+  <header class="top-hud hud-layer">
+    <div class="glass-pill">
+      <span class="brand-dot"></span>
+      <span class="brand-title">MANDEL-TURING COSMOS 3D</span>
+      <div class="sep hide-sm"></div>
+      <span class="tele-lbl hide-sm">FPS</span>
+      <span class="tele-val hide-sm" id="t-fps">60</span>
+    </div>
+
+    <div class="glass-pill">
+      <button class="btn btn-audio-cta" id="btn-audio">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+        <span id="audio-label">Start Psychedelic Audio</span>
+      </button>
+      <canvas id="fft-canvas" width="168" height="44" class="hide-sm" title="Live Audio FFT Spectrum"></canvas>
+      <div class="sep"></div>
+      <button class="btn btn-icon" id="btn-hud" title="Pure Cinema Mode (H)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="btn hide-sm" id="btn-snap" title="Download PNG Snapshot (S)">PNG</button>
+      <button class="btn btn-gold hide-sm" id="btn-save" title="Save Self-Contained PWA">Save PWA</button>
+      <button class="btn active" id="btn-studio" title="Toggle Studio Drawer">Studio</button>
+    </div>
+  </header>
+
+  <!-- Collapsible Right Studio Drawer -->
+  <aside class="studio-drawer hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Cosmos Studio</h2>
+      <button class="btn btn-icon" id="btn-close-studio" style="width:28px;height:28px;" title="Collapse Drawer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 1. Music & Audio Reactivity -->
+      <div class="section">
+        <div class="section-title">Music &amp; Audio Reactivity</div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-music="goa">Goa Acid</button>
+          <button class="btn btn-rect" data-music="psybient">Psybient</button>
+          <button class="btn btn-rect" data-music="drone">Shamanic</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-audio-react">Audio Reactivity</label><span id="v-audio-react">1.00×</span></div>
+          <input type="range" id="sl-audio-react" min="0.0" max="2.0" step="0.05" value="1.00" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-vol">Master Volume</label><span id="v-vol">75%</span></div>
+          <input type="range" id="sl-vol" min="0.0" max="1.0" step="0.05" value="0.75" />
+        </div>
+      </div>
+
+      <!-- 2. Endless Fractal Universe -->
+      <div class="section">
+        <div class="section-title">Endless Fractal Universe</div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-umode="0">Cosmos</button>
+          <button class="btn btn-rect" data-umode="1">Tunnel</button>
+          <button class="btn btn-rect" data-umode="2">Giant Core</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-power">Mandelbulb Power (n)</label><span id="v-power">8.0</span></div>
+          <input type="range" id="sl-power" min="4.0" max="12.0" step="0.2" value="8.0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-speed">Flight Speed</label><span id="v-speed">1.00×</span></div>
+          <input type="range" id="sl-speed" min="0.0" max="2.5" step="0.05" value="1.00" />
+        </div>
+        <div class="toggle-row">
+          <span>Endless Autopilot Flight</span>
+          <label class="switch"><input type="checkbox" id="chk-auto" checked /><span class="switch-track"></span></label>
+        </div>
+      </div>
+
+      <!-- 3. 3D Turing Morphogenesis -->
+      <div class="section">
+        <div class="section-title">3D Turing Morphogenesis (48³)</div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-turing="coral">Biolume Coral</button>
+          <button class="btn btn-rect" data-turing="labyrinth">Psy Labyrinth</button>
+          <button class="btn btn-rect" data-turing="mitosis">Cosmic Mitosis</button>
+          <button class="btn btn-rect" data-turing="pulse">Acid Pulse</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-morph">Morph Depth</label><span id="v-morph">0.14</span></div>
+          <input type="range" id="sl-morph" min="0.0" max="0.32" step="0.01" value="0.14" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-tscale">Turing Vein Scale</label><span id="v-tscale">0.95</span></div>
+          <input type="range" id="sl-tscale" min="0.3" max="2.4" step="0.05" value="0.95" />
+        </div>
+        <button class="btn btn-rect btn-gold" id="btn-reseed">Re-Seed 3D Turing Volume</button>
+      </div>
+
+      <!-- 4. Psychedelic Optics & HDR Post-FX -->
+      <div class="section">
+        <div class="section-title">Psychedelic Optics</div>
+        <div class="grid-2">
+          <button class="btn btn-rect palette-btn active" data-palette="0">
+            <span>Acid DMT</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#ff2ea6,#2ef2e2,#ffd166);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="1">
+            <span>Ultraviolet</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#a855f7,#38bdf8,#f43f9e);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="2">
+            <span>Goa Sunset</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#ff5e3a,#ffd166,#7c3aed);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="3">
+            <span>Bio Mycelium</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#34d399,#2ef2e2,#0ea5e9);"></span>
+          </button>
+        </div>
+        <button class="btn btn-rect palette-btn" data-palette="4">
+          <span>Liquid Mercury Rainbow</span>
+          <span class="swatch" style="background:linear-gradient(135deg,#ffffff,#38bdf8,#ff2ea6,#ffd166);"></span>
+        </button>
+
+        <div class="section-title" style="margin-top:4px;">Kaleidoscope Symmetry</div>
+        <div class="grid-4">
+          <button class="btn btn-rect active" data-kaleid="0">Off</button>
+          <button class="btn btn-rect" data-kaleid="4">4×</button>
+          <button class="btn btn-rect" data-kaleid="6">6×</button>
+          <button class="btn btn-rect" data-kaleid="8">8×</button>
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-bloom">HDR Bloom</label><span id="v-bloom">0.95</span></div>
+          <input type="range" id="sl-bloom" min="0.0" max="1.8" step="0.05" value="0.95" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-chroma">Chromatic Prism Split</label><span id="v-chroma">0.005</span></div>
+          <input type="range" id="sl-chroma" min="0.0" max="0.018" step="0.001" value="0.005" />
+        </div>
+
+        <div class="section-title" style="margin-top:2px;">Render Quality</div>
+        <div class="grid-3">
+          <button class="btn btn-rect" data-qual="0.65">0.65× Fast</button>
+          <button class="btn btn-rect active" data-qual="0.85">0.85× High</button>
+          <button class="btn btn-rect" data-qual="1.0">1.0× Ultra</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="cinema-hint hud-layer">Drag Steer/Orbit • WASD / Arrows Fly • Space Pause • S PNG • H Pure Cinema Mode</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3>WebGL2 Initialization Notice</h3>
+      <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.45;">MANDEL-TURING COSMOS 3D requires WebGL2 (GLSL ES 3.00 &amp; 3D Textures). Details:</p>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><radialGradient id="g" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#ff2ea6"/><stop offset="50%" stop-color="#2ef2e2"/><stop offset="100%" stop-color="#04020a"/></radialGradient></defs>
+            <rect width="512" height="512" rx="116" fill="#04020a"/>
+            <circle cx="256" cy="256" r="176" fill="url(#g)" opacity="0.9"/>
+            <polygon points="256,88 398,172 398,340 256,424 114,340 114,172" fill="none" stroke="#ffd166" stroke-width="10" opacity="0.85"/>
+            <circle cx="256" cy="256" r="54" fill="#04020a" stroke="#2ef2e2" stroke-width="10"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          const manifest = {
+            name: "MANDEL-TURING COSMOS 3D",
+            short_name: "MandelTuring",
+            description: "Endless 3D Mandelbulb universe fused with live 3D GPU Reaction-Diffusion & psychedelic music.",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#04020a",
+            theme_color: "#04020a",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. GENERATIVE PSYCHEDELIC MUSIC ENGINE (PURE WEB AUDIO API + FFT)
+         ========================================================================= */
+      class PsychedelicSynth {
+        constructor() {
+          this.ctx = null;
+          this.running = false;
+          this.mode = "goa"; // goa | psybient | drone
+          this.volume = 0.75;
+          this.masterGain = null;
+          this.analyser = null;
+          this.fftData = null;
+          this.delayL = null;
+          this.delayR = null;
+          this.padOscs = [];
+          this.padFilter = null;
+          this.stepIdx = 0;
+          this.nextNoteTime = 0;
+          this.schedulerId = null;
+
+          // Smoothed real-time frequency bands (0..1)
+          this.bass = 0;
+          this.mid = 0;
+          this.treble = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this._buildMasterBus();
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+
+          this.running = !this.running;
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(this.running ? this.volume : 0.0, now, 0.15);
+
+          if (this.running) {
+            this.nextNoteTime = now + 0.05;
+            this._startScheduler();
+          } else {
+            this._stopScheduler();
+          }
+          return this.running;
+        }
+
+        setVolume(v) {
+          this.volume = v;
+          if (this.masterGain && this.running) {
+            this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08);
+          }
+        }
+
+        setMode(m) {
+          this.mode = m;
+          this.stepIdx = 0;
+        }
+
+        _buildMasterBus() {
+          const ctx = this.ctx;
+          this.masterGain = ctx.createGain();
+          this.masterGain.gain.value = 0.0;
+
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14;
+          comp.knee.value = 18;
+          comp.ratio.value = 6;
+          comp.attack.value = 0.005;
+          comp.release.value = 0.18;
+
+          this.analyser = ctx.createAnalyser();
+          this.analyser.fftSize = 256;
+          this.analyser.smoothingTimeConstant = 0.78;
+          this.fftData = new Uint8Array(this.analyser.frequencyBinCount);
+
+          // Stereo Ping-Pong Delay + Shimmer Feedback
+          this.fxSend = ctx.createGain();
+          this.fxSend.gain.value = 0.42;
+
+          this.delayL = ctx.createDelay(1.0);
+          this.delayR = ctx.createDelay(1.0);
+          this.delayL.delayTime.value = 0.34;
+          this.delayR.delayTime.value = 0.51;
+
+          const fbL = ctx.createGain(); fbL.gain.value = 0.44;
+          const fbR = ctx.createGain(); fbR.gain.value = 0.44;
+          const lpFx = ctx.createBiquadFilter(); lpFx.type = "lowpass"; lpFx.frequency.value = 2600;
+
+          const panL = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          const panR = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          if (panL && panR) { panL.pan.value = -0.65; panR.pan.value = 0.65; }
+
+          this.fxSend.connect(this.delayL);
+          this.delayL.connect(fbL); fbL.connect(lpFx); lpFx.connect(this.delayR);
+          this.delayR.connect(fbR); fbR.connect(this.delayL);
+
+          if (panL && panR) {
+            this.delayL.connect(panL); panL.connect(comp);
+            this.delayR.connect(panR); panR.connect(comp);
+          } else {
+            this.delayL.connect(comp);
+            this.delayR.connect(comp);
+          }
+
+          this.dryBus = ctx.createGain();
+          this.dryBus.connect(comp);
+          comp.connect(this.masterGain);
+          this.masterGain.connect(this.analyser);
+          this.analyser.connect(ctx.destination);
+
+          // Continuous Evolving Cosmic Pad / Drone Bed
+          this.padFilter = ctx.createBiquadFilter();
+          this.padFilter.type = "lowpass";
+          this.padFilter.frequency.value = 420;
+          this.padFilter.Q.value = 2.8;
+          const padGain = ctx.createGain();
+          padGain.gain.value = 0.14;
+          this.padFilter.connect(padGain);
+          padGain.connect(this.dryBus);
+          padGain.connect(this.fxSend);
+
+          const padFreqs = [73.42, 110.0, 146.83, 220.6]; // D2, A2, D3, A3 detuned
+          padFreqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = idx % 2 === 0 ? "sawtooth" : "triangle";
+            osc.frequency.value = f;
+            osc.detune.value = (idx - 1.5) * 9;
+            osc.connect(this.padFilter);
+            osc.start();
+            this.padOscs.push(osc);
+          });
+        }
+
+        _startScheduler() {
+          this._stopScheduler();
+          this.schedulerId = setInterval(() => this._schedule(), 25);
+        }
+
+        _stopScheduler() {
+          if (this.schedulerId) {
+            clearInterval(this.schedulerId);
+            this.schedulerId = null;
+          }
+        }
+
+        _schedule() {
+          if (!this.running || !this.ctx) return;
+          const bpm = this.mode === "goa" ? 132 : (this.mode === "psybient" ? 92 : 68);
+          const stepDur = (60 / bpm) / 4; // 16th note
+          while (this.nextNoteTime < this.ctx.currentTime + 0.12) {
+            this._triggerStep(this.stepIdx, this.nextNoteTime, stepDur);
+            this.nextNoteTime += stepDur;
+            this.stepIdx = (this.stepIdx + 1) % 64;
+          }
+        }
+
+        _triggerStep(step, t, stepDur) {
+          const ctx = this.ctx;
+          // Phrygian Dominant D scale (D, Eb, F#, G, A, Bb, C)
+          const phrygian = [73.42, 77.78, 92.50, 98.00, 110.00, 116.54, 130.81, 146.83];
+          const lydian   = [146.83, 164.81, 185.00, 207.65, 220.00, 246.94, 277.18, 293.66];
+
+          // Modulate evolving cosmic pad filter
+          const lfo = 240 + (Math.sin(t * 0.35) * 0.5 + 0.5) * (this.mode === "drone" ? 520 : 900);
+          this.padFilter.frequency.setTargetAtTime(lfo, t, 0.15);
+
+          if (this.mode === "goa") {
+            // 1. Punchy Psytrance 4-on-the-floor Kick
+            if (step % 4 === 0) {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(165, t);
+              osc.frequency.exponentialRampToValueAtTime(42, t + 0.085);
+              g.gain.setValueAtTime(0.75, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+              osc.connect(g); g.connect(this.dryBus);
+              osc.start(t); osc.stop(t + 0.17);
+            }
+            // 2. Rolling 16th-note Psy Bassline (steps 1, 2, 3 of each beat)
+            if (step % 4 !== 0) {
+              const osc = ctx.createOscillator();
+              const flt = ctx.createBiquadFilter();
+              const g = ctx.createGain();
+              osc.type = "sawtooth";
+              const root = (step >= 48) ? 77.78 : 73.42; // D2 -> Eb2 turnaround
+              osc.frequency.setValueAtTime(root, t);
+              flt.type = "lowpass";
+              flt.frequency.setValueAtTime(620, t);
+              flt.frequency.exponentialRampToValueAtTime(140, t + stepDur * 0.85);
+              flt.Q.value = 3.5;
+              g.gain.setValueAtTime(0.28, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.9);
+              osc.connect(flt); flt.connect(g); g.connect(this.dryBus);
+              osc.start(t); osc.stop(t + stepDur);
+            }
+            // 3. Resonant Squelchy Acid 303 Lead
+            const acidPattern = [0, -1, 2, 1, 4, -1, 5, 2, 7, -1, 4, 2, 1, 0, -1, 6];
+            const noteIdx = acidPattern[step % 16];
+            if (noteIdx >= 0) {
+              const osc = ctx.createOscillator();
+              const flt = ctx.createBiquadFilter();
+              const g = ctx.createGain();
+              osc.type = "sawtooth";
+              const oct = (step % 32 >= 16) ? 4 : 2;
+              osc.frequency.setValueAtTime(phrygian[noteIdx] * oct, t);
+              flt.type = "lowpass";
+              const sweep = 900 + Math.sin(t * 0.8) * 650;
+              flt.frequency.setValueAtTime(sweep + 1400, t);
+              flt.frequency.exponentialRampToValueAtTime(Math.max(180, sweep * 0.35), t + stepDur * 1.4);
+              flt.Q.value = 11.0;
+              g.gain.setValueAtTime(0.16, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.5);
+              osc.connect(flt); flt.connect(g);
+              g.connect(this.dryBus); g.connect(this.fxSend);
+              osc.start(t); osc.stop(t + stepDur * 1.6);
+            }
+            // 4. Shimmering Off-beat Hi-Hats
+            if (step % 2 === 1) {
+              const osc = ctx.createOscillator();
+              const flt = ctx.createBiquadFilter();
+              const g = ctx.createGain();
+              osc.type = "square";
+              osc.frequency.setValueAtTime(6400 + (step % 4) * 900, t);
+              flt.type = "highpass"; flt.frequency.value = 5500;
+              g.gain.setValueAtTime(step % 4 === 2 ? 0.08 : 0.035, t);
+              g.gain.exponentialRampToValueAtTime(0.0005, t + 0.04);
+              osc.connect(flt); flt.connect(g); g.connect(this.dryBus);
+              osc.start(t); osc.stop(t + 0.045);
+            }
+          } else if (this.mode === "psybient") {
+            // Hypnotic Lydian Arpeggio + Deep Breathing Sub
+            if (step % 16 === 0) {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(step % 32 === 0 ? 55.0 : 73.42, t);
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(0.32, t + 0.25);
+              g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 14);
+              osc.connect(g); g.connect(this.dryBus);
+              osc.start(t); osc.stop(t + stepDur * 15);
+            }
+            if (step % 2 === 0) {
+              const arp = [0, 2, 4, 7, 5, 4, 2, 1];
+              const f = lydian[arp[(step >> 1) % arp.length]] * (step % 16 < 8 ? 1 : 2);
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(f, t);
+              g.gain.setValueAtTime(0.12, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 2.8);
+              osc.connect(g); g.connect(this.dryBus); g.connect(this.fxSend);
+              osc.start(t); osc.stop(t + stepDur * 3.0);
+            }
+          } else {
+            // Shamanic Drone: Deep resonant pulses & sparse crystalline bells
+            if (step % 8 === 0) {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(73.42, t);
+              osc.frequency.exponentialRampToValueAtTime(55.0, t + 0.4);
+              g.gain.setValueAtTime(0.35, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+              osc.connect(g); g.connect(this.dryBus);
+              osc.start(t); osc.stop(t + 0.95);
+            }
+            if (step % 12 === 0) {
+              const bell = lydian[(step / 12 | 0) % lydian.length] * 2.0;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(bell, t);
+              g.gain.setValueAtTime(0.11, t);
+              g.gain.exponentialRampToValueAtTime(0.0005, t + 2.2);
+              osc.connect(g); g.connect(this.fxSend);
+              osc.start(t); osc.stop(t + 2.3);
+            }
+          }
+        }
+
+        sampleFFT(time) {
+          if (this.running && this.analyser && this.fftData) {
+            this.analyser.getByteFrequencyData(this.fftData);
+            let b = 0, m = 0, tr = 0;
+            for (let i = 0; i < 8; i++) b += this.fftData[i];
+            for (let i = 8; i < 36; i++) m += this.fftData[i];
+            for (let i = 36; i < 96; i++) tr += this.fftData[i];
+            const tb = (b / (8 * 255));
+            const tm = (m / (28 * 255));
+            const ttr = (tr / (60 * 255));
+            this.bass += (tb - this.bass) * 0.35;
+            this.mid += (tm - this.mid) * 0.28;
+            this.treble += (ttr - this.treble) * 0.25;
+          } else {
+            // Subtle organic idle breathing when audio is muted
+            this.bass = 0.14 + 0.10 * Math.sin(time * 1.4);
+            this.mid = 0.12 + 0.08 * Math.sin(time * 2.1 + 1.0);
+            this.treble = 0.10 + 0.06 * Math.cos(time * 2.9);
+          }
+        }
+      }
+
+      const synth = new PsychedelicSynth();
+
+      /* =========================================================================
+         3. SIMULATION & VISUAL CONFIGURATION
+         ========================================================================= */
+      const TURING_PRESETS = {
+        coral:     { F: 0.0545, k: 0.0620, name: "Biolume Coral" },
+        labyrinth: { F: 0.0370, k: 0.0600, name: "Psychedelic Labyrinth" },
+        mitosis:   { F: 0.0280, k: 0.0620, name: "Cosmic Mitosis" },
+        pulse:     { F: 0.0180, k: 0.0510, name: "Acid Pulse Waves" }
+      };
+
+      const cfg = {
+        turingDim: 48,
+        F: 0.0545,
+        k: 0.0620,
+        morphDepth: 0.14,
+        turingScale: 0.95,
+        universeMode: 0, // 0: Cosmos, 1: Tunnel, 2: Giant Core
+        power: 8.0,
+        flightSpeed: 1.0,
+        autopilot: true,
+        palette: 0,      // 0..4
+        kaleidoscope: 0, // 0, 4, 6, 8
+        bloom: 0.95,
+        chroma: 0.005,
+        quality: 0.85,
+        audioReact: 1.0,
+        paused: false
+      };
+
+      /* =========================================================================
+         4. GLSL ES 3.00 SHADERS
+         ========================================================================= */
+      const VS_TRI = `#version 300 es
+      out vec2 vUv;
+      void main() {
+        vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+
+      // 3D Gray-Scott Seed Shader
+      const FS_TURING_SEED = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform float uZ;
+      uniform float uRand;
+
+      float hash3(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      void main() {
+        vec3 p = vec3(vUv, uZ);
+        vec3 cell = floor(p * 6.0);
+        vec3 f = fract(p * 6.0) - 0.5;
+        float h = hash3(cell + uRand * 29.0);
+        float u = 1.0, v = 0.0;
+        if (h > 0.58 && length(f) < 0.32) {
+          u = 0.50;
+          v = 0.28 + hash3(p * 41.0 + uRand) * 0.15;
+        }
+        fragColor = vec4(u, v, 0.0, 1.0);
+      }`;
+
+      // 3D Gray-Scott PDE Compute Shader (7-point Isotropic 3D Laplacian + Audio Bass Modulation)
+      const FS_TURING_PDE = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler3D uVol;
+      uniform float uZ;
+      uniform float uInvDim;
+      uniform float uF;
+      uniform float uK;
+      uniform float uBass;
+
+      void main() {
+        vec3 uvw = vec3(vUv, uZ);
+        float d = uInvDim;
+        vec2 c = texture(uVol, uvw).rg;
+
+        vec2 sum6 =
+          texture(uVol, uvw + vec3( d, 0.0, 0.0)).rg +
+          texture(uVol, uvw + vec3(-d, 0.0, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0,  d, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0, -d, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0, 0.0,  d)).rg +
+          texture(uVol, uvw + vec3(0.0, 0.0, -d)).rg;
+
+        vec2 lap = sum6 * 0.16666667 - c;
+
+        // Audio bass subtly breathes into the chemical feed rate
+        float F = clamp(uF + uBass * 0.0055, 0.012, 0.075);
+        float k = uK;
+
+        const float Du = 0.21;
+        const float Dv = 0.105;
+        float uvv = c.x * c.y * c.y;
+
+        float nextU = clamp(c.x + (Du * lap.x - uvv + F * (1.0 - c.x)), 0.0, 1.0);
+        float nextV = clamp(c.y + (Dv * lap.y + uvv - (F + k) * c.y), 0.0, 1.0);
+        fragColor = vec4(nextU, nextV, 0.0, 1.0);
+      }`;
+
+      // ENDLESS 3D MANDELBULB UNIVERSE + LIVE 3D TURING FUSION RAYMARCHER
+      const FS_RAYMARCH = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler3D uTuringTex;
+      uniform vec3 uCamPos, uCamRight, uCamUp, uCamFwd;
+      uniform float uAspect, uTanHalfFov, uTime;
+      uniform int uUniverseMode; // 0: Cosmos, 1: Tunnel, 2: Giant Core
+      uniform float uPower;
+      uniform float uMorphDepth;
+      uniform float uTuringScale;
+      uniform int uPalette;
+      uniform float uBass, uMid, uTreble;
+
+      mat2 rot2(float a) {
+        float c = cos(a), s = sin(a);
+        return mat2(c, -s, s, c);
+      }
+
+      // 5 Curated IQ Cosine Psychedelic Palettes
+      vec3 psyPalette(float t, int pal) {
+        vec3 a, b, c, d;
+        if (pal == 0) {
+          // 0: Acid DMT Spectrum
+          a = vec3(0.52, 0.50, 0.52); b = vec3(0.48, 0.48, 0.48);
+          c = vec3(1.00, 1.00, 1.00); d = vec3(0.00, 0.33, 0.67);
+        } else if (pal == 1) {
+          // 1: Electric Ultraviolet
+          a = vec3(0.42, 0.25, 0.58); b = vec3(0.48, 0.42, 0.42);
+          c = vec3(1.00, 1.00, 1.00); d = vec3(0.72, 0.18, 0.45);
+        } else if (pal == 2) {
+          // 2: Cosmic Goa Sunset
+          a = vec3(0.55, 0.42, 0.38); b = vec3(0.45, 0.45, 0.48);
+          c = vec3(1.00, 1.00, 0.85); d = vec3(0.02, 0.16, 0.42);
+        } else if (pal == 3) {
+          // 3: Bioluminescent Mycelium
+          a = vec3(0.22, 0.52, 0.48); b = vec3(0.32, 0.46, 0.48);
+          c = vec3(1.00, 0.90, 1.00); d = vec3(0.35, 0.12, 0.62);
+        } else {
+          // 4: Liquid Mercury Rainbow
+          a = vec3(0.65, 0.65, 0.68); b = vec3(0.35, 0.35, 0.35);
+          c = vec3(1.50, 1.45, 1.55); d = vec3(0.10, 0.40, 0.72);
+        }
+        return a + b * cos(6.2831853 * (c * t + d));
+      }
+
+      // True 3D Mandelbulb Distance Estimator + Orbit Trap
+      vec2 mandelbulbDE(vec3 p, float power) {
+        vec3 z = p;
+        float dr = 1.0;
+        float r = 0.0;
+        float trap = 1e6;
+
+        for (int i = 0; i < 7; i++) {
+          r = length(z);
+          if (r > 2.2) break;
+          trap = min(trap, r);
+
+          float theta = acos(clamp(z.z / max(r, 1e-5), -1.0, 1.0));
+          float phi = atan(z.y, z.x);
+          dr = pow(r, power - 1.0) * power * dr + 1.0;
+
+          float zr = pow(r, power);
+          theta *= power;
+          phi *= power;
+
+          z = zr * vec3(sin(theta) * cos(phi), sin(phi) * sin(theta), cos(theta));
+          z += p;
+        }
+        return vec2(0.5 * log(max(r, 1e-5)) * r / max(dr, 1e-5), clamp(trap, 0.0, 1.5));
+      }
+
+      // Scene Distance Estimator: Universe Modes + Live 3D Turing Fusion
+      // Returns vec3(dist, orbitTrap, turingV)
+      vec3 mapScene(vec3 p) {
+        float turingV = texture(uTuringTex, fract(p * uTuringScale * 0.35)).g;
+        float dynPower = uPower + sin(uTime * 0.35) * 0.25 + uBass * 0.55;
+        vec2 mb;
+
+        if (uUniverseMode == 0) {
+          // Endless Mandelbulb Cosmos: Infinite 3D Domain Repetition
+          const float cell = 4.6;
+          vec3 id = floor((p + cell * 0.5) / cell);
+          vec3 q = mod(p + cell * 0.5, cell) - cell * 0.5;
+          float h = fract(sin(dot(id, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+          q.xz *= rot2(uTime * 0.14 * (h - 0.5) + h * 6.28);
+          q.xy *= rot2(h * 3.14);
+          mb = mandelbulbDE(q * 0.88, dynPower);
+          mb.x /= 0.88;
+        } else if (uUniverseMode == 1) {
+          // Infinite Fractal Tunnel: Warped Hyperspace Corridor
+          vec3 q = p;
+          q.xy *= rot2(q.z * 0.14 + uTime * 0.18);
+          q.xy += vec2(sin(q.z * 0.25) * 0.55, cos(q.z * 0.22) * 0.55);
+          // Carve central flight tube & fold space
+          float tube = 0.85 - length(q.xy);
+          vec3 r = mod(q + 2.0, 4.0) - 2.0;
+          mb = mandelbulbDE(r * 0.92, dynPower);
+          mb.x = max(mb.x / 0.92, tube);
+        } else {
+          // Giant Mandelbulb Core
+          vec3 q = p;
+          q.xz *= rot2(uTime * 0.10);
+          mb = mandelbulbDE(q * 0.62, dynPower);
+          mb.x /= 0.62;
+        }
+
+        // Morphogenesis Displacement: Living Turing coral veins physically grow on the fractal
+        float disp = -uMorphDepth * (turingV - 0.26) * (1.0 + uBass * 0.45);
+        float d = mb.x + disp * 0.45;
+        return vec3(d, mb.y, turingV);
+      }
+
+      vec3 calcNormal(vec3 p) {
+        const float e = 0.0025;
+        vec2 k = vec2(1.0, -1.0);
+        return normalize(
+          k.xyy * mapScene(p + k.xyy * e).x +
+          k.yyx * mapScene(p + k.yyx * e).x +
+          k.yxy * mapScene(p + k.yxy * e).x +
+          k.xxx * mapScene(p + k.xxx * e).x
+        );
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+        vec3 ro = uCamPos;
+
+        float t = 0.0;
+        float maxDist = 26.0;
+        bool hit = false;
+        vec3 res = vec3(0.0);
+        float glow = 0.0;
+
+        for (int i = 0; i < 84; i++) {
+          vec3 p = ro + rd * t;
+          res = mapScene(p);
+          float d = res.x;
+          glow += exp(-abs(d) * 7.5) * (0.022 + res.z * 0.045);
+          if (d < 0.0022 * (1.0 + t * 0.18)) {
+            hit = true;
+            break;
+          }
+          t += d * 0.78;
+          if (t > maxDist) break;
+        }
+
+        // Deep Psychedelic Nebula Void Backdrop
+        vec3 bgCol = psyPalette(rd.y * 0.35 + uTime * 0.04, uPalette) * 0.10;
+        bgCol += psyPalette(uTime * 0.06 + length(ndc) * 0.3, uPalette) * glow * (0.35 + uMid * 0.55);
+
+        if (!hit) {
+          fragColor = vec4(bgCol, 1.0);
+          return;
+        }
+
+        vec3 hitP = ro + rd * t;
+        vec3 N = calcNormal(hitP);
+        vec3 V = -rd;
+        vec3 L1 = normalize(vec3(0.6, 0.8, 0.45));
+        vec3 H1 = normalize(L1 + V);
+
+        float NdotV = max(dot(N, V), 0.001);
+        float NdotL = max(dot(N, L1), 0.0);
+        float spec = pow(max(dot(N, H1), 0.0), 42.0);
+        float fresnel = pow(1.0 - NdotV, 3.0);
+
+        // 3-Tap Ambient Occlusion
+        float ao = 1.0;
+        ao -= max(0.0, 0.06 - mapScene(hitP + N * 0.06).x) * 4.2;
+        ao -= max(0.0, 0.15 - mapScene(hitP + N * 0.15).x) * 2.0;
+        ao = clamp(ao, 0.18, 1.0);
+
+        // Psychedelic Orbit-Trap + Live Turing Bioluminescent Veins
+        float trap = res.y;
+        float turingV = res.z;
+        vec3 baseCol = psyPalette(trap * 1.15 + uTime * 0.06 + uMid * 0.25, uPalette);
+        vec3 veinCol = psyPalette(trap * 0.65 + 0.48 + uTime * 0.09, uPalette);
+        float veinMask = smoothstep(0.16, 0.40, turingV);
+
+        vec3 col = baseCol * (0.18 + NdotL * 0.85) * ao;
+        col += veinCol * veinMask * (0.65 + uBass * 1.45);
+        col += psyPalette(fresnel + uTime * 0.1, uPalette) * fresnel * (0.95 + uTreble * 1.2);
+        col += vec3(1.0, 0.98, 0.95) * spec * 1.25;
+        col += psyPalette(uTime * 0.08 + trap, uPalette) * glow * 0.42;
+
+        // Exponential Cosmic Fog
+        float fog = 1.0 - exp(-t * 0.075);
+        col = mix(col, bgCol, clamp(fog, 0.0, 0.95));
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // Half-Res Separable Gaussian Bloom
+      const FS_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      uniform float uExtract;
+      void main() {
+        float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 res = vec3(0.0);
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.5).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.55, 1.15, lum);
+          }
+          res += s * w[abs(i)];
+        }
+        fragColor = vec4(res, 1.0);
+      }`;
+
+      // Psychedelic Final Composite: Kaleidoscope + Breathing Warp + Audio Chromatic Split + ACES
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler2D uScene;
+      uniform sampler2D uBloom;
+      uniform float uBloomStr;
+      uniform float uChroma;
+      uniform float uKaleid;
+      uniform float uBass;
+      uniform float uTime;
+
+      vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      vec2 applyKaleidoscope(vec2 uv, float segs) {
+        if (segs < 2.0) return uv;
+        vec2 p = uv - 0.5;
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        float sector = 6.2831853 / segs;
+        a = mod(a, sector);
+        a = abs(a - sector * 0.5);
+        return vec2(cos(a), sin(a)) * r + 0.5;
+      }
+
+      void main() {
+        // Subtle psychedelic breathing warp
+        vec2 uv = vUv;
+        vec2 p = uv - 0.5;
+        float breathe = 1.0 - (0.012 + uBass * 0.025) * sin(uTime * 1.8);
+        uv = p * breathe + 0.5;
+
+        // Optional Kaleidoscope radial mirror folding
+        uv = applyKaleidoscope(uv, uKaleid);
+
+        // Audio-reactive radial Chromatic Aberration
+        float ca = uChroma * (1.0 + uBass * 2.2);
+        vec2 off = (uv - 0.5) * ca;
+
+        vec3 sc = vec3(
+          texture(uScene, uv + off).r,
+          texture(uScene, uv).g,
+          texture(uScene, uv - off).b
+        );
+        vec3 bl = texture(uBloom, uv).rgb;
+
+        vec3 col = aces((sc + bl * uBloomStr) * 1.08);
+
+        // Deep vignette
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.56;
+        col *= clamp(vig, 0.38, 1.0);
+
+        // Fine film grain
+        float grain = fract(sin(dot(vUv * 850.0 + uTime * 19.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        col += grain * 0.014;
+
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         5. WEBGL2 PIPELINE & 3D TURING VOLUME SETUP
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+      let progSeed, progPde, progRay, progBlur, progComp;
+      let vaoEmpty, fboSlice, texVolA, texVolB;
+      let fboScene, fboBloomA, fboBloomB;
+      let volFmt, volType, sceneFmt, sceneType;
+      let renderW = 1, renderH = 1, dispW = 1, dispH = 1;
+
+      function showError(msg) {
+        document.getElementById("error-log").textContent = msg;
+        document.getElementById("error-overlay").style.display = "flex";
+      }
+
+      function compile(type, src, label) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(`[${label}] ` + gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      function makeProg(vs, fs, label) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, label + " VS"));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, label + " FS"));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error(`[${label} Link] ` + gl.getProgramInfoLog(p));
+        }
+        return p;
+      }
+
+      function createVolumeTex(size, fmt, type) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_3D, tex);
+        gl.texImage3D(gl.TEXTURE_3D, 0, fmt, size, size, size, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+        return tex;
+      }
+
+      function create2DFBO(w, h, fmt, type) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, w, h, ok };
+      }
+
+      function destroy2DFBO(o) {
+        if (!o) return;
+        gl.deleteTexture(o.tex);
+        gl.deleteFramebuffer(o.fbo);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+        if (!gl) {
+          showError("WebGL2 is not supported by this browser or GPU.");
+          return false;
+        }
+
+        const hasFloat = gl.getExtension("EXT_color_buffer_float");
+        const hasHalf = gl.getExtension("EXT_color_buffer_half_float");
+        if (hasFloat || hasHalf) {
+          volFmt = gl.RGBA16F; volType = gl.HALF_FLOAT;
+          sceneFmt = gl.RGBA16F; sceneType = gl.HALF_FLOAT;
+        } else {
+          volFmt = gl.RGBA8; volType = gl.UNSIGNED_BYTE;
+          sceneFmt = gl.RGBA8; sceneType = gl.UNSIGNED_BYTE;
+        }
+
+        try {
+          progSeed = makeProg(VS_TRI, FS_TURING_SEED, "TuringSeed");
+          progPde  = makeProg(VS_TRI, FS_TURING_PDE, "TuringPDE");
+          progRay  = makeProg(VS_TRI, FS_RAYMARCH, "Raymarch");
+          progBlur = makeProg(VS_TRI, FS_BLUR, "Blur");
+          progComp = makeProg(VS_TRI, FS_COMPOSITE, "Composite");
+        } catch (err) {
+          showError(err.message);
+          return false;
+        }
+
+        vaoEmpty = gl.createVertexArray();
+        fboSlice = gl.createFramebuffer();
+
+        texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+        texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          volFmt = gl.RGBA8; volType = gl.UNSIGNED_BYTE;
+          gl.deleteTexture(texVolA); gl.deleteTexture(texVolB);
+          texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+          texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+        resize();
+        return true;
+      }
+
+      function resize() {
+        if (!gl) return;
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+        dispW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        dispH = Math.max(1, Math.floor(window.innerHeight * dpr));
+        canvas.width = dispW;
+        canvas.height = dispH;
+
+        renderW = Math.max(1, Math.floor(dispW * cfg.quality));
+        renderH = Math.max(1, Math.floor(dispH * cfg.quality));
+
+        destroy2DFBO(fboScene); destroy2DFBO(fboBloomA); destroy2DFBO(fboBloomB);
+        fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType);
+        if (!fboScene.ok) {
+          sceneFmt = gl.RGBA8; sceneType = gl.UNSIGNED_BYTE;
+          destroy2DFBO(fboScene);
+          fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType);
+        }
+        fboBloomA = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE);
+        fboBloomB = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE);
+      }
+
+      /* =========================================================================
+         6. 3D TURING COMPUTE PASSES
+         ========================================================================= */
+      function seedTuring(warmup = 90) {
+        const N = cfg.turingDim;
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progSeed);
+        gl.uniform1f(gl.getUniformLocation(progSeed, "uRand"), Math.random());
+        const locZ = gl.getUniformLocation(progSeed, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+        for (let z = 0; z < N; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, z);
+          gl.uniform1f(locZ, (z + 0.5) / N);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (warmup > 0) stepTuring(warmup, 0);
+      }
+
+      function stepTuring(steps, bass) {
+        const N = cfg.turingDim;
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progPde);
+        gl.uniform1i(gl.getUniformLocation(progPde, "uVol"), 0);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uInvDim"), 1.0 / N);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uF"), cfg.F);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uK"), cfg.k);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uBass"), bass);
+        const locZ = gl.getUniformLocation(progPde, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+
+        for (let s = 0; s < steps; s++) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_3D, texVolA);
+          for (let z = 0; z < N; z++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolB, 0, z);
+            gl.uniform1f(locZ, (z + 0.5) / N);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          const tmp = texVolA; texVolA = texVolB; texVolB = tmp;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      /* =========================================================================
+         7. CAMERA FLIGHT & RENDER LOOP
+         ========================================================================= */
+      const cam = {
+        x: 0, y: 0, z: 3.4,
+        yaw: 0, pitch: 0, roll: 0,
+        targetYaw: 0, targetPitch: 0,
+        flightT: 0
+      };
+      const keys = {};
+
+      function updateCamera(dt, time) {
+        const spd = cfg.flightSpeed;
+        if (cfg.autopilot) {
+          cam.flightT += dt * spd;
+          if (cfg.universeMode === 0) {
+            // Endless Mandelbulb Cosmos: smooth weaving flight between cells
+            cam.x = Math.sin(cam.flightT * 0.24) * 1.45 + 2.3;
+            cam.y = Math.cos(cam.flightT * 0.19) * 1.25 + 2.3;
+            cam.z = cam.flightT * 0.85;
+            cam.targetYaw = Math.sin(cam.flightT * 0.18) * 0.45;
+            cam.targetPitch = Math.cos(cam.flightT * 0.15) * 0.25;
+            cam.roll = Math.sin(cam.flightT * 0.22) * 0.16;
+          } else if (cfg.universeMode === 1) {
+            // Infinite Fractal Tunnel: straight down the warped corridor
+            cam.x = Math.sin(cam.flightT * 0.55) * 0.18;
+            cam.y = Math.cos(cam.flightT * 0.48) * 0.18;
+            cam.z = cam.flightT * 1.65;
+            cam.targetYaw = Math.sin(cam.flightT * 0.3) * 0.12;
+            cam.targetPitch = Math.cos(cam.flightT * 0.28) * 0.10;
+            cam.roll = Math.sin(cam.flightT * 0.35) * 0.22;
+          } else {
+            // Giant Mandelbulb Core: graceful close-up orbit
+            const r = 3.25 + Math.sin(cam.flightT * 0.25) * 0.55;
+            const ang = cam.flightT * 0.28;
+            cam.x = Math.sin(ang) * r;
+            cam.y = Math.sin(cam.flightT * 0.19) * 1.1;
+            cam.z = Math.cos(ang) * r;
+            cam.targetYaw = ang + Math.PI;
+            cam.targetPitch = -Math.atan2(cam.y, r);
+            cam.roll = Math.sin(cam.flightT * 0.2) * 0.08;
+          }
+        } else {
+          cam.roll *= Math.max(0, 1 - dt * 4);
+        }
+
+        cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, dt * 6);
+        cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 6);
+
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        const fx = sy * cp, fy = sp, fz = cy * cp;
+        let rx = cy, ry = 0, rz = -sy;
+        let ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+        // Apply subtle banking roll
+        const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll);
+        const brx = rx * cr + ux * sr, bry = ry * cr + uy * sr, brz = rz * cr + uz * sr;
+        const bux = -rx * sr + ux * cr, buy = -ry * sr + uy * cr, buz = -rz * sr + uz * cr;
+
+        // Free Fly WASD / Arrow keys
+        if (!cfg.autopilot) {
+          const move = dt * 2.2 * Math.max(0.4, spd);
+          if (keys["KeyW"] || keys["ArrowUp"])    { cam.x += fx * move; cam.y += fy * move; cam.z += fz * move; }
+          if (keys["KeyS"] || keys["ArrowDown"])  { cam.x -= fx * move; cam.y -= fy * move; cam.z -= fz * move; }
+          if (keys["KeyA"] || keys["ArrowLeft"])  { cam.x -= brx * move; cam.y -= bry * move; cam.z -= brz * move; }
+          if (keys["KeyD"] || keys["ArrowRight"]) { cam.x += brx * move; cam.y += bry * move; cam.z += brz * move; }
+        }
+
+        const fov = 54 * Math.PI / 180;
+        return {
+          aspect: renderW / Math.max(1, renderH),
+          tanHalfFov: Math.tan(fov * 0.5),
+          fx, fy, fz, rx: brx, ry: bry, rz: brz, ux: bux, uy: buy, uz: buz
+        };
+      }
+
+      function renderFrame(time, basis, bass, mid, treble) {
+        // PASS 1: Raymarch Endless Mandelbulb + 3D Turing -> fboScene
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.useProgram(progRay);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_3D, texVolA);
+        gl.uniform1i(gl.getUniformLocation(progRay, "uTuringTex"), 0);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamPos"), cam.x, cam.y, cam.z);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTime"), time);
+        gl.uniform1i(gl.getUniformLocation(progRay, "uUniverseMode"), cfg.universeMode);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uPower"), cfg.power);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uMorphDepth"), cfg.morphDepth);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTuringScale"), cfg.turingScale);
+        gl.uniform1i(gl.getUniformLocation(progRay, "uPalette"), cfg.palette);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uMid"), mid);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTreble"), treble);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 2 & 3: Half-Res Separable Gaussian Bloom
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 4: Psychedelic Composite -> Screen
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, dispW, dispH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBloomStr"), cfg.bloom);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uChroma"), cfg.chroma);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uKaleid"), cfg.kaleidoscope);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uTime"), time);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      /* =========================================================================
+         8. LIVE MINI FFT SPECTRUM VISUALIZER & UI BINDINGS
+         ========================================================================= */
+      const fftCanvas = document.getElementById("fft-canvas");
+      const fftCtx = fftCanvas.getContext("2d");
+
+      function drawFFT(time) {
+        const w = fftCanvas.width, h = fftCanvas.height;
+        fftCtx.clearRect(0, 0, w, h);
+        const bars = 24;
+        const bw = w / bars;
+        for (let i = 0; i < bars; i++) {
+          let val;
+          if (synth.running && synth.fftData) {
+            val = synth.fftData[i * 2] / 255;
+          } else {
+            val = 0.12 + 0.10 * Math.sin(time * 2.5 + i * 0.45);
+          }
+          const bh = Math.max(3, val * h);
+          const hue = (i * 11 + time * 45) % 360;
+          fftCtx.fillStyle = `hsl(${hue}, 95%, 62%)`;
+          fftCtx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      let isDragging = false, lastX = 0, lastY = 0;
+
+      function bindUI() {
+        if (window.innerWidth < 1024) {
+          document.getElementById("studio-drawer").classList.add("collapsed");
+        }
+
+        // Mouse / Touch Steer & Thrust
+        canvas.addEventListener("mousedown", (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener("mousemove", (e) => {
+          if (!isDragging) return;
+          if (cfg.autopilot) {
+            cfg.autopilot = false;
+            document.getElementById("chk-auto").checked = false;
+          }
+          cam.targetYaw -= (e.clientX - lastX) * 0.006;
+          cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch - (e.clientY - lastY) * 0.006));
+          lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener("mouseup", () => { isDragging = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const thrust = -e.deltaY * 0.003;
+          cam.z += thrust;
+        }, { passive: false });
+
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) {
+            isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1 && isDragging) {
+            e.preventDefault();
+            if (cfg.autopilot) { cfg.autopilot = false; document.getElementById("chk-auto").checked = false; }
+            cam.targetYaw -= (e.touches[0].clientX - lastX) * 0.007;
+            cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch - (e.touches[0].clientY - lastY) * 0.007));
+            lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchend", () => { isDragging = false; });
+
+        window.addEventListener("keydown", (e) => {
+          keys[e.code] = true;
+          if (e.target.tagName === "INPUT") return;
+          if (e.code === "Space") { e.preventDefault(); cfg.paused = !cfg.paused; showToast(cfg.paused ? "Paused" : "Resumed"); }
+          if (e.key === "h" || e.key === "H") document.body.classList.toggle("hud-hidden");
+          if (e.key === "s" || e.key === "S") takeSnapshot();
+        });
+        window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+        // Audio Toggle
+        const btnAudio = document.getElementById("btn-audio");
+        btnAudio.addEventListener("click", () => {
+          const on = synth.toggle();
+          btnAudio.classList.toggle("playing", on);
+          document.getElementById("audio-label").textContent = on ? "Psychedelic Audio: ON" : "Start Psychedelic Audio";
+          showToast(on ? `Synthesizer Active (${synth.mode.toUpperCase()})` : "Audio Muted");
+        });
+
+        // Music Modes
+        document.querySelectorAll("[data-music]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-music]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            synth.setMode(btn.dataset.music);
+            showToast(`Music Mode: ${btn.textContent}`);
+          });
+        });
+
+        // Universe Modes
+        document.querySelectorAll("[data-umode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-umode]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.universeMode = parseInt(btn.dataset.umode, 10);
+            showToast(`Universe: ${btn.textContent}`);
+          });
+        });
+
+        // Turing Presets
+        document.querySelectorAll("[data-turing]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-turing]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const p = TURING_PRESETS[btn.dataset.turing];
+            if (p) { cfg.F = p.F; cfg.k = p.k; seedTuring(80); showToast(`Turing: ${p.name}`); }
+          });
+        });
+        document.getElementById("btn-reseed").addEventListener("click", () => { seedTuring(85); showToast("Re-Seeded 3D Turing Volume"); });
+
+        // Palettes, Kaleidoscope, Quality
+        document.querySelectorAll("[data-palette]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-palette]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.palette = parseInt(btn.dataset.palette, 10);
+            showToast(`Palette: ${btn.textContent.trim()}`);
+          });
+        });
+        document.querySelectorAll("[data-kaleid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-kaleid]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.kaleidoscope = parseInt(btn.dataset.kaleid, 10);
+            showToast(cfg.kaleidoscope ? `Kaleidoscope: ${cfg.kaleidoscope}×` : "Kaleidoscope Off");
+          });
+        });
+        document.querySelectorAll("[data-qual]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-qual]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.quality = parseFloat(btn.dataset.qual);
+            resize();
+            showToast(`Render Scale: ${cfg.quality}×`);
+          });
+        });
+
+        // Sliders & Toggles
+        const bindSl = (id, vid, fmt, cb) => {
+          const el = document.getElementById(id);
+          el.addEventListener("input", () => {
+            const v = parseFloat(el.value);
+            document.getElementById(vid).textContent = fmt(v);
+            cb(v);
+          });
+        };
+        bindSl("sl-audio-react", "v-audio-react", (v) => v.toFixed(2) + "×", (v) => { cfg.audioReact = v; });
+        bindSl("sl-vol", "v-vol", (v) => Math.round(v * 100) + "%", (v) => synth.setVolume(v));
+        bindSl("sl-power", "v-power", (v) => v.toFixed(1), (v) => { cfg.power = v; });
+        bindSl("sl-speed", "v-speed", (v) => v.toFixed(2) + "×", (v) => { cfg.flightSpeed = v; });
+        bindSl("sl-morph", "v-morph", (v) => v.toFixed(2), (v) => { cfg.morphDepth = v; });
+        bindSl("sl-tscale", "v-tscale", (v) => v.toFixed(2), (v) => { cfg.turingScale = v; });
+        bindSl("sl-bloom", "v-bloom", (v) => v.toFixed(2), (v) => { cfg.bloom = v; });
+        bindSl("sl-chroma", "v-chroma", (v) => v.toFixed(3), (v) => { cfg.chroma = v; });
+        document.getElementById("chk-auto").addEventListener("change", (e) => { cfg.autopilot = e.target.checked; });
+
+        // HUD, Snapshot, Drawer, Save PWA
+        const takeSnapshot = () => {
+          const a = document.createElement("a");
+          a.href = canvas.toDataURL("image/png");
+          a.download = `mandel-turing-cosmos-${Date.now()}.png`;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast("Saved PNG Snapshot");
+        };
+        document.getElementById("btn-snap").addEventListener("click", takeSnapshot);
+        document.getElementById("btn-hud").addEventListener("click", () => document.body.classList.toggle("hud-hidden"));
+
+        const drawer = document.getElementById("studio-drawer");
+        document.getElementById("btn-studio").addEventListener("click", () => drawer.classList.toggle("collapsed"));
+        document.getElementById("btn-close-studio").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        document.getElementById("btn-save").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "mandel-turing-psychedelia-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved mandel-turing-psychedelia-3d-pwa.html");
+        });
+      }
+
+      /* =========================================================================
+         9. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0, fpsCount = 0, fpsAcc = 0;
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const rawMs = ts - lastTs;
+        const dt = Math.min(0.04, rawMs * 0.001);
+        lastTs = ts;
+        const time = ts * 0.001;
+
+        fpsCount++;
+        fpsAcc += rawMs;
+        if (fpsAcc >= 450) {
+          document.getElementById("t-fps").textContent = Math.round((fpsCount * 1000) / fpsAcc);
+          fpsCount = 0; fpsAcc = 0;
+        }
+
+        synth.sampleFFT(time);
+        const bass = synth.bass * cfg.audioReact;
+        const mid = synth.mid * cfg.audioReact;
+        const treble = synth.treble * cfg.audioReact;
+
+        if (!cfg.paused) {
+          stepTuring(2, bass);
+        }
+        const basis = updateCamera(dt, time);
+        renderFrame(time, basis, bass, mid, treble);
+        drawFFT(time);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        if (!initWebGL()) return;
+        bindUI();
+        seedTuring(90);
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

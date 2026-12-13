@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#020d18" />
+  <meta name="description" content="Wa-Tor Abyss 3D — A 100% self-contained 3-dimensional toroidal Wa-Tor predator-prey ocean simulation PWA." />
+  <title>Wa-Tor Abyss 3D — Toroidal Ocean Simulation</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & DEEP-SEA GLASSMORPHIC THEME
+       ========================================================================= */
+    :root {
+      --bg-abyss: #010912;
+      --bg-surface: rgba(4, 20, 36, 0.72);
+      --bg-surface-strong: rgba(3, 15, 28, 0.88);
+      --border-glass: rgba(100, 210, 255, 0.18);
+      --border-glass-hover: rgba(100, 210, 255, 0.42);
+      --text-primary: #eaf7ff;
+      --text-secondary: #8fb8d1;
+      --text-muted: #588099;
+      --accent-fish: #2ce6c8;
+      --accent-shark: #ff4757;
+      --accent-blue: #38bdf8;
+      --accent-gold: #ffbe3b;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-glass: 0 12px 36px rgba(0, 4, 10, 0.6);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-abyss);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       FULLSCREEN 3D CANVAS
+       ========================================================================= */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 0%, #093d5c 0%, #03192b 48%, #010912 100%);
+    }
+
+    #canvas-3d {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-3d:active {
+      cursor: grabbing;
+    }
+
+    /* =========================================================================
+       FLOATING TOP BAR
+       ========================================================================= */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .glass-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 14px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      box-shadow: var(--shadow-glass);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .badge-3d {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent-blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.chronon { background: var(--accent-blue); box-shadow: 0 0 8px var(--accent-blue); }
+    .dot.fish { background: var(--accent-fish); box-shadow: 0 0 8px var(--accent-fish); }
+    .dot.shark { background: var(--accent-shark); box-shadow: 0 0 8px var(--accent-shark); }
+    .dot.fps { background: var(--accent-gold); box-shadow: 0 0 8px var(--accent-gold); }
+
+    .stat-label {
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.88rem;
+      min-width: 24px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* =========================================================================
+       BUTTONS
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-glass);
+      background: rgba(10, 38, 62, 0.75);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: rgba(18, 58, 92, 0.9);
+      border-color: var(--border-glass-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-icon {
+      padding: 7px;
+      border-radius: 999px;
+      width: 34px;
+      height: 34px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-fish {
+      background: rgba(44, 230, 200, 0.16);
+      border-color: rgba(44, 230, 200, 0.45);
+      color: #a7ffef;
+    }
+
+    .btn-fish:hover {
+      background: rgba(44, 230, 200, 0.28);
+    }
+
+    .btn-shark {
+      background: rgba(255, 71, 87, 0.18);
+      border-color: rgba(255, 71, 87, 0.48);
+      color: #ffb3ba;
+    }
+
+    .btn-shark:hover {
+      background: rgba(255, 71, 87, 0.32);
+    }
+
+    .btn-active {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--accent-blue);
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+
+    /* =========================================================================
+       COLLAPSIBLE CONTROL DRAWER
+       ========================================================================= */
+    .drawer {
+      position: fixed;
+      top: 68px;
+      right: 12px;
+      bottom: 12px;
+      width: 332px;
+      max-width: calc(100vw - 24px);
+      z-index: 25;
+      background: var(--bg-surface-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-glass);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 15px;
+      border-bottom: 1px solid var(--border-glass);
+      background: rgba(6, 24, 42, 0.65);
+    }
+
+    .drawer-header h2 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(100, 210, 255, 0.25) transparent;
+    }
+
+    .card {
+      background: rgba(7, 26, 44, 0.56);
+      border: 1px solid rgba(100, 210, 255, 0.12);
+      border-radius: var(--radius-md);
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .card-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 98px;
+      background: rgba(1, 10, 18, 0.78);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(100, 210, 255, 0.14);
+      overflow: hidden;
+    }
+
+    #chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+    }
+
+    .slider-head label { color: var(--text-secondary); }
+    .slider-head span { font-family: var(--font-mono); font-weight: 700; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(100, 210, 255, 0.18);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: rgba(100, 210, 255, 0.18);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .switch-slider:before {
+      position: absolute;
+      content: "";
+      width: 14px;
+      height: 14px;
+      left: 2px;
+      bottom: 2px;
+      background: #eaf7ff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    input:checked + .switch-slider {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    input:checked + .switch-slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Hint Pill Bottom-Left */
+    .hint-pill {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 15;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(3, 15, 28, 0.65);
+      border: 1px solid rgba(100, 210, 255, 0.16);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: rgba(3, 18, 34, 0.94);
+      border: 1px solid var(--accent-blue);
+      color: var(--text-primary);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 768px) {
+      .top-bar { flex-wrap: wrap; gap: 6px; }
+      .badge-3d, .stat-label, .hint-pill { display: none; }
+      .drawer { top: 64px; width: calc(100vw - 24px); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas -->
+  <div id="viewport">
+    <canvas id="canvas-3d" aria-label="Wa-Tor Abyss 3D Ocean Simulation"></canvas>
+  </div>
+
+  <!-- Floating Top Telemetry & Quick Controls -->
+  <header class="top-bar">
+    <div class="glass-pill">
+      <div class="brand">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5"/>
+          <path d="M2 12l10 5 10-5"/>
+        </svg>
+        <span>WA-TOR ABYSS</span>
+        <span class="badge-3d">3D T³</span>
+      </div>
+      <div class="telemetry">
+        <div class="stat" title="Chronons">
+          <span class="dot chronon"></span>
+          <span class="stat-label">Chr</span>
+          <span class="stat-val" id="stat-chronon">0</span>
+        </div>
+        <div class="stat" title="Living Fish">
+          <span class="dot fish"></span>
+          <span class="stat-label">Fish</span>
+          <span class="stat-val" id="stat-fish" style="color:var(--accent-fish);">0</span>
+        </div>
+        <div class="stat" title="Living Sharks">
+          <span class="dot shark"></span>
+          <span class="stat-label">Sharks</span>
+          <span class="stat-val" id="stat-shark" style="color:var(--accent-shark);">0</span>
+        </div>
+        <div class="stat" title="Frames Per Second">
+          <span class="dot fps"></span>
+          <span class="stat-label">FPS</span>
+          <span class="stat-val" id="stat-fps" style="color:var(--accent-gold);">60</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-pill actions">
+      <button class="btn btn-primary btn-icon" id="btn-play" title="Play / Pause (Space)">
+        <svg id="ico-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <svg id="ico-pause" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-step" title="Step +1 Chronon">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-reset" title="Reset 3D Ocean">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button class="btn btn-icon" id="btn-audio" title="Toggle Underwater Audio">
+        <svg id="ico-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <svg id="ico-sound" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2ce6c8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <button class="btn" id="btn-drawer" title="Toggle Controls">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Controls</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Glassmorphic Control Drawer -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <h2>3D Ecosystem Lab</h2>
+      <button class="btn btn-icon" id="btn-close-drawer" style="width:28px;height:28px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Live Lotka-Volterra Sparkline -->
+      <section class="card">
+        <div class="card-title">
+          <span>Lotka-Volterra Waves</span>
+          <span style="font-size:0.65rem;color:var(--text-muted);">Fish vs. Sharks</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-canvas"></canvas>
+        </div>
+      </section>
+
+      <!-- Instant Spawn & Camera Modes -->
+      <section class="card">
+        <div class="card-title"><span>Instant Spawn</span></div>
+        <div class="grid-2">
+          <button class="btn btn-fish" id="btn-spawn-fish">+25 Fish</button>
+          <button class="btn btn-shark" id="btn-spawn-shark">+5 Sharks</button>
+        </div>
+      </section>
+
+      <!-- Camera & Visuals -->
+      <section class="card">
+        <div class="card-title"><span>3D Camera & View</span></div>
+        <div class="toggle-row">
+          <span>Auto-Orbit Reef</span>
+          <label class="switch"><input type="checkbox" id="chk-orbit" checked /><span class="switch-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Shark-Cam (Follow Shark)</span>
+          <label class="switch"><input type="checkbox" id="chk-sharkcam" /><span class="switch-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Wireframe 3-Torus Cube</span>
+          <label class="switch"><input type="checkbox" id="chk-wireframe" checked /><span class="switch-slider"></span></label>
+        </div>
+      </section>
+
+      <!-- 3D Grid & Neighborhood -->
+      <section class="card">
+        <div class="card-title"><span>3-Torus Topology</span></div>
+        <div class="grid-3">
+          <button class="btn" data-grid="8">8³ (512)</button>
+          <button class="btn btn-active" data-grid="10">10³ (1k)</button>
+          <button class="btn" data-grid="12">12³ (1.7k)</button>
+        </div>
+        <div class="grid-2" style="margin-top:2px;">
+          <button class="btn btn-active" id="btn-n6">6-Way (vN)</button>
+          <button class="btn" id="btn-n26">26-Way (Moore)</button>
+        </div>
+      </section>
+
+      <!-- Dewdney 3D Parameters -->
+      <section class="card">
+        <div class="card-title"><span>Dewdney Parameters</span></div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-speed">Speed (Chronons/s)</label><span id="v-speed">2.0</span></div>
+          <input type="range" id="sl-speed" min="0.5" max="8" step="0.5" value="2.0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-fbreed">Fish Breed (fbreed)</label><span id="v-fbreed">3</span></div>
+          <input type="range" id="sl-fbreed" min="1" max="12" step="1" value="3" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-sbreed">Shark Breed (sbreed)</label><span id="v-sbreed">8</span></div>
+          <input type="range" id="sl-sbreed" min="2" max="20" step="1" value="8" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-starve">Shark Starve (starve)</label><span id="v-starve">4</span></div>
+          <input type="range" id="sl-starve" min="1" max="12" step="1" value="4" />
+        </div>
+        <div class="toggle-row" style="margin-top:2px;">
+          <span>Auto-Rescue Extinction</span>
+          <label class="switch"><input type="checkbox" id="chk-rescue" checked /><span class="switch-slider"></span></label>
+        </div>
+      </section>
+
+      <!-- Packaging -->
+      <section class="card">
+        <div class="grid-2">
+          <button class="btn btn-primary" id="btn-reset-drawer">Reset World</button>
+          <button class="btn" id="btn-save-pwa">Save PWA</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="hint-pill">Drag to Orbit • Scroll / Pinch to Zoom • Space to Pause</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0a4668"/><stop offset="100%" stop-color="#010912"/></linearGradient></defs>
+            <rect width="512" height="512" rx="112" fill="url(#g)"/>
+            <polygon points="256,76 420,168 420,344 256,436 92,344 92,168" fill="none" stroke="#38bdf8" stroke-width="14" opacity="0.45"/>
+            <path d="M115 295 C195 210, 330 205, 415 270 C335 318, 200 335, 115 295 Z" fill="#334155"/>
+            <polygon points="250,218 286,142 310,220" fill="#1e293b"/>
+            <circle cx="362" cy="260" r="10" fill="#ff4757"/>
+            <path d="M140 165 C180 135, 225 140, 255 170 C225 200, 180 205, 140 165 Z" fill="#2ce6c8"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+          const manifest = {
+            name: "Wa-Tor Abyss 3D",
+            short_name: "Wa-Tor 3D",
+            description: "3-Dimensional Toroidal Wa-Tor Predator-Prey Ocean Simulation",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#010912",
+            theme_color: "#020d18",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const mBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(mBlob);
+          document.head.appendChild(link);
+
+          if ("serviceWorker" in navigator) {
+            const swCode = `
+              self.addEventListener('install', () => self.skipWaiting());
+              self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+              self.addEventListener('fetch', (e) => {
+                e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: "application/javascript" });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. PROCEDURAL UNDERWATER WEB AUDIO SYNTHESIZER
+         ========================================================================= */
+      class AbyssAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.droneGain = null;
+          this.lastBite = 0;
+          this.lastBubble = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this._initDrone();
+            } catch (_) {
+              return false;
+            }
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          this.enabled = !this.enabled;
+          if (this.droneGain) {
+            const now = this.ctx.currentTime;
+            this.droneGain.gain.cancelScheduledValues(now);
+            this.droneGain.gain.setTargetAtTime(this.enabled ? 0.055 : 0.0, now, 0.3);
+          }
+          return this.enabled;
+        }
+
+        _initDrone() {
+          const sr = this.ctx.sampleRate;
+          const buf = this.ctx.createBuffer(1, sr * 2, sr);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < data.length; i++) {
+            const w = Math.random() * 2 - 1;
+            data[i] = (last + 0.02 * w) / 1.02;
+            last = data[i];
+            data[i] *= 3.0;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 160;
+
+          this.droneGain = this.ctx.createGain();
+          this.droneGain.gain.value = 0;
+
+          src.connect(filter);
+          filter.connect(this.droneGain);
+          this.droneGain.connect(this.ctx.destination);
+          src.start(0);
+        }
+
+        playBite() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastBite < 0.14) return;
+          this.lastBite = now;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const filter = this.ctx.createBiquadFilter();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(110, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + 0.16);
+
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(320, now);
+          filter.frequency.exponentialRampToValueAtTime(75, now + 0.16);
+
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        }
+
+        playBubbleChime() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastBubble < 0.9) return;
+          this.lastBubble = now;
+
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const baseFreq = 380 + Math.random() * 280;
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.12);
+
+          gain.gain.setValueAtTime(0.028, now);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.13);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+      }
+
+      const audio = new AbyssAudio();
+
+      /* =========================================================================
+         3. SIMULATION CONFIGURATION & 3D TORUS STATE
+         ========================================================================= */
+      const FISH_SPECIES = ["mandarin", "emperor", "clown", "moorish", "tang", "anthias"];
+      const SHARK_VARIANTS = ["greatwhite", "tiger", "hammerhead"];
+
+      // 6-way von Neumann 3D neighborhood
+      const DIRS_6 = [
+        [1, 0, 0], [-1, 0, 0],
+        [0, 1, 0], [0, -1, 0],
+        [0, 0, 1], [0, 0, -1]
+      ];
+      // 26-way Moore 3D neighborhood
+      const DIRS_26 = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            if (dx !== 0 || dy !== 0 || dz !== 0) DIRS_26.push([dx, dy, dz]);
+          }
+        }
+      }
+
+      const config = {
+        gridSize: 10, // 8, 10, or 12
+        fbreed: 3,
+        sbreed: 8,
+        starve: 4,
+        speed: 2.0,
+        useMoore: false,
+        autoRescue: true,
+        showWireframe: true,
+        autoOrbit: true,
+        sharkCam: false
+      };
+
+      const WORLD_SIZE = 16; // 3D world cube spans [-8, +8] on X, Y, Z
+      const HALF_WORLD = WORLD_SIZE / 2;
+
+      let grid = [];
+      let chronon = 0;
+      let fishCount = 0;
+      let sharkCount = 0;
+      let running = true;
+      let chrononAcc = 0;
+      let interpT = 1;
+      let nextId = 1;
+      let trackedSharkId = null;
+
+      let history = [];
+      const MAX_HISTORY = 160;
+
+      // 3D Ambient & FX lists
+      let marineSnow = [];
+      let bubbles3D = [];
+      let fxParticles = [];
+      let fxRings = [];
+
+      // Camera State
+      const cam = {
+        yaw: 0.65,
+        pitch: 0.28,
+        dist: 24.5,
+        targetDist: 24.5,
+        targetYaw: 0.65,
+        targetPitch: 0.28,
+        lookAt: { x: 0, y: 0, z: 0 },
+        fov: 680
+      };
+
+      // Canvas & Metrics
+      const canvas = document.getElementById("canvas-3d");
+      const ctx = canvas.getContext("2d");
+      const chartCanvas = document.getElementById("chart-canvas");
+      const chartCtx = chartCanvas.getContext("2d");
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+
+      /* =========================================================================
+         4. 3D GRID HELPERS & CREATURE FACTORIES
+         ========================================================================= */
+      function idx3(x, y, z) {
+        const n = config.gridSize;
+        return (z * n + y) * n + x;
+      }
+
+      function wrap(v) {
+        const n = config.gridSize;
+        return (v + n) % n;
+      }
+
+      function gridToWorld(gx, gy, gz) {
+        const step = WORLD_SIZE / config.gridSize;
+        return {
+          x: (gx + 0.5) * step - HALF_WORLD,
+          y: (gy + 0.5) * step - HALF_WORLD,
+          z: (gz + 0.5) * step - HALF_WORLD
+        };
+      }
+
+      function createFish(x, y, z, species = null) {
+        const sp = species || FISH_SPECIES[Math.floor(Math.random() * FISH_SPECIES.length)];
+        return {
+          id: nextId++,
+          type: "fish",
+          species: sp,
+          x, y, z,
+          prevX: x, prevY: y, prevZ: z,
+          wrapped: false,
+          yaw: Math.random() * Math.PI * 2,
+          pitch: (Math.random() - 0.5) * 0.5,
+          targetYaw: Math.random() * Math.PI * 2,
+          targetPitch: 0,
+          breedTimer: Math.floor(Math.random() * config.fbreed),
+          movedChronon: chronon,
+          phase: Math.random() * Math.PI * 2,
+          scale: 0.85 + Math.random() * 0.28
+        };
+      }
+
+      function createShark(x, y, z, variant = null) {
+        const v = variant || SHARK_VARIANTS[Math.floor(Math.random() * SHARK_VARIANTS.length)];
+        return {
+          id: nextId++,
+          type: "shark",
+          variant: v,
+          x, y, z,
+          prevX: x, prevY: y, prevZ: z,
+          wrapped: false,
+          yaw: Math.random() * Math.PI * 2,
+          pitch: 0,
+          targetYaw: Math.random() * Math.PI * 2,
+          targetPitch: 0,
+          breedTimer: Math.floor(Math.random() * config.sbreed),
+          starveTimer: 0,
+          movedChronon: chronon,
+          phase: Math.random() * Math.PI * 2,
+          jawOpen: 0,
+          scale: 0.92 + Math.random() * 0.18
+        };
+      }
+
+      function initWorld() {
+        const n = config.gridSize;
+        const total = n * n * n;
+        grid = new Array(total).fill(null);
+        chronon = 0;
+        chrononAcc = 0;
+        interpT = 1;
+        history = [];
+        fxParticles = [];
+        fxRings = [];
+        trackedSharkId = null;
+
+        const indices = Array.from({ length: total }, (_, i) => i);
+        for (let i = total - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indices[i], indices[j]] = [indices[j], indices[i]];
+        }
+
+        const initFish = Math.floor(total * 0.18);
+        const initSharks = Math.max(4, Math.floor(total * 0.025));
+
+        let p = 0;
+        for (let i = 0; i < initFish && p < total; i++, p++) {
+          const idx = indices[p];
+          const x = idx % n;
+          const y = Math.floor(idx / n) % n;
+          const z = Math.floor(idx / (n * n));
+          grid[idx] = createFish(x, y, z);
+        }
+        for (let i = 0; i < initSharks && p < total; i++, p++) {
+          const idx = indices[p];
+          const x = idx % n;
+          const y = Math.floor(idx / n) % n;
+          const z = Math.floor(idx / (n * n));
+          grid[idx] = createShark(x, y, z);
+        }
+
+        recount();
+        recordHistory();
+        updateHUD();
+        drawChart();
+      }
+
+      function initAmbience3D() {
+        marineSnow = [];
+        bubbles3D = [];
+        for (let i = 0; i < 110; i++) {
+          marineSnow.push({
+            x: (Math.random() - 0.5) * WORLD_SIZE * 1.4,
+            y: (Math.random() - 0.5) * WORLD_SIZE * 1.2,
+            z: (Math.random() - 0.5) * WORLD_SIZE * 1.4,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: -0.15 - Math.random() * 0.2,
+            vz: (Math.random() - 0.5) * 0.35,
+            r: 0.04 + Math.random() * 0.05
+          });
+        }
+        for (let i = 0; i < 48; i++) {
+          bubbles3D.push({
+            x: (Math.random() - 0.5) * WORLD_SIZE,
+            y: (Math.random() - 0.5) * WORLD_SIZE,
+            z: (Math.random() - 0.5) * WORLD_SIZE,
+            vy: 0.9 + Math.random() * 1.3,
+            r: 0.07 + Math.random() * 0.11,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function recount() {
+        let f = 0, s = 0;
+        for (let i = 0; i < grid.length; i++) {
+          const c = grid[i];
+          if (!c) continue;
+          if (c.type === "fish") f++;
+          else s++;
+        }
+        fishCount = f;
+        sharkCount = s;
+      }
+
+      function recordHistory() {
+        history.push({ fish: fishCount, shark: sharkCount });
+        if (history.length > MAX_HISTORY) history.shift();
+      }
+
+      function spawnBatch(type, count) {
+        const n = config.gridSize;
+        const empty = [];
+        for (let i = 0; i < grid.length; i++) if (!grid[i]) empty.push(i);
+        for (let k = 0; k < count && empty.length > 0; k++) {
+          const pick = Math.floor(Math.random() * empty.length);
+          const idx = empty.splice(pick, 1)[0];
+          const x = idx % n;
+          const y = Math.floor(idx / n) % n;
+          const z = Math.floor(idx / (n * n));
+          grid[idx] = type === "fish" ? createFish(x, y, z) : createShark(x, y, z);
+        }
+        recount();
+        updateHUD();
+      }
+
+      /* =========================================================================
+         5. AUTHENTIC 3D TOROIDAL WA-TOR CHRONON ENGINE
+         ========================================================================= */
+      function spawnFeedingFrenzy3D(gx, gy, gz) {
+        const wp = gridToWorld(gx, gy, gz);
+        // 3D crimson blood cloud + micro-bubbles
+        for (let i = 0; i < 18; i++) {
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const spd = 1.2 + Math.random() * 2.6;
+          const isBub = i > 12;
+          fxParticles.push({
+            x: wp.x, y: wp.y, z: wp.z,
+            vx: Math.sin(phi) * Math.cos(theta) * spd,
+            vy: Math.cos(phi) * spd + (isBub ? 1.1 : 0),
+            vz: Math.sin(phi) * Math.sin(theta) * spd,
+            r: isBub ? 0.09 : (0.12 + Math.random() * 0.14),
+            life: 1.0,
+            decay: isBub ? 0.85 : 1.15,
+            isBubble: isBub
+          });
+        }
+        // Expanding 3D shockwave ring
+        fxRings.push({
+          x: wp.x, y: wp.y, z: wp.z,
+          radius: 0.25,
+          maxRadius: 2.1,
+          life: 1.0
+        });
+      }
+
+      function stepChronon() {
+        chronon++;
+        const dirs = config.useMoore ? DIRS_26 : DIRS_6;
+        const total = grid.length;
+
+        for (let i = 0; i < total; i++) {
+          const c = grid[i];
+          if (c) {
+            c.prevX = c.x;
+            c.prevY = c.y;
+            c.prevZ = c.z;
+            c.wrapped = false;
+          }
+        }
+
+        // Fisher-Yates randomized update order
+        const order = new Array(total);
+        for (let i = 0; i < total; i++) order[i] = i;
+        for (let i = total - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+
+        let biteHappened = false;
+
+        for (let k = 0; k < total; k++) {
+          const idx = order[k];
+          const c = grid[idx];
+          if (!c || c.movedChronon === chronon) continue;
+          c.movedChronon = chronon;
+
+          const cx = c.x, cy = c.y, cz = c.z;
+
+          if (c.type === "fish") {
+            const empty = [];
+            for (let d = 0; d < dirs.length; d++) {
+              const nx = wrap(cx + dirs[d][0]);
+              const ny = wrap(cy + dirs[d][1]);
+              const nz = wrap(cz + dirs[d][2]);
+              if (!grid[idx3(nx, ny, nz)]) {
+                empty.push({ x: nx, y: ny, z: nz, dx: dirs[d][0], dy: dirs[d][1], dz: dirs[d][2] });
+              }
+            }
+            c.breedTimer++;
+            if (empty.length > 0) {
+              const t = empty[Math.floor(Math.random() * empty.length)];
+              c.wrapped = Math.abs(t.x - cx) > 1 || Math.abs(t.y - cy) > 1 || Math.abs(t.z - cz) > 1;
+              c.x = t.x; c.y = t.y; c.z = t.z;
+              c.targetYaw = Math.atan2(t.dx, t.dz);
+              c.targetPitch = Math.atan2(t.dy, Math.hypot(t.dx, t.dz));
+
+              grid[idx3(t.x, t.y, t.z)] = c;
+              if (c.breedTimer >= config.fbreed) {
+                c.breedTimer = 0;
+                const baby = createFish(cx, cy, cz, c.species);
+                baby.movedChronon = chronon;
+                baby.yaw = c.targetYaw + Math.PI;
+                baby.targetYaw = baby.yaw;
+                grid[idx] = baby;
+              } else {
+                grid[idx] = null;
+              }
+            }
+          } else {
+            // SHARK
+            const fishN = [];
+            const emptyN = [];
+            for (let d = 0; d < dirs.length; d++) {
+              const nx = wrap(cx + dirs[d][0]);
+              const ny = wrap(cy + dirs[d][1]);
+              const nz = wrap(cz + dirs[d][2]);
+              const nb = grid[idx3(nx, ny, nz)];
+              if (nb && nb.type === "fish") {
+                fishN.push({ x: nx, y: ny, z: nz, dx: dirs[d][0], dy: dirs[d][1], dz: dirs[d][2] });
+              } else if (!nb) {
+                emptyN.push({ x: nx, y: ny, z: nz, dx: dirs[d][0], dy: dirs[d][1], dz: dirs[d][2] });
+              }
+            }
+
+            c.breedTimer++;
+            let moved = false;
+
+            if (fishN.length > 0) {
+              const t = fishN[Math.floor(Math.random() * fishN.length)];
+              c.wrapped = Math.abs(t.x - cx) > 1 || Math.abs(t.y - cy) > 1 || Math.abs(t.z - cz) > 1;
+              c.x = t.x; c.y = t.y; c.z = t.z;
+              c.targetYaw = Math.atan2(t.dx, t.dz);
+              c.targetPitch = Math.atan2(t.dy, Math.hypot(t.dx, t.dz));
+              c.starveTimer = 0;
+              c.jawOpen = 1.0;
+
+              grid[idx3(t.x, t.y, t.z)] = c;
+              moved = true;
+              biteHappened = true;
+              spawnFeedingFrenzy3D(t.x, t.y, t.z);
+            } else {
+              c.starveTimer++;
+              if (c.starveTimer >= config.starve) {
+                grid[idx] = null;
+                continue;
+              }
+              if (emptyN.length > 0) {
+                const t = emptyN[Math.floor(Math.random() * emptyN.length)];
+                c.wrapped = Math.abs(t.x - cx) > 1 || Math.abs(t.y - cy) > 1 || Math.abs(t.z - cz) > 1;
+                c.x = t.x; c.y = t.y; c.z = t.z;
+                c.targetYaw = Math.atan2(t.dx, t.dz);
+                c.targetPitch = Math.atan2(t.dy, Math.hypot(t.dx, t.dz));
+                grid[idx3(t.x, t.y, t.z)] = c;
+                moved = true;
+              }
+            }
+
+            if (moved) {
+              if (c.breedTimer >= config.sbreed) {
+                c.breedTimer = 0;
+                const pup = createShark(cx, cy, cz, c.variant);
+                pup.movedChronon = chronon;
+                pup.yaw = c.targetYaw + Math.PI;
+                pup.targetYaw = pup.yaw;
+                grid[idx] = pup;
+              } else {
+                grid[idx] = null;
+              }
+            }
+          }
+        }
+
+        if (biteHappened) audio.playBite();
+        else if (Math.random() < 0.25) audio.playBubbleChime();
+
+        recount();
+        if (config.autoRescue) {
+          if (fishCount < 12) spawnBatch("fish", 24);
+          if (sharkCount < 2 && fishCount > 30) spawnBatch("shark", 4);
+        }
+        recordHistory();
+        updateHUD();
+        drawChart();
+      }
+
+      /* =========================================================================
+         6. CUSTOM 3D PERSPECTIVE CAMERA & PROJECTION MATH
+         ========================================================================= */
+      let camBasis = null;
+
+      function updateCameraBasis() {
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+
+        // Camera eye position in world space
+        const eyeX = cam.lookAt.x + cam.dist * cp * sy;
+        const eyeY = cam.lookAt.y + cam.dist * sp;
+        const eyeZ = cam.lookAt.z + cam.dist * cp * cy;
+
+        // Forward vector (from eye to lookAt)
+        let fx = cam.lookAt.x - eyeX;
+        let fy = cam.lookAt.y - eyeY;
+        let fz = cam.lookAt.z - eyeZ;
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+
+        // Right vector = cross(forward, worldUp(0,1,0))
+        let rx = -fz;
+        let ry = 0;
+        let rz = fx;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; ry /= rl; rz /= rl;
+
+        // Up vector = cross(right, forward)
+        const ux = ry * fz - rz * fy;
+        const uy = rz * fx - rx * fz;
+        const uz = rx * fy - ry * fx;
+
+        camBasis = { eyeX, eyeY, eyeZ, fx, fy, fz, rx, ry, rz, ux, uy, uz };
+      }
+
+      function worldToCam(wx, wy, wz) {
+        const dx = wx - camBasis.eyeX;
+        const dy = wy - camBasis.eyeY;
+        const dz = wz - camBasis.eyeZ;
+        return {
+          x: dx * camBasis.rx + dy * camBasis.ry + dz * camBasis.rz,
+          y: dx * camBasis.ux + dy * camBasis.uy + dz * camBasis.uz,
+          z: dx * camBasis.fx + dy * camBasis.fy + dz * camBasis.fz
+        };
+      }
+
+      function projectCam(cx, cy, cz) {
+        if (cz <= 0.4) return null;
+        const s = cam.fov / cz;
+        return {
+          sx: viewW * 0.5 + cx * s,
+          sy: viewH * 0.5 - cy * s,
+          scale: s,
+          z: cz
+        };
+      }
+
+      function projectWorld(wx, wy, wz) {
+        const c = worldToCam(wx, wy, wz);
+        return projectCam(c.x, c.y, c.z);
+      }
+
+      // Fog attenuation based on camera-space depth
+      function fogFactor(camZ) {
+        const t = (camZ - 10) / 36;
+        return Math.max(0.15, Math.min(1, 1 - t * 0.72));
+      }
+
+      // Transform local creature point (lx, ly, lz) where +Z is forward, +Y is up, +X is right
+      function localToWorld(lx, ly, lz, wx, wy, wz, yaw, pitch) {
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        // Pitch around X
+        const y1 = ly * cp + lz * sp;
+        const z1 = -ly * sp + lz * cp;
+        const x1 = lx;
+        // Yaw around Y
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        return {
+          x: wx + x1 * cy + z1 * sy,
+          y: wy + y1,
+          z: wz - x1 * sy + z1 * cy
+        };
+      }
+
+      function shadeColor(hex, lightDot, fog) {
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        const lum = 0.48 + Math.max(0, lightDot) * 0.62;
+        const fr = 4, fg = 28, fb = 48; // deep ocean fog tint
+        const rr = Math.min(255, Math.round((r * lum) * fog + fr * (1 - fog)));
+        const gg = Math.min(255, Math.round((g * lum) * fog + fg * (1 - fog)));
+        const bb = Math.min(255, Math.round((b * lum) * fog + fb * (1 - fog)));
+        return `rgb(${rr},${gg},${bb})`;
+      }
+
+      function draw3DPoly(ptsLocal, wx, wy, wz, yaw, pitch, colorHex, fog, alpha = 1) {
+        const proj = [];
+        const worldPts = [];
+        for (let i = 0; i < ptsLocal.length; i++) {
+          const wp = localToWorld(ptsLocal[i][0], ptsLocal[i][1], ptsLocal[i][2], wx, wy, wz, yaw, pitch);
+          worldPts.push(wp);
+          const p = projectWorld(wp.x, wp.y, wp.z);
+          if (!p) return;
+          proj.push(p);
+        }
+        // Compute face normal for directional sunlight from above-front
+        let lightDot = 0.65;
+        if (worldPts.length >= 3) {
+          const ax = worldPts[1].x - worldPts[0].x, ay = worldPts[1].y - worldPts[0].y, az = worldPts[1].z - worldPts[0].z;
+          const bx = worldPts[2].x - worldPts[0].x, by = worldPts[2].y - worldPts[0].y, bz = worldPts[2].z - worldPts[0].z;
+          const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          // Sun direction (0.2, 0.92, 0.3)
+          lightDot = Math.abs((nx * 0.2 + ny * 0.92 + nz * 0.3) / nl);
+        }
+        ctx.save();
+        if (alpha < 1) ctx.globalAlpha = alpha * fog;
+        ctx.fillStyle = shadeColor(colorHex, lightDot, fog);
+        ctx.beginPath();
+        ctx.moveTo(proj[0].sx, proj[0].sy);
+        for (let i = 1; i < proj.length; i++) ctx.lineTo(proj[i].sx, proj[i].sy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         7. 3D TROPICAL REEF FISH (6 SPECIES)
+         ========================================================================= */
+      const FISH_PALETTES = {
+        mandarin: { body: "#ff6b1a", accent: "#00f0ff", fin: "#1e3a8a", tall: 0.72, len: 1.0 },
+        emperor:  { body: "#1d4ed8", accent: "#fde047", fin: "#f59e0b", tall: 1.15, len: 0.95 },
+        clown:    { body: "#ff5e00", accent: "#ffffff", fin: "#111827", tall: 0.82, len: 0.95 },
+        moorish:  { body: "#f8fafc", accent: "#0f172a", fin: "#facc15", tall: 1.25, len: 0.92 },
+        tang:     { body: "#0284c7", accent: "#0f172a", fin: "#fde047", tall: 0.95, len: 1.0 },
+        anthias:  { body: "#e879f9", accent: "#fbbf24", fin: "#a855f7", tall: 0.78, len: 1.05 }
+      };
+
+      function drawFish3D(c, wx, wy, wz, camZ, time) {
+        const fog = fogFactor(camZ);
+        const pal = FISH_PALETTES[c.species] || FISH_PALETTES.mandarin;
+        const unit = (WORLD_SIZE / config.gridSize) * 0.42 * c.scale;
+        const swim = Math.sin(time * 8.0 + c.phase) * 0.34 * unit;
+        const finFlap = Math.sin(time * 11.0 + c.phase) * 0.22 * unit;
+
+        const L = unit * pal.len;
+        const H = unit * 0.55 * pal.tall;
+        const W = unit * 0.32;
+
+        // Articulated Tail Fin
+        draw3DPoly([
+          [0, 0, -L * 0.75],
+          [swim, H * 0.85, -L * 1.48],
+          [swim * 0.6, 0, -L * 1.22],
+          [swim, -H * 0.85, -L * 1.48]
+        ], wx, wy, wz, c.yaw, c.pitch, pal.fin, fog, 0.88);
+
+        // Dorsal Fin (plus trailing 3D streamer for Moorish Idol)
+        if (c.species === "moorish") {
+          draw3DPoly([
+            [0, H * 0.55, L * 0.15],
+            [swim * 0.8, H * 1.95, -L * 1.35],
+            [0, H * 0.45, -L * 0.45]
+          ], wx, wy, wz, c.yaw, c.pitch, "#ffffff", fog, 0.92);
+        } else {
+          draw3DPoly([
+            [0, H * 0.55, L * 0.25],
+            [swim * 0.25, H * 1.15, -L * 0.35],
+            [0, H * 0.4, -L * 0.65]
+          ], wx, wy, wz, c.yaw, c.pitch, pal.accent, fog, 0.78);
+        }
+
+        // Pectoral Fins (Left & Right)
+        draw3DPoly([
+          [W * 0.7, -H * 0.1, L * 0.2],
+          [W * 1.85, -H * 0.25 + finFlap, -L * 0.2],
+          [W * 0.6, -H * 0.25, -L * 0.25]
+        ], wx, wy, wz, c.yaw, c.pitch, pal.fin, fog, 0.7);
+        draw3DPoly([
+          [-W * 0.7, -H * 0.1, L * 0.2],
+          [-W * 1.85, -H * 0.25 + finFlap, -L * 0.2],
+          [-W * 0.6, -H * 0.25, -L * 0.25]
+        ], wx, wy, wz, c.yaw, c.pitch, pal.fin, fog, 0.7);
+
+        // 3D Multi-Faceted Shaded Diamond Body (4 main side facets)
+        // Upper-Right, Lower-Right, Upper-Left, Lower-Left
+        draw3DPoly([[0, 0, L], [W, 0, 0], [0, H, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+        draw3DPoly([[0, 0, L], [0, -H, 0], [W, 0, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+        draw3DPoly([[0, 0, L], [0, H, 0], [-W, 0, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+        draw3DPoly([[0, 0, L], [-W, 0, 0], [0, -H, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+
+        // Rear Body Facets
+        draw3DPoly([[0, 0, -L * 0.85], [0, H, 0], [W, 0, 0]], wx, wy, wz, c.yaw, c.pitch, pal.accent, fog);
+        draw3DPoly([[0, 0, -L * 0.85], [W, 0, 0], [0, -H, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+        draw3DPoly([[0, 0, -L * 0.85], [-W, 0, 0], [0, H, 0]], wx, wy, wz, c.yaw, c.pitch, pal.accent, fog);
+        draw3DPoly([[0, 0, -L * 0.85], [0, -H, 0], [-W, 0, 0]], wx, wy, wz, c.yaw, c.pitch, pal.body, fog);
+
+        // Expressive Eyes
+        const eyeR = Math.max(1.2, (cam.fov / camZ) * unit * 0.11);
+        for (const side of [-1, 1]) {
+          const ep = localToWorld(side * W * 0.55, H * 0.16, L * 0.52, wx, wy, wz, c.yaw, c.pitch);
+          const p = projectWorld(ep.x, ep.y, ep.z);
+          if (p) {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, eyeR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#040d17";
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, eyeR * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      /* =========================================================================
+         8. FRIGHTENING 3D APEX SHARKS (3 VARIANTS)
+         ========================================================================= */
+      function drawShark3D(c, wx, wy, wz, camZ, time) {
+        const fog = fogFactor(camZ);
+        const starveRatio = Math.min(1, c.starveTimer / Math.max(1, config.starve));
+        const isStarving = starveRatio > 0.55;
+        const thrash = isStarving ? 12.0 : 6.0;
+        const unit = (WORLD_SIZE / config.gridSize) * 0.62 * c.scale;
+        const swim = Math.sin(time * thrash + c.phase) * 0.42 * unit;
+
+        const L = unit * 1.35;
+        const H = unit * (isStarving ? 0.44 : 0.52);
+        const W = unit * (isStarving ? 0.36 : 0.44);
+
+        const dorsalCol = c.variant === "tiger" ? "#1e293b" : (c.variant === "hammerhead" ? "#2c3e50" : "#334155");
+        const bellyCol = "#cbd5e1";
+        const finCol = "#16202a";
+
+        // Crescent Caudal Tail Fin
+        draw3DPoly([
+          [0, 0, -L * 0.85],
+          [swim, H * 1.45, -L * 1.62],
+          [swim * 0.6, 0, -L * 1.25],
+          [swim, -H * 1.05, -L * 1.48]
+        ], wx, wy, wz, c.yaw, c.pitch, finCol, fog);
+
+        // Swept Pectoral Fins
+        draw3DPoly([
+          [W * 0.75, -H * 0.15, L * 0.25],
+          [W * 2.55, -H * 0.45, -L * 0.35],
+          [W * 0.65, -H * 0.22, -L * 0.38]
+        ], wx, wy, wz, c.yaw, c.pitch, finCol, fog);
+        draw3DPoly([
+          [-W * 0.75, -H * 0.15, L * 0.25],
+          [-W * 2.55, -H * 0.45, -L * 0.35],
+          [-W * 0.65, -H * 0.22, -L * 0.38]
+        ], wx, wy, wz, c.yaw, c.pitch, finCol, fog);
+
+        // Tall Angular Dorsal Fin
+        draw3DPoly([
+          [0, H * 0.75, L * 0.22],
+          [0, H * 2.1, -L * 0.25],
+          [0, H * 0.62, -L * 0.48]
+        ], wx, wy, wz, c.yaw, c.pitch, finCol, fog);
+
+        // Angular Predatory Fuselage (Dorsal slate + pale belly)
+        draw3DPoly([[0, H * 0.15, L * 1.15], [W, 0, L * 0.1], [0, H, L * 0.05]], wx, wy, wz, c.yaw, c.pitch, dorsalCol, fog);
+        draw3DPoly([[0, H * 0.15, L * 1.15], [0, H, L * 0.05], [-W, 0, L * 0.1]], wx, wy, wz, c.yaw, c.pitch, dorsalCol, fog);
+        draw3DPoly([[0, -H * 0.2, L * 0.85], [0, -H * 0.75, 0], [W, 0, L * 0.1]], wx, wy, wz, c.yaw, c.pitch, bellyCol, fog);
+        draw3DPoly([[0, -H * 0.2, L * 0.85], [-W, 0, L * 0.1], [0, -H * 0.75, 0]], wx, wy, wz, c.yaw, c.pitch, bellyCol, fog);
+
+        // Rear Fuselage
+        draw3DPoly([[0, 0, -L * 0.95], [0, H, L * 0.05], [W, 0, L * 0.1]], wx, wy, wz, c.yaw, c.pitch, dorsalCol, fog);
+        draw3DPoly([[0, 0, -L * 0.95], [-W, 0, L * 0.1], [0, H, L * 0.05]], wx, wy, wz, c.yaw, c.pitch, dorsalCol, fog);
+        draw3DPoly([[0, 0, -L * 0.95], [W, 0, L * 0.1], [0, -H * 0.75, 0]], wx, wy, wz, c.yaw, c.pitch, bellyCol, fog);
+        draw3DPoly([[0, 0, -L * 0.95], [0, -H * 0.75, 0], [-W, 0, L * 0.1]], wx, wy, wz, c.yaw, c.pitch, bellyCol, fog);
+
+        // Hammerhead T-shaped 3D Cephalofoil
+        if (c.variant === "hammerhead") {
+          draw3DPoly([
+            [-W * 1.85, H * 0.15, L * 1.05],
+            [W * 1.85, H * 0.15, L * 1.05],
+            [W * 1.65, H * 0.1, L * 0.72],
+            [-W * 1.65, H * 0.1, L * 0.72]
+          ], wx, wy, wz, c.yaw, c.pitch, dorsalCol, fog);
+        }
+
+        // Articulated Snapping Lower Jaw + Jagged White Teeth
+        const jaw = Math.max(isStarving ? 0.35 : 0.1, c.jawOpen);
+        if (jaw > 0.08) {
+          const drop = -H * (0.28 + jaw * 0.65);
+          draw3DPoly([
+            [-W * 0.42, -H * 0.1, L * 0.72],
+            [W * 0.42, -H * 0.1, L * 0.72],
+            [0, drop, L * 0.96]
+          ], wx, wy, wz, c.yaw, c.pitch, "#7f1d1d", fog);
+
+          // Jagged white teeth along jaw
+          for (let t = -2; t <= 2; t++) {
+            const tx = t * W * 0.14;
+            const tp = localToWorld(tx, drop * 0.55, L * 0.88, wx, wy, wz, c.yaw, c.pitch);
+            const p = projectWorld(tp.x, tp.y, tp.z);
+            if (p) {
+              ctx.fillStyle = "#ffffff";
+              const tr = Math.max(1.2, (cam.fov / camZ) * unit * 0.075);
+              ctx.beginPath();
+              ctx.moveTo(p.sx, p.sy - tr);
+              ctx.lineTo(p.sx - tr * 0.6, p.sy + tr);
+              ctx.lineTo(p.sx + tr * 0.6, p.sy + tr);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        }
+
+        // Glowing Predatory Eyes (Pulsing Crimson when Starving/Feeding, Amber otherwise)
+        const pulse = isStarving ? (0.65 + 0.35 * Math.sin(time * 14)) : 1;
+        const eyeCol = (c.jawOpen > 0.25 || isStarving) ? `rgba(255, 42, 68, ${pulse})` : "#ffb703";
+        const eyeX = c.variant === "hammerhead" ? W * 1.78 : W * 0.62;
+        const eyeZ = c.variant === "hammerhead" ? L * 0.92 : L * 0.68;
+        const eyeR = Math.max(1.6, (cam.fov / camZ) * unit * 0.11);
+
+        ctx.save();
+        ctx.fillStyle = eyeCol;
+        ctx.shadowColor = eyeCol;
+        ctx.shadowBlur = 10;
+        for (const side of [-1, 1]) {
+          const ep = localToWorld(side * eyeX, H * 0.22, eyeZ, wx, wy, wz, c.yaw, c.pitch);
+          const p = projectWorld(ep.x, ep.y, ep.z);
+          if (p) {
+            ctx.beginPath();
+            ctx.arc(p.sx, p.sy, eyeR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      /* =========================================================================
+         9. MAIN 3D SCENE RENDERER (PAINTER'S ALGORITHM + UNDERWATER ATMOSPHERE)
+         ========================================================================= */
+      function lerpAngle(a, b, t) {
+        const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        return a + diff * t;
+      }
+
+      function drawEnvironment(time) {
+        // 1. Deep Oceanic Gradient Background
+        const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+        bg.addColorStop(0, "#0a4668");
+        bg.addColorStop(0.35, "#05263f");
+        bg.addColorStop(0.78, "#021221");
+        bg.addColorStop(1, "#010810");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // 2. Animated Volumetric God Rays
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        for (let i = 0; i < 6; i++) {
+          const x = (viewW / 5) * i + Math.sin(time * 0.4 + i * 1.3) * 70;
+          const g = ctx.createLinearGradient(x, 0, x + 80, viewH * 0.85);
+          g.addColorStop(0, "rgba(100, 230, 255, 0.11)");
+          g.addColorStop(0.5, "rgba(40, 185, 230, 0.035)");
+          g.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(x - 45, 0);
+          ctx.lineTo(x + 45, 0);
+          ctx.lineTo(x + 210, viewH);
+          ctx.lineTo(x - 60, viewH);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 3. Shimmering Translucent Water Surface Plane (top of 3D cube)
+        const sPts = [
+          projectWorld(-HALF_WORLD, HALF_WORLD, -HALF_WORLD),
+          projectWorld(HALF_WORLD, HALF_WORLD, -HALF_WORLD),
+          projectWorld(HALF_WORLD, HALF_WORLD, HALF_WORLD),
+          projectWorld(-HALF_WORLD, HALF_WORLD, HALF_WORLD)
+        ];
+        if (sPts.every(Boolean)) {
+          ctx.save();
+          ctx.fillStyle = `rgba(90, 225, 255, ${0.06 + 0.02 * Math.sin(time * 2)})`;
+          ctx.beginPath();
+          ctx.moveTo(sPts[0].sx, sPts[0].sy);
+          for (let i = 1; i < 4; i++) ctx.lineTo(sPts[i].sx, sPts[i].sy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 4. Glowing Caustic Floor Grid (bottom of 3D cube)
+        ctx.save();
+        ctx.strokeStyle = "rgba(44, 210, 235, 0.11)";
+        ctx.lineWidth = 1;
+        const divs = 6;
+        for (let i = 0; i <= divs; i++) {
+          const t = -HALF_WORLD + (WORLD_SIZE / divs) * i;
+          const a1 = projectWorld(t, -HALF_WORLD, -HALF_WORLD);
+          const a2 = projectWorld(t, -HALF_WORLD, HALF_WORLD);
+          if (a1 && a2) { ctx.beginPath(); ctx.moveTo(a1.sx, a1.sy); ctx.lineTo(a2.sx, a2.sy); ctx.stroke(); }
+          const b1 = projectWorld(-HALF_WORLD, -HALF_WORLD, t);
+          const b2 = projectWorld(HALF_WORLD, -HALF_WORLD, t);
+          if (b1 && b2) { ctx.beginPath(); ctx.moveTo(b1.sx, b1.sy); ctx.lineTo(b2.sx, b2.sy); ctx.stroke(); }
+        }
+        ctx.restore();
+
+        // 5. Optional Subtle Wireframe Bounding Cube
+        if (config.showWireframe) {
+          const corners = [
+            [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+            [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+          ].map(([x, y, z]) => projectWorld(x * HALF_WORLD, y * HALF_WORLD, z * HALF_WORLD));
+          const edges = [
+            [0,1],[1,2],[2,3],[3,0],
+            [4,5],[5,6],[6,7],[7,4],
+            [0,4],[1,5],[2,6],[3,7]
+          ];
+          ctx.save();
+          ctx.strokeStyle = "rgba(110, 215, 255, 0.19)";
+          ctx.lineWidth = 1;
+          for (const [i, j] of edges) {
+            if (corners[i] && corners[j]) {
+              ctx.beginPath();
+              ctx.moveTo(corners[i].sx, corners[i].sy);
+              ctx.lineTo(corners[j].sx, corners[j].sy);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      function renderScene(dt, time) {
+        // Update Camera (Auto-Orbit / Shark-Cam)
+        if (config.autoOrbit && !isDragging) {
+          cam.targetYaw += dt * 0.18;
+        }
+        cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, dt * 8);
+        cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 8);
+        cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 8);
+
+        // Smooth sub-chronon ease
+        const easeT = interpT < 0.5 ? 2 * interpT * interpT : 1 - Math.pow(-2 * interpT + 2, 2) / 2;
+
+        // Track Shark-Cam target if enabled
+        let targetLook = { x: 0, y: 0, z: 0 };
+        if (config.sharkCam) {
+          let shark = null;
+          for (let i = 0; i < grid.length; i++) {
+            const c = grid[i];
+            if (c && c.type === "shark") {
+              if (c.id === trackedSharkId) { shark = c; break; }
+              if (!shark) shark = c;
+            }
+          }
+          if (shark) {
+            trackedSharkId = shark.id;
+            const p0 = gridToWorld(shark.prevX, shark.prevY, shark.prevZ);
+            const p1 = gridToWorld(shark.x, shark.y, shark.z);
+            const t = shark.wrapped ? 1 : easeT;
+            targetLook = {
+              x: p0.x + (p1.x - p0.x) * t,
+              y: p0.y + (p1.y - p0.y) * t,
+              z: p0.z + (p1.z - p0.z) * t
+            };
+          }
+        }
+        cam.lookAt.x += (targetLook.x - cam.lookAt.x) * Math.min(1, dt * 5);
+        cam.lookAt.y += (targetLook.y - cam.lookAt.y) * Math.min(1, dt * 5);
+        cam.lookAt.z += (targetLook.z - cam.lookAt.z) * Math.min(1, dt * 5);
+
+        updateCameraBasis();
+        drawEnvironment(time);
+
+        // Build depth-sorted render queue (Painter's Algorithm)
+        const renderables = [];
+
+        // 1. Creatures
+        for (let i = 0; i < grid.length; i++) {
+          const c = grid[i];
+          if (!c) continue;
+          c.yaw = lerpAngle(c.yaw, c.targetYaw, Math.min(1, dt * 10));
+          c.pitch += (c.targetPitch - c.pitch) * Math.min(1, dt * 10);
+          if (c.type === "shark" && c.jawOpen > 0) c.jawOpen = Math.max(0, c.jawOpen - dt * 2.2);
+
+          const p0 = gridToWorld(c.prevX, c.prevY, c.prevZ);
+          const p1 = gridToWorld(c.x, c.y, c.z);
+          const t = c.wrapped ? 1 : easeT;
+          const wx = p0.x + (p1.x - p0.x) * t;
+          const wy = p0.y + (p1.y - p0.y) * t;
+          const wz = p0.z + (p1.z - p0.z) * t;
+
+          const camPt = worldToCam(wx, wy, wz);
+          if (camPt.z > 0.6) {
+            renderables.push({ kind: "creature", z: camPt.z, c, wx, wy, wz });
+          }
+        }
+
+        // 2. Drifting 3D Marine Snow
+        for (let i = 0; i < marineSnow.length; i++) {
+          const m = marineSnow[i];
+          m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+          if (m.y < -HALF_WORLD * 1.2) m.y = HALF_WORLD * 1.2;
+          const cp = worldToCam(m.x, m.y, m.z);
+          if (cp.z > 0.8) renderables.push({ kind: "snow", z: cp.z, m, cp });
+        }
+
+        // 3. Rising 3D Bubbles
+        for (let i = 0; i < bubbles3D.length; i++) {
+          const b = bubbles3D[i];
+          b.y += b.vy * dt;
+          b.x += Math.sin(time * 2 + b.phase) * 0.2 * dt;
+          if (b.y > HALF_WORLD) {
+            b.y = -HALF_WORLD;
+            b.x = (Math.random() - 0.5) * WORLD_SIZE;
+            b.z = (Math.random() - 0.5) * WORLD_SIZE;
+          }
+          const cp = worldToCam(b.x, b.y, b.z);
+          if (cp.z > 0.8) renderables.push({ kind: "bubble", z: cp.z, b, cp });
+        }
+
+        // 4. 3D Feeding Frenzy Particles
+        for (let i = fxParticles.length - 1; i >= 0; i--) {
+          const pt = fxParticles[i];
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+          pt.vx *= 0.94; pt.vy *= 0.94; pt.vz *= 0.94;
+          pt.life -= pt.decay * dt;
+          if (pt.life <= 0) { fxParticles.splice(i, 1); continue; }
+          const cp = worldToCam(pt.x, pt.y, pt.z);
+          if (cp.z > 0.6) renderables.push({ kind: "fx", z: cp.z, pt, cp });
+        }
+
+        // 5. 3D Shockwave Rings
+        for (let i = fxRings.length - 1; i >= 0; i--) {
+          const rg = fxRings[i];
+          rg.radius += (rg.maxRadius - rg.radius) * Math.min(1, dt * 6);
+          rg.life -= dt * 1.4;
+          if (rg.life <= 0) { fxRings.splice(i, 1); continue; }
+          const cp = worldToCam(rg.x, rg.y, rg.z);
+          if (cp.z > 0.6) renderables.push({ kind: "ring", z: cp.z, rg, cp });
+        }
+
+        // Sort back-to-front by camera Z
+        renderables.sort((a, b) => b.z - a.z);
+
+        // Draw sorted items
+        for (let i = 0; i < renderables.length; i++) {
+          const item = renderables[i];
+          if (item.kind === "creature") {
+            if (item.c.type === "fish") drawFish3D(item.c, item.wx, item.wy, item.wz, item.z, time);
+            else drawShark3D(item.c, item.wx, item.wy, item.wz, item.z, time);
+          } else if (item.kind === "snow") {
+            const p = projectCam(item.cp.x, item.cp.y, item.cp.z);
+            if (p) {
+              ctx.fillStyle = `rgba(160, 235, 255, ${0.32 * fogFactor(item.z)})`;
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy, Math.max(0.8, item.m.r * p.scale), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (item.kind === "bubble") {
+            const p = projectCam(item.cp.x, item.cp.y, item.cp.z);
+            if (p) {
+              ctx.strokeStyle = `rgba(190, 245, 255, ${0.42 * fogFactor(item.z)})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy, Math.max(1.2, item.b.r * p.scale), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          } else if (item.kind === "fx") {
+            const p = projectCam(item.cp.x, item.cp.y, item.cp.z);
+            if (p) {
+              const r = Math.max(1.2, item.pt.r * p.scale);
+              if (item.pt.isBubble) {
+                ctx.strokeStyle = `rgba(210, 250, 255, ${item.pt.life * 0.7})`;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.stroke();
+              } else {
+                ctx.fillStyle = `rgba(225, 24, 54, ${item.pt.life * 0.75})`;
+                ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+          } else if (item.kind === "ring") {
+            const p = projectCam(item.cp.x, item.cp.y, item.cp.z);
+            if (p) {
+              ctx.strokeStyle = `rgba(255, 71, 87, ${item.rg.life * 0.65})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(p.sx, p.sy, item.rg.radius * p.scale * 0.5, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      /* =========================================================================
+         10. LIVE LOTKA-VOLTERRA CHART
+         ========================================================================= */
+      function drawChart() {
+        const rect = chartCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        chartCanvas.width = Math.floor(rect.width * dpr);
+        chartCanvas.height = Math.floor(rect.height * dpr);
+        chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = rect.width, h = rect.height;
+        chartCtx.clearRect(0, 0, w, h);
+
+        chartCtx.strokeStyle = "rgba(100, 210, 255, 0.08)";
+        chartCtx.lineWidth = 1;
+        for (let i = 1; i <= 3; i++) {
+          const y = (h / 4) * i;
+          chartCtx.beginPath(); chartCtx.moveTo(0, y); chartCtx.lineTo(w, y); chartCtx.stroke();
+        }
+        if (history.length < 2) return;
+
+        let maxV = 10;
+        for (let i = 0; i < history.length; i++) {
+          if (history[i].fish > maxV) maxV = history[i].fish;
+          if (history[i].shark > maxV) maxV = history[i].shark;
+        }
+        maxV *= 1.12;
+
+        const padY = 7, plotH = h - padY * 2;
+        const stepX = w / (MAX_HISTORY - 1);
+
+        chartCtx.strokeStyle = "#2ce6c8";
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX, y = h - padY - (history[i].fish / maxV) * plotH;
+          if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+
+        chartCtx.strokeStyle = "#ff4757";
+        chartCtx.lineWidth = 2;
+        chartCtx.beginPath();
+        for (let i = 0; i < history.length; i++) {
+          const x = i * stepX, y = h - padY - (history[i].shark / maxV) * plotH;
+          if (i === 0) chartCtx.moveTo(x, y); else chartCtx.lineTo(x, y);
+        }
+        chartCtx.stroke();
+      }
+
+      /* =========================================================================
+         11. ORBIT, ZOOM & TOUCH CONTROLS + HUD BINDINGS
+         ========================================================================= */
+      let isDragging = false;
+      let lastPointerX = 0, lastPointerY = 0;
+      let pinchStartDist = 0;
+
+      canvas.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        cam.targetYaw -= dx * 0.007;
+        cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + dy * 0.007));
+      });
+      window.addEventListener("mouseup", () => { isDragging = false; });
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        cam.targetDist = Math.max(4.5, Math.min(44, cam.targetDist + e.deltaY * 0.02));
+      }, { passive: false });
+
+      canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          lastPointerX = e.touches[0].clientX;
+          lastPointerY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && isDragging) {
+          const dx = e.touches[0].clientX - lastPointerX;
+          const dy = e.touches[0].clientY - lastPointerY;
+          lastPointerX = e.touches[0].clientX;
+          lastPointerY = e.touches[0].clientY;
+          cam.targetYaw -= dx * 0.008;
+          cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + dy * 0.008));
+        } else if (e.touches.length === 2) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (pinchStartDist > 0) {
+            cam.targetDist = Math.max(4.5, Math.min(44, cam.targetDist - (d - pinchStartDist) * 0.05));
+          }
+          pinchStartDist = d;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchend", () => { isDragging = false; pinchStartDist = 0; });
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2400);
+      }
+
+      function updateHUD() {
+        document.getElementById("stat-chronon").textContent = chronon;
+        document.getElementById("stat-fish").textContent = fishCount;
+        document.getElementById("stat-shark").textContent = sharkCount;
+      }
+
+      function bindUI() {
+        const drawer = document.getElementById("drawer");
+        if (window.innerWidth < 900) drawer.classList.add("collapsed");
+
+        document.getElementById("btn-drawer").addEventListener("click", () => {
+          drawer.classList.toggle("collapsed");
+          if (!drawer.classList.contains("collapsed")) setTimeout(drawChart, 40);
+        });
+        document.getElementById("btn-close-drawer").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        const togglePlay = () => {
+          running = !running;
+          document.getElementById("ico-play").style.display = running ? "none" : "block";
+          document.getElementById("ico-pause").style.display = running ? "block" : "none";
+        };
+        document.getElementById("btn-play").addEventListener("click", togglePlay);
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && e.target.tagName !== "INPUT") { e.preventDefault(); togglePlay(); }
+        });
+
+        document.getElementById("btn-step").addEventListener("click", () => {
+          if (running) togglePlay();
+          stepChronon();
+          interpT = 1;
+        });
+
+        const doReset = () => { initWorld(); showToast("3D Ocean Reset"); };
+        document.getElementById("btn-reset").addEventListener("click", doReset);
+        document.getElementById("btn-reset-drawer").addEventListener("click", doReset);
+
+        document.getElementById("btn-audio").addEventListener("click", () => {
+          const on = audio.toggle();
+          document.getElementById("ico-muted").style.display = on ? "none" : "block";
+          document.getElementById("ico-sound").style.display = on ? "block" : "none";
+          showToast(on ? "Underwater Audio On" : "Audio Muted");
+        });
+
+        document.getElementById("btn-spawn-fish").addEventListener("click", () => {
+          spawnBatch("fish", 25);
+          showToast("Spawned +25 Tropical Fish");
+        });
+        document.getElementById("btn-spawn-shark").addEventListener("click", () => {
+          spawnBatch("shark", 5);
+          showToast("Spawned +5 Apex Sharks");
+        });
+
+        document.getElementById("chk-orbit").addEventListener("change", (e) => { config.autoOrbit = e.target.checked; });
+        document.getElementById("chk-sharkcam").addEventListener("change", (e) => {
+          config.sharkCam = e.target.checked;
+          if (config.sharkCam) { cam.targetDist = 11.5; showToast("Shark-Cam Locked"); }
+          else { cam.targetDist = 24.5; showToast("Free Orbit Camera"); }
+        });
+        document.getElementById("chk-wireframe").addEventListener("change", (e) => { config.showWireframe = e.target.checked; });
+        document.getElementById("chk-rescue").addEventListener("change", (e) => { config.autoRescue = e.target.checked; });
+
+        // Grid Size buttons
+        document.querySelectorAll("[data-grid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-grid]").forEach((b) => b.classList.remove("btn-active"));
+            btn.classList.add("btn-active");
+            config.gridSize = parseInt(btn.dataset.grid, 10);
+            initWorld();
+            showToast(`3-Torus Grid: ${config.gridSize}×${config.gridSize}×${config.gridSize}`);
+          });
+        });
+
+        // Neighborhood buttons
+        const b6 = document.getElementById("btn-n6");
+        const b26 = document.getElementById("btn-n26");
+        b6.addEventListener("click", () => {
+          config.useMoore = false;
+          b6.classList.add("btn-active"); b26.classList.remove("btn-active");
+          showToast("6-Way von Neumann 3D Neighborhood");
+        });
+        b26.addEventListener("click", () => {
+          config.useMoore = true;
+          b26.classList.add("btn-active"); b6.classList.remove("btn-active");
+          showToast("26-Way Moore 3D Neighborhood");
+        });
+
+        // Sliders
+        document.getElementById("sl-speed").addEventListener("input", (e) => {
+          config.speed = parseFloat(e.target.value);
+          document.getElementById("v-speed").textContent = config.speed.toFixed(1);
+        });
+        document.getElementById("sl-fbreed").addEventListener("input", (e) => {
+          config.fbreed = parseInt(e.target.value, 10);
+          document.getElementById("v-fbreed").textContent = config.fbreed;
+        });
+        document.getElementById("sl-sbreed").addEventListener("input", (e) => {
+          config.sbreed = parseInt(e.target.value, 10);
+          document.getElementById("v-sbreed").textContent = config.sbreed;
+        });
+        document.getElementById("sl-starve").addEventListener("input", (e) => {
+          config.starve = parseInt(e.target.value, 10);
+          document.getElementById("v-starve").textContent = config.starve;
+        });
+
+        // Save Self-Contained PWA
+        document.getElementById("btn-save-pwa").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "wator-abyss-3d-pwa.html";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved wator-abyss-3d-pwa.html");
+        });
+      }
+
+      /* =========================================================================
+         12. RESIZE & 60FPS ANIMATION LOOP
+         ========================================================================= */
+      function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cam.fov = Math.min(viewW, viewH) * 0.95;
+        drawChart();
+      }
+
+      let lastTime = 0, fpsFrames = 0, fpsTimer = 0;
+      function animate(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        fpsFrames++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          document.getElementById("stat-fps").textContent = Math.round(fpsFrames / fpsTimer);
+          fpsFrames = 0;
+          fpsTimer = 0;
+        }
+
+        if (running) {
+          const dur = 1 / config.speed;
+          chrononAcc += dt;
+          if (chrononAcc >= dur) {
+            chrononAcc %= dur;
+            stepChronon();
+          }
+          interpT = Math.min(1, chrononAcc / dur);
+        }
+
+        renderScene(dt, ts / 1000);
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        bindUI();
+        resize();
+        initAmbience3D();
+        initWorld();
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

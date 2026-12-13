@@ -1,0 +1,2458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#05020d" />
+  <meta name="description" content="MANDEL-MARS: PSYCHEDELIC COSMOS 3D — Endless 3D Mandelbulb + live 3D Reaction-Diffusion Ego-Shooter vs. Mars Attacks! flying saucers with 7 generative music styles." />
+  <title>MANDEL-MARS: PSYCHEDELIC COSMOS 3D</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RETRO-COSMIC GLASSMORPHISM
+       ========================================================================= */
+    :root {
+      --obsidian: #05020d;
+      --glass-bg: rgba(9, 6, 22, 0.66);
+      --glass-strong: rgba(7, 4, 18, 0.90);
+      --glass-border: rgba(160, 120, 255, 0.24);
+      --glass-border-hover: rgba(46, 242, 226, 0.62);
+      --text-primary: #f6f2ff;
+      --text-secondary: #b0a2d4;
+      --text-muted: #706296;
+      --neon-cyan: #2ef2e2;
+      --neon-magenta: #ff2ea6;
+      --neon-lime: #39ff14;
+      --neon-gold: #ffd166;
+      --neon-red: #ff3b5c;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 48px rgba(0, 0, 0, 0.8);
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    #gl-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; cursor: crosshair; touch-action: none;
+    }
+
+    /* =========================================================================
+       2. TRANSLUCENT STARFIGHTER COCKPIT FRAME & CROSSHAIR
+       ========================================================================= */
+    #cockpit-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      transition: opacity 0.35s ease;
+    }
+    body.hud-hidden #cockpit-overlay,
+    body.hud-hidden .hud-layer {
+      opacity: 0 !important; pointer-events: none !important;
+    }
+
+    #cockpit-frame {
+      position: absolute; inset: -24px;
+      transition: transform 0.08s linear;
+    }
+
+    #reticle {
+      position: fixed; left: 50%; top: 50%;
+      width: 58px; height: 58px;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 12;
+      transition: transform 0.06s ease-out;
+    }
+    #reticle.locked { filter: drop-shadow(0 0 10px var(--neon-lime)); }
+
+    /* =========================================================================
+       3. TOP HUD & TELEMETRY
+       ========================================================================= */
+    .hud-layer { transition: opacity 0.3s ease, transform 0.3s ease; }
+
+    .top-hud {
+      position: fixed; top: 12px; left: 14px; right: 14px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; pointer-events: none;
+    }
+    .top-hud > * { pointer-events: auto; }
+
+    .glass-pill {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 0.9rem; letter-spacing: 0.14em; white-space: nowrap;
+      background: linear-gradient(90deg, #fff, var(--neon-cyan), var(--neon-lime));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      font-weight: 700;
+    }
+
+    .stat-group { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 0.76rem; }
+    .stat-lbl { font-size: 0.58rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-right: 3px; font-family: var(--font-sans); }
+    .val-cyan { color: var(--neon-cyan); font-weight: 700; }
+    .val-gold { color: var(--neon-gold); font-weight: 700; }
+    .val-lime { color: var(--neon-lime); font-weight: 700; }
+    .sep { width: 1px; height: 16px; background: rgba(180, 140, 255, 0.22); flex-shrink: 0; }
+
+    #fft-canvas { width: 78px; height: 22px; display: block; border-radius: 4px; }
+
+    /* =========================================================================
+       4. BOTTOM COMBAT CONSOLE (SHIELD, RADAR, WEAPONS, HEAT)
+       ========================================================================= */
+    .bottom-hud {
+      position: fixed; bottom: 14px; left: 14px; right: 14px; z-index: 20;
+      display: flex; align-items: flex-end; justify-content: space-between;
+      gap: 12px; pointer-events: none;
+    }
+    .bottom-hud > * { pointer-events: auto; }
+
+    .console-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      box-shadow: var(--shadow-luxury);
+      display: flex; flex-direction: column; gap: 7px;
+      min-width: 196px;
+    }
+
+    .bar-row { display: flex; flex-direction: column; gap: 3px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); font-family: var(--font-mono); }
+    .bar-track { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.1s linear; }
+    #bar-shield { background: linear-gradient(90deg, #ff3b5c, #2ef2e2); width: 100%; box-shadow: 0 0 10px rgba(46, 242, 226, 0.5); }
+    #bar-heat { background: linear-gradient(90deg, #ffd166, #ff2ea6); width: 0%; }
+    #bar-boost { background: linear-gradient(90deg, #38bdf8, #a855f7); width: 100%; }
+
+    .weapon-dock {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .wep-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-secondary);
+      font-size: 0.72rem; font-weight: 600; cursor: pointer;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .wep-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .wep-btn.active {
+      background: rgba(46, 242, 226, 0.2);
+      border-color: var(--neon-cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(46, 242, 226, 0.35);
+    }
+    .wep-btn.wep-yodel.active {
+      background: rgba(255, 209, 102, 0.22);
+      border-color: var(--neon-gold);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.4);
+    }
+    .wep-btn.wep-beam.active {
+      background: rgba(255, 46, 166, 0.24);
+      border-color: var(--neon-magenta);
+      box-shadow: 0 0 14px rgba(255, 46, 166, 0.4);
+    }
+    .wep-key {
+      font-family: var(--font-mono); font-size: 0.65rem;
+      padding: 1px 5px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12); color: #fff;
+    }
+
+    .radar-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(57, 255, 20, 0.3);
+      border-radius: 50%;
+      padding: 6px;
+      box-shadow: 0 0 24px rgba(57, 255, 20, 0.15), var(--shadow-luxury);
+    }
+    #radar-canvas { width: 104px; height: 104px; display: block; border-radius: 50%; }
+
+    /* =========================================================================
+       5. MARS ATTACKS! RETRO COMM-ALERT BOX
+       ========================================================================= */
+    #comm-alert {
+      position: fixed; top: 74px; left: 16px; z-index: 25;
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px;
+      background: rgba(4, 24, 10, 0.88);
+      border: 2px solid var(--neon-lime);
+      border-radius: var(--radius-md);
+      box-shadow: 0 0 28px rgba(57, 255, 20, 0.4);
+      transform: translateX(-140%); opacity: 0;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      pointer-events: none;
+    }
+    #comm-alert.show { transform: translateX(0); opacity: 1; }
+    #martian-canvas {
+      width: 64px; height: 64px; border-radius: 8px;
+      background: #021206; border: 1px solid rgba(57, 255, 20, 0.5);
+      flex-shrink: 0;
+    }
+    .comm-text h3 {
+      font-family: var(--font-mono); font-size: 0.88rem;
+      color: var(--neon-lime); letter-spacing: 0.1em;
+      text-shadow: 0 0 8px var(--neon-lime);
+    }
+    .comm-text p {
+      font-size: 0.7rem; color: #c7ffd0; margin-top: 3px; font-family: var(--font-mono);
+    }
+
+    /* =========================================================================
+       6. BUTTONS & STUDIO DRAWER
+       ========================================================================= */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 11px; border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      font-family: var(--font-sans); font-size: 0.72rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: var(--glass-border-hover); }
+    .btn.active { background: rgba(46, 242, 226, 0.2); border-color: var(--neon-cyan); color: #fff; }
+    .btn-gold { background: rgba(255, 209, 102, 0.15); border-color: rgba(255, 209, 102, 0.45); color: #ffefc2; }
+    .btn-rect { border-radius: var(--radius-sm); border-color: var(--glass-border); padding: 6px 8px; }
+    .btn-icon { width: 30px; height: 30px; padding: 0; }
+
+    .studio-drawer {
+      position: fixed; top: 64px; right: 14px; bottom: 136px; width: 336px;
+      max-width: calc(100vw - 28px); z-index: 26;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .studio-drawer.collapsed { transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none; }
+
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px; border-bottom: 1px solid var(--glass-border);
+    }
+    .drawer-head h2 {
+      font-family: var(--font-serif); font-size: 0.84rem; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--neon-cyan);
+    }
+    .drawer-body {
+      flex: 1; overflow-y: auto; padding: 12px 14px 16px;
+      display: flex; flex-direction: column; gap: 13px;
+      scrollbar-width: thin; scrollbar-color: rgba(168, 85, 247, 0.4) transparent;
+    }
+    .section { display: flex; flex-direction: column; gap: 7px; padding-bottom: 11px; border-bottom: 1px solid rgba(180, 140, 255, 0.12); }
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+    .section-title { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--neon-gold); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+
+    .slider-item { display: flex; flex-direction: column; gap: 3px; }
+    .slider-meta { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-secondary); }
+    .slider-meta span { font-family: var(--font-mono); color: #fff; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 999px; background: rgba(180, 140, 255, 0.22); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 13px; height: 13px;
+      border-radius: 50%; background: var(--neon-cyan); border: 2px solid #05020d; cursor: pointer;
+    }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; color: var(--text-secondary); }
+    .switch { position: relative; display: inline-block; width: 34px; height: 18px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: rgba(180, 140, 255, 0.2); border: 1px solid var(--glass-border); cursor: pointer; transition: 0.2s;
+    }
+    .switch-track:before {
+      content: ""; position: absolute; width: 12px; height: 12px; left: 2px; bottom: 2px;
+      border-radius: 50%; background: #fff; transition: 0.2s;
+    }
+    input:checked + .switch-track { background: rgba(46, 242, 226, 0.35); border-color: var(--neon-cyan); }
+    input:checked + .switch-track:before { transform: translateX(16px); background: var(--neon-cyan); }
+
+    /* =========================================================================
+       7. LAUNCH SPLASH & GAME OVER OVERLAYS
+       ========================================================================= */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: radial-gradient(circle at center, rgba(16, 6, 36, 0.55) 0%, rgba(4, 2, 10, 0.86) 100%);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      transition: opacity 0.4s ease;
+    }
+    .modal-overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .splash-card {
+      max-width: 520px; width: 100%;
+      background: rgba(10, 5, 24, 0.88);
+      border: 1px solid rgba(46, 242, 226, 0.42);
+      border-radius: var(--radius-lg);
+      padding: 28px 26px;
+      box-shadow: 0 0 60px rgba(255, 46, 166, 0.25), var(--shadow-luxury);
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .splash-card h1 {
+      font-family: var(--font-serif); font-size: 1.75rem; letter-spacing: 0.14em;
+      background: linear-gradient(90deg, var(--neon-cyan), #fff, var(--neon-magenta), var(--neon-lime));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .splash-sub { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5; }
+    .controls-grid {
+      width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      text-align: left; font-size: 0.72rem; color: #d8cef2;
+      background: rgba(255, 255, 255, 0.04); padding: 12px; border-radius: var(--radius-md);
+      border: 1px solid rgba(180, 140, 255, 0.15);
+    }
+    .controls-grid b { color: var(--neon-cyan); font-family: var(--font-mono); }
+
+    .btn-launch {
+      margin-top: 6px; padding: 13px 30px; font-size: 0.92rem; letter-spacing: 0.12em;
+      text-transform: uppercase; font-weight: 800; color: #05020d;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-lime));
+      border: none; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 0 28px rgba(46, 242, 226, 0.55);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-launch:hover { transform: scale(1.04); box-shadow: 0 0 38px rgba(57, 255, 20, 0.75); }
+
+    /* Mobile Touch Controls */
+    #touch-controls {
+      display: none; position: fixed; bottom: 128px; left: 14px; right: 14px; z-index: 22;
+      justify-content: space-between; pointer-events: none;
+    }
+    .touch-btn {
+      pointer-events: auto; width: 62px; height: 62px; border-radius: 50%;
+      background: rgba(46, 242, 226, 0.22); border: 2px solid var(--neon-cyan);
+      color: #fff; font-weight: 800; font-size: 0.72rem;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 18px rgba(46, 242, 226, 0.35);
+    }
+    .touch-btn.fire { background: rgba(255, 46, 166, 0.32); border-color: var(--neon-magenta); width: 72px; height: 72px; }
+
+    /* Toast & Error Overlay */
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      z-index: 45; padding: 7px 16px; border-radius: 999px;
+      background: var(--glass-strong); border: 1px solid var(--neon-cyan);
+      color: #fff; font-size: 0.74rem; letter-spacing: 0.04em;
+      opacity: 0; pointer-events: none; transition: all 0.24s ease; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #error-overlay {
+      position: fixed; inset: 0; z-index: 100; display: none;
+      align-items: center; justify-content: center; padding: 24px;
+      background: rgba(5, 2, 13, 0.96);
+    }
+    .error-card {
+      max-width: 540px; width: 100%; background: #120824;
+      border: 1px solid var(--neon-red); border-radius: var(--radius-md); padding: 20px;
+    }
+    .error-card pre {
+      margin-top: 10px; background: #05020d; padding: 12px; border-radius: 8px;
+      font-family: var(--font-mono); font-size: 0.72rem; color: #fda4af; white-space: pre-wrap;
+    }
+
+    @media (max-width: 860px) {
+      .hide-sm { display: none; }
+      .brand-title { font-size: 0.74rem; }
+      .console-card { min-width: 140px; padding: 8px 10px; }
+      #radar-canvas { width: 78px; height: 78px; }
+      #touch-controls { display: flex; }
+      .wep-btn span.wep-name { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="MANDEL-MARS: PSYCHEDELIC COSMOS 3D WebGL2 Canvas"></canvas>
+
+  <!-- Starfighter Translucent Cockpit Frame -->
+  <div id="cockpit-overlay">
+    <svg id="cockpit-frame" width="100%" height="100%" viewBox="0 0 1000 600" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="strutGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2ef2e2" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#090418" stop-opacity="0.72" />
+        </linearGradient>
+      </defs>
+      <path d="M0,0 L160,0 L65,240 L0,420 Z" fill="url(#strutGrad)" stroke="rgba(46,242,226,0.28)" stroke-width="1.5" />
+      <path d="M1000,0 L840,0 L935,240 L1000,420 Z" fill="url(#strutGrad)" stroke="rgba(46,242,226,0.28)" stroke-width="1.5" />
+      <path d="M0,600 L0,520 L240,565 L760,565 L1000,520 L1000,600 Z" fill="rgba(6,3,16,0.52)" stroke="rgba(160,120,255,0.25)" stroke-width="1.5" />
+    </svg>
+    <svg id="reticle" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="22" fill="none" stroke="rgba(46,242,226,0.65)" stroke-width="1.5" stroke-dasharray="10 6" />
+      <circle cx="32" cy="32" r="3" fill="#ff2ea6" />
+      <line x1="32" y1="4" x2="32" y2="14" stroke="#2ef2e2" stroke-width="1.8" />
+      <line x1="32" y1="50" x2="32" y2="60" stroke="#2ef2e2" stroke-width="1.8" />
+      <line x1="4" y1="32" x2="14" y2="32" stroke="#2ef2e2" stroke-width="1.8" />
+      <line x1="50" y1="32" x2="60" y2="32" stroke="#2ef2e2" stroke-width="1.8" />
+    </svg>
+  </div>
+
+  <!-- Top Telemetry & Quick Controls -->
+  <header class="top-hud hud-layer">
+    <div class="glass-pill">
+      <span class="brand-title">MANDEL-MARS 3D</span>
+      <div class="sep"></div>
+      <div class="stat-group">
+        <span><span class="stat-lbl">Wave</span><span class="val-lime" id="hud-wave">1</span></span>
+        <span><span class="stat-lbl">Score</span><span class="val-gold" id="hud-score">0</span></span>
+        <span class="hide-sm"><span class="stat-lbl">Combo</span><span class="val-cyan" id="hud-combo">1×</span></span>
+        <span class="hide-sm"><span class="stat-lbl">FPS</span><span id="hud-fps">60</span></span>
+      </div>
+    </div>
+
+    <div class="glass-pill">
+      <button class="btn" id="btn-audio-top" title="Toggle Psychedelic Music & SFX">Audio: OFF</button>
+      <canvas id="fft-canvas" width="156" height="44" class="hide-sm" title="Live Audio FFT"></canvas>
+      <div class="sep"></div>
+      <button class="btn hide-sm" id="btn-ptr-lock" title="Lock Mouse for Full FPS Flight">FPS Lock</button>
+      <button class="btn btn-icon" id="btn-hud" title="Pure Cinema Mode (H)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="btn btn-gold hide-sm" id="btn-save" title="Download Standalone PWA">Save PWA</button>
+      <button class="btn" id="btn-studio">Studio</button>
+    </div>
+  </header>
+
+  <!-- Mars Attacks! Retro Comm-Alert -->
+  <div id="comm-alert" role="status" aria-live="polite">
+    <canvas id="martian-canvas" width="128" height="128"></canvas>
+    <div class="comm-text">
+      <h3 id="comm-title">ACK! ACK! ACK!</h3>
+      <p id="comm-sub">MARTIAN SAUCER WAVE 1 INBOUND</p>
+    </div>
+  </div>
+
+  <!-- Collapsible Studio & Audio Control Drawer -->
+  <aside class="studio-drawer collapsed hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Cosmos &amp; Synth Studio</h2>
+      <button class="btn btn-icon" id="btn-close-studio" style="width:26px;height:26px;">✕</button>
+    </div>
+    <div class="drawer-body">
+      <!-- 7 Generative Music Styles -->
+      <div class="section">
+        <div class="section-title">Music Engine (7 Procedural Styles)</div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-music="goa">Goa Psytrance 138</button>
+          <button class="btn btn-rect" data-music="synthwave">Synthwave 118</button>
+          <button class="btn btn-rect" data-music="darksynth">Darksynth 128</button>
+          <button class="btn btn-rect" data-music="theremin">Mars Theremin 114</button>
+          <button class="btn btn-rect" data-music="dnb">Cosmic DnB 172</button>
+          <button class="btn btn-rect" data-music="psybient">Psybient Dub 92</button>
+        </div>
+        <button class="btn btn-rect" data-music="drone">Shamanic Deep Drone (68 BPM)</button>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-vol">Master Volume</label><span id="v-vol">75%</span></div>
+          <input type="range" id="sl-vol" min="0" max="1" step="0.05" value="0.75" />
+        </div>
+      </div>
+
+      <!-- Gameplay & Flight -->
+      <div class="section">
+        <div class="section-title">Flight &amp; Combat Mode</div>
+        <div class="toggle-row">
+          <span>Peaceful / Free Flight (No Saucers)</span>
+          <label class="switch"><input type="checkbox" id="chk-peaceful" /><span class="switch-track"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span>Auto-Cruise Forward</span>
+          <label class="switch"><input type="checkbox" id="chk-cruise" checked /><span class="switch-track"></span></label>
+        </div>
+      </div>
+
+      <!-- Endless Fractal Universe -->
+      <div class="section">
+        <div class="section-title">Endless Fractal Universe</div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-world="0">Cosmos</button>
+          <button class="btn btn-rect" data-world="1">Tunnel</button>
+          <button class="btn btn-rect" data-world="2">Nebula</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-power">Mandelbulb Power</label><span id="v-power">8.0</span></div>
+          <input type="range" id="sl-power" min="4.0" max="12.0" step="0.2" value="8.0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-morph">3D Turing Coral Depth</label><span id="v-morph">0.14</span></div>
+          <input type="range" id="sl-morph" min="0.0" max="0.30" step="0.01" value="0.14" />
+        </div>
+      </div>
+
+      <!-- Psychedelic Palettes & Optics -->
+      <div class="section">
+        <div class="section-title">Psychedelic Palettes &amp; Optics</div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-palette="0">Acid DMT</button>
+          <button class="btn btn-rect" data-palette="1">Martian Neon</button>
+          <button class="btn btn-rect" data-palette="2">Ultraviolet Synth</button>
+          <button class="btn btn-rect" data-palette="3">Goa Sunset</button>
+        </div>
+        <button class="btn btn-rect" data-palette="4">Liquid Rainbow</button>
+        <div class="grid-3" style="margin-top:3px;">
+          <button class="btn btn-rect active" data-kaleid="0">Kaleid Off</button>
+          <button class="btn btn-rect" data-kaleid="4">4× Mirror</button>
+          <button class="btn btn-rect" data-kaleid="6">6× Mirror</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-bloom">HDR Bloom</label><span id="v-bloom">0.95</span></div>
+          <input type="range" id="sl-bloom" min="0.0" max="1.6" step="0.05" value="0.95" />
+        </div>
+      </div>
+
+      <!-- Render Quality -->
+      <div class="section">
+        <div class="section-title">GPU Resolution Scale</div>
+        <div class="grid-3">
+          <button class="btn btn-rect" data-qual="0.55">0.55× Fast</button>
+          <button class="btn btn-rect active" data-qual="0.75">0.75× High</button>
+          <button class="btn btn-rect" data-qual="1.0">1.0× Ultra</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls" class="hud-layer">
+    <button class="touch-btn" id="touch-boost">BOOST</button>
+    <button class="touch-btn fire" id="touch-fire">FIRE</button>
+  </div>
+
+  <!-- Bottom Combat Console -->
+  <footer class="bottom-hud hud-layer">
+    <div class="console-card">
+      <div class="bar-row">
+        <div class="bar-meta"><span>Shield / Hull</span><span id="txt-shield">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-shield"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Weapon Heat</span><span id="txt-heat">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-heat"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Hyper-Boost</span><span id="txt-boost">100%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bar-boost"></div></div>
+      </div>
+    </div>
+
+    <div class="weapon-dock">
+      <button class="wep-btn active" data-wep="1"><span class="wep-key">1</span><span class="wep-name">Twin Plasma</span></button>
+      <button class="wep-btn wep-yodel" data-wep="2"><span class="wep-key">2</span><span class="wep-name">Sonic Yodel</span></button>
+      <button class="wep-btn wep-beam" data-wep="3"><span class="wep-key">3</span><span class="wep-name">Nova Beam</span></button>
+    </div>
+
+    <div class="radar-card" title="3D Tactical Saucer Radar">
+      <canvas id="radar-canvas" width="208" height="208"></canvas>
+    </div>
+  </footer>
+
+  <!-- Launch Mission Splash Overlay -->
+  <div class="modal-overlay" id="splash-overlay">
+    <div class="splash-card">
+      <h1>MANDEL-MARS 3D</h1>
+      <p class="splash-sub">
+        Pilot your starfighter through an endless, living 3D Mandelbulb &amp; Reaction-Diffusion universe while waves of 1950s <em>Mars Attacks!</em> flying saucers swoop in. Shatter their glass domes with the <b>Acoustic Sonic Yodel Cannon</b>!
+      </p>
+      <div class="controls-grid">
+        <div><b>WASD / Arrows</b> Steer &amp; Strafe</div>
+        <div><b>Mouse / Drag</b> Aim Crosshair</div>
+        <div><b>Click / Space</b> Fire Weapon</div>
+        <div><b>1 / 2 / 3</b> Switch Weapons</div>
+        <div><b>Shift / R-Click</b> Hyper-Boost</div>
+        <div><b>Q / E</b> Barrel Roll &nbsp; <b>H</b> Cinema</div>
+      </div>
+      <button class="btn-launch" id="btn-launch">Launch Mission &amp; Start Audio</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="modal-overlay hidden" id="gameover-overlay">
+    <div class="splash-card">
+      <h1 style="background:linear-gradient(90deg,#ff3b5c,#ffd166);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">SHIELDS DEPLETED</h1>
+      <p class="splash-sub" id="gameover-stats">The Martians overwhelmed your starfighter. ACK! ACK!</p>
+      <button class="btn-launch" id="btn-restart">Relaunch Starfighter</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3 style="color:var(--neon-red);">WebGL2 Initialization Notice</h3>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#05020d"/>
+            <ellipse cx="256" cy="290" rx="190" ry="62" fill="#94a3b8" stroke="#2ef2e2" stroke-width="10"/>
+            <path d="M150 265 A106 106 0 0 1 362 265 Z" fill="rgba(46,242,226,0.35)" stroke="#2ef2e2" stroke-width="8"/>
+            <circle cx="256" cy="222" r="46" fill="#ff66b2"/>
+            <circle cx="238" cy="236" r="10" fill="#39ff14"/><circle cx="274" cy="236" r="10" fill="#39ff14"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          const manifest = {
+            name: "MANDEL-MARS: PSYCHEDELIC COSMOS 3D",
+            short_name: "Mandel-Mars 3D",
+            description: "Endless 3D Mandelbulb + Reaction-Diffusion Ego-Shooter vs. Mars Attacks! Saucers",
+            start_url: ".", display: "standalone",
+            background_color: "#05020d", theme_color: "#05020d",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. 7-STYLE GENERATIVE WEB AUDIO MUSIC ENGINE + RETRO SCI-FI SFX
+         ========================================================================= */
+      class CosmosAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.running = false;
+          this.style = "goa"; // goa | synthwave | darksynth | theremin | dnb | psybient | drone
+          this.volume = 0.75;
+          this.master = null;
+          this.dry = null;
+          this.fxSend = null;
+          this.analyser = null;
+          this.fft = null;
+          this.padFilter = null;
+          this.stepIdx = 0;
+          this.nextNote = 0;
+          this.timerId = null;
+          this.bass = 0; this.mid = 0; this.treble = 0;
+        }
+
+        ensureInit() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this._buildBus();
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+        }
+
+        start() {
+          this.ensureInit();
+          if (this.running) return;
+          this.running = true;
+          this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.12);
+          this.nextNote = this.ctx.currentTime + 0.05;
+          this.timerId = setInterval(() => this._schedule(), 25);
+        }
+
+        stop() {
+          this.running = false;
+          if (this.timerId) { clearInterval(this.timerId); this.timerId = null; }
+          if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.12);
+        }
+
+        toggle() {
+          if (this.running) this.stop(); else this.start();
+          return this.running;
+        }
+
+        setStyle(s) { this.style = s; this.stepIdx = 0; }
+        setVolume(v) {
+          this.volume = v;
+          if (this.master && this.running) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.06);
+        }
+
+        _buildBus() {
+          const ctx = this.ctx;
+          this.master = ctx.createGain();
+          this.master.gain.value = 0.0;
+
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -14; comp.ratio.value = 6;
+
+          this.analyser = ctx.createAnalyser();
+          this.analyser.fftSize = 256;
+          this.analyser.smoothingTimeConstant = 0.76;
+          this.fft = new Uint8Array(this.analyser.frequencyBinCount);
+
+          // Stereo Ping-Pong Delay
+          this.fxSend = ctx.createGain();
+          this.fxSend.gain.value = 0.36;
+          const dL = ctx.createDelay(1.0); dL.delayTime.value = 0.32;
+          const dR = ctx.createDelay(1.0); dR.delayTime.value = 0.48;
+          const fbL = ctx.createGain(); fbL.gain.value = 0.40;
+          const fbR = ctx.createGain(); fbR.gain.value = 0.40;
+          const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2800;
+
+          this.fxSend.connect(dL);
+          dL.connect(fbL); fbL.connect(lp); lp.connect(dR);
+          dR.connect(fbR); fbR.connect(dL);
+          dL.connect(comp); dR.connect(comp);
+
+          this.dry = ctx.createGain();
+          this.dry.connect(comp);
+          comp.connect(this.master);
+          this.master.connect(this.analyser);
+          this.analyser.connect(ctx.destination);
+
+          // Continuous cosmic pad bed
+          this.padFilter = ctx.createBiquadFilter();
+          this.padFilter.type = "lowpass"; this.padFilter.frequency.value = 380; this.padFilter.Q.value = 2.5;
+          const padGain = ctx.createGain(); padGain.gain.value = 0.10;
+          this.padFilter.connect(padGain); padGain.connect(this.dry); padGain.connect(this.fxSend);
+          [73.42, 110.0, 146.83].forEach((f, i) => {
+            const o = ctx.createOscillator();
+            o.type = i === 1 ? "triangle" : "sawtooth";
+            o.frequency.value = f; o.detune.value = (i - 1) * 8;
+            o.connect(this.padFilter); o.start();
+          });
+        }
+
+        _schedule() {
+          if (!this.running || !this.ctx) return;
+          const bpms = { goa: 138, synthwave: 118, darksynth: 128, theremin: 114, dnb: 172, psybient: 92, drone: 68 };
+          const stepDur = (60 / (bpms[this.style] || 128)) / 4;
+          while (this.nextNote < this.ctx.currentTime + 0.12) {
+            this._triggerStep(this.stepIdx, this.nextNote, stepDur);
+            this.nextNote += stepDur;
+            this.stepIdx = (this.stepIdx + 1) % 64;
+          }
+        }
+
+        _kick(t, amp = 0.72, startF = 165, endF = 40) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(startF, t);
+          o.frequency.exponentialRampToValueAtTime(endF, t + 0.085);
+          g.gain.setValueAtTime(amp, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+          o.connect(g); g.connect(this.dry);
+          o.start(t); o.stop(t + 0.17);
+        }
+
+        _snare(t, amp = 0.25, dur = 0.14) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+          o.type = "triangle"; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.08);
+          f.type = "highpass"; f.frequency.value = 300;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(f); f.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        _hat(t, amp = 0.06) {
+          const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+          o.type = "square"; o.frequency.setValueAtTime(6800 + Math.random() * 1400, t);
+          f.type = "highpass"; f.frequency.value = 5400;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.035);
+          o.connect(f); f.connect(g); g.connect(this.dry);
+          o.start(t); o.stop(t + 0.04);
+        }
+
+        _tone(t, freq, type, dur, amp, cutoff, q = 2.0, sendFx = false) {
+          const ctx = this.ctx, o = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+          o.type = type; o.frequency.setValueAtTime(freq, t);
+          flt.type = "lowpass"; flt.frequency.setValueAtTime(cutoff, t);
+          flt.frequency.exponentialRampToValueAtTime(Math.max(140, cutoff * 0.3), t + dur);
+          flt.Q.value = q;
+          g.gain.setValueAtTime(amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(flt); flt.connect(g); g.connect(this.dry);
+          if (sendFx) g.connect(this.fxSend);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+
+        _triggerStep(s, t, dur) {
+          const phryg = [73.42, 77.78, 92.5, 98.0, 110.0, 116.54, 130.81, 146.83];
+          const minor = [110.0, 123.47, 130.81, 146.83, 164.81, 174.61, 196.0, 220.0];
+          this.padFilter.frequency.setTargetAtTime(240 + (Math.sin(t * 0.4) * 0.5 + 0.5) * 760, t, 0.14);
+
+          if (this.style === "goa") {
+            if (s % 4 === 0) this._kick(t, 0.72);
+            if (s % 4 !== 0) this._tone(t, s >= 48 ? 77.78 : 73.42, "sawtooth", dur * 0.85, 0.26, 680, 3.5, false);
+            const pat = [0, -1, 2, 1, 4, -1, 5, 2, 7, -1, 4, 2, 1, 0, -1, 6];
+            const n = pat[s % 16];
+            if (n >= 0) this._tone(t, phryg[n] * (s % 32 >= 16 ? 4 : 2), "sawtooth", dur * 1.4, 0.14, 2100 + Math.sin(t) * 700, 10.0, true);
+            if (s % 2 === 1) this._hat(t, s % 4 === 2 ? 0.07 : 0.03);
+          } else if (this.style === "synthwave") {
+            if (s % 4 === 0) this._kick(t, 0.65, 140, 44);
+            if (s % 8 === 4) this._snare(t, 0.28, 0.18);
+            if (s % 2 === 0) this._hat(t, 0.04);
+            const roots = [55.0, 55.0, 65.41, 73.42];
+            const root = roots[(s >> 4) % 4];
+            if (s % 2 === 0) this._tone(t, root, "sawtooth", dur * 1.6, 0.24, 520, 2.0, false);
+            const arp = [0, 2, 4, 7, 4, 2, 5, 4];
+            this._tone(t, minor[arp[s % 8]] * 2, "triangle", dur * 1.3, 0.11, 2200, 1.5, true);
+          } else if (this.style === "darksynth") {
+            if (s % 4 === 0) this._kick(t, 0.78, 180, 36);
+            if (s % 8 === 4) this._snare(t, 0.34, 0.15);
+            this._tone(t, s % 16 < 12 ? 55.0 : 58.27, "sawtooth", dur * 0.8, 0.28, 1200, 5.5, false);
+            if (s % 4 === 2) this._tone(t, minor[(s >> 2) % 6] * 2, "square", dur * 1.2, 0.13, 1900, 6.0, true);
+          } else if (this.style === "theremin") {
+            // Classic Mars Attacks! spooky gliding vibrato theremin + B-movie stabs
+            if (s % 8 === 0) this._kick(t, 0.48, 120, 45);
+            if (s % 4 === 2) this._hat(t, 0.04);
+            if (s % 8 === 0 || s % 8 === 3) {
+              const ctx = this.ctx, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lfoG = ctx.createGain(), g = ctx.createGain();
+              const notes = [587.33, 622.25, 739.99, 698.46, 554.37, 659.25];
+              const f1 = notes[(s >> 2) % notes.length];
+              const f2 = notes[((s >> 2) + 1) % notes.length];
+              o.type = "sine";
+              o.frequency.setValueAtTime(f1, t);
+              o.frequency.exponentialRampToValueAtTime(f2, t + dur * 3.2);
+              lfo.frequency.value = 6.8; lfoG.gain.value = 18;
+              lfo.connect(lfoG); lfoG.connect(o.frequency);
+              g.gain.setValueAtTime(0.001, t);
+              g.gain.linearRampToValueAtTime(0.18, t + 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, t + dur * 3.6);
+              o.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+              o.start(t); lfo.start(t); o.stop(t + dur * 3.8); lfo.stop(t + dur * 3.8);
+            }
+            if (s % 16 === 6) this._tone(t, 146.83, "sawtooth", dur * 2.0, 0.18, 950, 4.0, true);
+          } else if (this.style === "dnb") {
+            // 172 BPM Breakbeat + Reese sub
+            if (s % 16 === 0 || s % 16 === 10) this._kick(t, 0.74, 175, 42);
+            if (s % 16 === 4 || s % 16 === 12) this._snare(t, 0.30, 0.11);
+            if (s % 2 === 0) this._hat(t, 0.05);
+            if (s % 8 === 0) this._tone(t, s % 32 < 16 ? 55.0 : 65.41, "sawtooth", dur * 7.5, 0.28, 420, 4.0, false);
+            if (s % 16 === 0) this._tone(t, minor[(s >> 4) % 4] * 3, "triangle", dur * 10, 0.09, 1800, 1.5, true);
+          } else if (this.style === "psybient") {
+            if (s % 16 === 0) this._kick(t, 0.55, 110, 38);
+            if (s % 2 === 0) this._tone(t, minor[(s >> 1) % 8] * 2, "triangle", dur * 2.4, 0.10, 1500, 1.5, true);
+            if (s % 16 === 8) this._tone(t, 146.83, "sawtooth", dur * 3.0, 0.12, 900, 5.0, true);
+          } else {
+            // Shamanic Deep Drone
+            if (s % 16 === 0) this._kick(t, 0.45, 90, 36);
+            if (s % 12 === 0) this._tone(t, minor[(s / 12 | 0) % 6] * 2, "sine", dur * 8.0, 0.10, 1200, 1.0, true);
+          }
+        }
+
+        // --- SYNTHESIZED COMBAT SFX ---
+        sfxPlasma() {
+          if (!this.running || !this.ctx) return;
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(980, t);
+          o.frequency.exponentialRampToValueAtTime(190, t + 0.09);
+          g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.10);
+          o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.11);
+        }
+
+        sfxYodel() {
+          if (!this.running || !this.ctx) return;
+          // Warbling Mars Attacks! acoustic sonic yodel wave
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), lfo = this.ctx.createOscillator(), lg = this.ctx.createGain(), g = this.ctx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(620, t);
+          o.frequency.linearRampToValueAtTime(920, t + 0.09);
+          o.frequency.linearRampToValueAtTime(540, t + 0.18);
+          o.frequency.linearRampToValueAtTime(1040, t + 0.28);
+          lfo.frequency.value = 26; lg.gain.value = 95;
+          lfo.connect(lg); lg.connect(o.frequency);
+          g.gain.setValueAtTime(0.20, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          o.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+          o.start(t); lfo.start(t); o.stop(t + 0.35); lfo.stop(t + 0.35);
+        }
+
+        sfxAckAck() {
+          if (!this.running || !this.ctx) return;
+          // Formant-filtered nasal "ACK! ACK! ACK!" Martian bark
+          const now = this.ctx.currentTime;
+          [0, 0.16, 0.32].forEach((off) => {
+            const t = now + off;
+            const o = this.ctx.createOscillator(), bp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            o.type = "sawtooth";
+            o.frequency.setValueAtTime(340, t);
+            o.frequency.exponentialRampToValueAtTime(220, t + 0.11);
+            bp.type = "bandpass"; bp.frequency.value = 1150; bp.Q.value = 5.5;
+            g.gain.setValueAtTime(0.26, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+            o.connect(bp); bp.connect(g); g.connect(this.dry);
+            o.start(t); o.stop(t + 0.13);
+          });
+        }
+
+        sfxEnemyZap() {
+          if (!this.running || !this.ctx) return;
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = "square";
+          o.frequency.setValueAtTime(1400, t);
+          o.frequency.exponentialRampToValueAtTime(280, t + 0.14);
+          g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+          o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.16);
+        }
+
+        sfxExplosion() {
+          if (!this.running || !this.ctx) return;
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(140, t);
+          o.frequency.exponentialRampToValueAtTime(26, t + 0.38);
+          g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          o.connect(g); g.connect(this.dry); g.connect(this.fxSend);
+          o.start(t); o.stop(t + 0.44);
+        }
+
+        sfxShieldHit() {
+          if (!this.running || !this.ctx) return;
+          const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.22);
+          g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + 0.25);
+        }
+
+        sampleFFT(time) {
+          if (this.running && this.analyser && this.fft) {
+            this.analyser.getByteFrequencyData(this.fft);
+            let b = 0, m = 0, tr = 0;
+            for (let i = 0; i < 8; i++) b += this.fft[i];
+            for (let i = 8; i < 36; i++) m += this.fft[i];
+            for (let i = 36; i < 96; i++) tr += this.fft[i];
+            this.bass += (b / (8 * 255) - this.bass) * 0.35;
+            this.mid += (m / (28 * 255) - this.mid) * 0.28;
+            this.treble += (tr / (60 * 255) - this.treble) * 0.25;
+          } else {
+            this.bass = 0.14 + 0.10 * Math.sin(time * 1.8);
+            this.mid = 0.12 + 0.08 * Math.sin(time * 2.4 + 1.0);
+            this.treble = 0.10 + 0.06 * Math.cos(time * 3.1);
+          }
+        }
+      }
+
+      const audio = new CosmosAudioEngine();
+
+      /* =========================================================================
+         3. MINIMAL 3D MATRIX MATH
+         ========================================================================= */
+      function mat4Perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5), nf = 1.0 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect; out[5] = f;
+        out[10] = (far + near) * nf; out[11] = -1; out[14] = 2 * far * near * nf;
+        return out;
+      }
+
+      function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+        let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+        const zl = Math.hypot(zx, zy, zz) || 1;
+        zx /= zl; zy /= zl; zz /= zl;
+        let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+        const xl = Math.hypot(xx, xy, xz) || 1;
+        xx /= xl; xy /= xl; xz /= xl;
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * ex + xy * ey + xz * ez);
+        out[13] = -(yx * ex + yy * ey + yz * ez);
+        out[14] = -(zx * ex + zy * ey + zz * ez);
+        out[15] = 1;
+        return out;
+      }
+
+      function mat4Multiply(out, a, b) {
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+          out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      /* =========================================================================
+         4. PROCEDURAL 3D MESHES (MARS ATTACKS! SAUCER, TORUS RING, SPHERE)
+         ========================================================================= */
+      // Multi-part Mars Attacks! Flying Saucer with vertex material IDs:
+      // matId: 0=Chrome Hull, 1=Neon Rim Lights, 2=Cyan Glass Dome, 3=Pink Martian Brain, 4=Emerald Underbelly Emitter
+      function buildSaucerGeometry() {
+        const pos = [], norm = [], mat = [], idx = [];
+
+        function addLathe(profile, segs, matId) {
+          const base = pos.length / 3;
+          for (let r = 0; r < profile.length; r++) {
+            const [rad, y, ny] = profile[r];
+            for (let s = 0; s <= segs; s++) {
+              const a = (s / segs) * Math.PI * 2;
+              const ca = Math.cos(a), sa = Math.sin(a);
+              pos.push(ca * rad, y, sa * rad);
+              const nl = Math.hypot(ca, ny, sa) || 1;
+              norm.push(ca / nl, ny / nl, sa / nl);
+              mat.push(matId);
+            }
+          }
+          const stride = segs + 1;
+          for (let r = 0; r < profile.length - 1; r++) {
+            for (let s = 0; s < segs; s++) {
+              const a = base + r * stride + s, b = a + 1, c = a + stride, d = c + 1;
+              idx.push(a, c, b, b, c, d);
+            }
+          }
+        }
+
+        function addSphere(cx, cy, cz, rx, ry, rz, segs, rings, matId) {
+          const base = pos.length / 3;
+          for (let y = 0; y <= rings; y++) {
+            const ph = (y / rings) * Math.PI;
+            for (let x = 0; x <= segs; x++) {
+              const th = (x / segs) * Math.PI * 2;
+              const nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th);
+              pos.push(cx + nx * rx, cy + ny * ry, cz + nz * rz);
+              norm.push(nx, ny, nz);
+              mat.push(matId);
+            }
+          }
+          const stride = segs + 1;
+          for (let y = 0; y < rings; y++) {
+            for (let x = 0; x < segs; x++) {
+              const a = base + y * stride + x, b = a + 1, c = a + stride, d = c + 1;
+              idx.push(a, c, b, b, c, d);
+            }
+          }
+        }
+
+        // 1. Flanged Chrome Saucer Body (matId 0)
+        addLathe([
+          [0.01, -0.32, -1.0],
+          [0.52, -0.28, -0.7],
+          [1.05, -0.10, -0.3],
+          [1.38,  0.00,  0.0],
+          [1.05,  0.14,  0.4],
+          [0.64,  0.22,  0.8],
+          [0.01,  0.24,  1.0]
+        ], 20, 0);
+
+        // 2. 12 Glowing Neon Rim Lights (matId 1)
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          addSphere(Math.cos(a) * 1.24, 0.02, Math.sin(a) * 1.24, 0.085, 0.065, 0.085, 6, 5, 1);
+        }
+
+        // 3. Oversized Pulsing Pink Martian Brain + Bulging Eyes inside Dome (matId 3 & 4)
+        addSphere(0.0, 0.42, 0.0, 0.34, 0.28, 0.34, 12, 8, 3);
+        addSphere(-0.14, 0.34, 0.28, 0.075, 0.075, 0.075, 6, 5, 4);
+        addSphere( 0.14, 0.34, 0.28, 0.075, 0.075, 0.075, 6, 5, 4);
+
+        // 4. Translucent Cyan Glass Dome (matId 2)
+        addLathe([
+          [0.64, 0.20, 0.2],
+          [0.60, 0.44, 0.5],
+          [0.42, 0.66, 0.8],
+          [0.01, 0.76, 1.0]
+        ], 18, 2);
+
+        // 5. Glowing Emerald Underbelly Death-Ray Emitter (matId 4)
+        addSphere(0.0, -0.34, 0.0, 0.26, 0.12, 0.26, 10, 6, 4);
+
+        return {
+          positions: new Float32Array(pos),
+          normals: new Float32Array(norm),
+          mats: new Float32Array(mat),
+          indices: new Uint16Array(idx)
+        };
+      }
+
+      // Simple 3D Sphere / Bolt / Ring mesh for projectiles & explosions
+      function buildUnitSphere(segs = 8, rings = 6) {
+        const pos = [], norm = [], idx = [];
+        for (let y = 0; y <= rings; y++) {
+          const ph = (y / rings) * Math.PI;
+          for (let x = 0; x <= segs; x++) {
+            const th = (x / segs) * Math.PI * 2;
+            const nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th);
+            pos.push(nx, ny, nz); norm.push(nx, ny, nz);
+          }
+        }
+        const st = segs + 1;
+        for (let y = 0; y < rings; y++) {
+          for (let x = 0; x < segs; x++) {
+            const a = y * st + x, b = a + 1, c = a + st, d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+      }
+
+      function buildTorusRing(segs = 20, tubeSegs = 6, R = 1.0, r = 0.14) {
+        const pos = [], norm = [], idx = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = (i / segs) * Math.PI * 2, cu = Math.cos(u), su = Math.sin(u);
+          for (let j = 0; j <= tubeSegs; j++) {
+            const v = (j / tubeSegs) * Math.PI * 2, cv = Math.cos(v), sv = Math.sin(v);
+            const rr = R + r * cv;
+            pos.push(cu * rr, su * rr, r * sv);
+            norm.push(cu * cv, su * cv, sv);
+          }
+        }
+        const st = tubeSegs + 1;
+        for (let i = 0; i < segs; i++) {
+          for (let j = 0; j < tubeSegs; j++) {
+            const a = i * st + j, b = a + 1, c = a + st, d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        }
+        return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+      }
+
+      /* =========================================================================
+         5. GLSL ES 3.00 SHADERS
+         ========================================================================= */
+      const VS_TRI = `#version 300 es
+      out vec2 vUv;
+      void main() {
+        vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+
+      const FS_TURING_SEED = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform float uZ, uRand;
+      float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      void main() {
+        vec3 p = vec3(vUv, uZ);
+        vec3 cell = floor(p * 5.0), f = fract(p * 5.0) - 0.5;
+        float h = hash3(cell + uRand * 29.0);
+        float u = 1.0, v = 0.0;
+        if (h > 0.55 && length(f) < 0.34) { u = 0.5; v = 0.30 + hash3(p * 31.0) * 0.14; }
+        fragColor = vec4(u, v, 0.0, 1.0);
+      }`;
+
+      const FS_TURING_PDE = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler3D uVol;
+      uniform float uZ, uInvDim, uBass;
+      void main() {
+        vec3 uvw = vec3(vUv, uZ);
+        float d = uInvDim;
+        vec2 c = texture(uVol, uvw).rg;
+        vec2 sum6 =
+          texture(uVol, uvw + vec3( d,0,0)).rg + texture(uVol, uvw + vec3(-d,0,0)).rg +
+          texture(uVol, uvw + vec3(0, d,0)).rg + texture(uVol, uvw + vec3(0,-d,0)).rg +
+          texture(uVol, uvw + vec3(0,0, d)).rg + texture(uVol, uvw + vec3(0,0,-d)).rg;
+        vec2 lap = sum6 * 0.16666667 - c;
+        float F = clamp(0.052 + uBass * 0.005, 0.02, 0.072);
+        const float k = 0.062;
+        float uvv = c.x * c.y * c.y;
+        float nu = clamp(c.x + (0.21 * lap.x - uvv + F * (1.0 - c.x)), 0.0, 1.0);
+        float nv = clamp(c.y + (0.105 * lap.y + uvv - (F + k) * c.y), 0.0, 1.0);
+        fragColor = vec4(nu, nv, 0.0, 1.0);
+      }`;
+
+      // PASS 2: Endless 3D Mandel-Turing Universe Raymarcher (with guaranteed clear flight corridor)
+      const FS_UNIVERSE = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv; out vec4 fragColor;
+
+      uniform sampler3D uTuring;
+      uniform vec3 uCamPos, uCamRight, uCamUp, uCamFwd;
+      uniform float uAspect, uTanHalfFov, uTime;
+      uniform int uWorldMode, uPalette;
+      uniform float uPower, uMorphDepth, uBass, uMid, uTreble;
+
+      mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+
+      vec3 psyPalette(float t, int pal) {
+        vec3 a, b, c, d;
+        if (pal == 0) { a=vec3(0.52,0.50,0.52); b=vec3(0.48,0.48,0.48); c=vec3(1.0); d=vec3(0.00,0.33,0.67); }
+        else if (pal == 1) { a=vec3(0.32,0.55,0.38); b=vec3(0.45,0.45,0.42); c=vec3(1.0); d=vec3(0.18,0.04,0.65); }
+        else if (pal == 2) { a=vec3(0.42,0.24,0.58); b=vec3(0.48,0.42,0.42); c=vec3(1.0); d=vec3(0.72,0.18,0.45); }
+        else if (pal == 3) { a=vec3(0.55,0.42,0.36); b=vec3(0.45,0.45,0.48); c=vec3(1.0,1.0,0.85); d=vec3(0.02,0.16,0.42); }
+        else { a=vec3(0.62,0.62,0.66); b=vec3(0.38,0.38,0.38); c=vec3(1.45,1.4,1.5); d=vec3(0.10,0.40,0.72); }
+        return a + b * cos(6.2831853 * (c * t + d));
+      }
+
+      vec2 mandelbulbDE(vec3 p, float power) {
+        vec3 z = p;
+        float dr = 1.0, r = 0.0, trap = 1e6;
+        for (int i = 0; i < 6; i++) {
+          r = length(z);
+          if (r > 2.2) break;
+          trap = min(trap, r);
+          float theta = acos(clamp(z.z / max(r, 1e-5), -1.0, 1.0));
+          float phi = atan(z.y, z.x);
+          dr = pow(r, power - 1.0) * power * dr + 1.0;
+          float zr = pow(r, power);
+          theta *= power; phi *= power;
+          z = zr * vec3(sin(theta) * cos(phi), sin(phi) * sin(theta), cos(theta)) + p;
+        }
+        return vec2(0.5 * log(max(r, 1e-5)) * r / max(dr, 1e-5), clamp(trap, 0.0, 1.5));
+      }
+
+      vec3 mapWorld(vec3 p) {
+        float tv = texture(uTuring, fract(p * 0.22)).g;
+        float pw = uPower + sin(uTime * 0.3) * 0.25 + uBass * 0.5;
+        vec2 mb;
+
+        // Safe carved flight corridor along Z so the starfighter never gets stuck
+        vec2 corridorCenter = vec2(sin(p.z * 0.08) * 1.4, cos(p.z * 0.07) * 1.1);
+        float corridorClear = 2.6 - length(p.xy - corridorCenter);
+
+        if (uWorldMode == 0) {
+          // Endless Mandelbulb Cosmos
+          const float cell = 6.2;
+          vec3 q = mod(p + cell * 0.5, cell) - cell * 0.5;
+          q.xz *= rot2(uTime * 0.08);
+          mb = mandelbulbDE(q * 0.62, pw);
+          mb.x = max(mb.x / 0.62, corridorClear);
+        } else if (uWorldMode == 1) {
+          // Infinite Fractal Tunnel
+          vec3 q = p;
+          q.xy *= rot2(q.z * 0.10 + uTime * 0.14);
+          vec3 r = mod(q + 2.6, 5.2) - 2.6;
+          mb = mandelbulbDE(r * 0.72, pw);
+          mb.x = max(mb.x / 0.72, 2.2 - length(q.xy));
+        } else {
+          // Hyper-Fractal Nebula
+          vec3 q = mod(p + 4.0, 8.0) - 4.0;
+          q.xy *= rot2(uTime * 0.11);
+          mb = mandelbulbDE(q * 0.52, pw);
+          mb.x = max(mb.x / 0.52, corridorClear * 1.1);
+        }
+
+        float d = mb.x - uMorphDepth * (tv - 0.25) * (1.0 + uBass * 0.4);
+        return vec3(d, mb.y, tv);
+      }
+
+      vec3 calcNormal(vec3 p) {
+        const float e = 0.004;
+        vec2 k = vec2(1.0, -1.0);
+        return normalize(
+          k.xyy * mapWorld(p + k.xyy * e).x + k.yyx * mapWorld(p + k.yyx * e).x +
+          k.yxy * mapWorld(p + k.yxy * e).x + k.xxx * mapWorld(p + k.xxx * e).x
+        );
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+        vec3 ro = uCamPos;
+
+        float t = 0.2;
+        bool hit = false;
+        vec3 res = vec3(0.0);
+        float glow = 0.0;
+
+        for (int i = 0; i < 64; i++) {
+          vec3 p = ro + rd * t;
+          res = mapWorld(p);
+          glow += exp(-abs(res.x) * 5.2) * (0.018 + res.z * 0.042);
+          if (res.x < 0.004 * (1.0 + t * 0.16)) { hit = true; break; }
+          t += res.x * 0.82;
+          if (t > 28.0) break;
+        }
+
+        vec3 bg = psyPalette(rd.y * 0.35 + uTime * 0.04, uPalette) * 0.11;
+        bg += psyPalette(uTime * 0.07 + length(ndc) * 0.25, uPalette) * glow * (0.38 + uMid * 0.55);
+
+        if (!hit) { fragColor = vec4(bg, 1.0); return; }
+
+        vec3 hp = ro + rd * t;
+        vec3 N = calcNormal(hp);
+        vec3 V = -rd;
+        vec3 L = normalize(vec3(0.5, 0.8, 0.4));
+        float diff = max(dot(N, L), 0.0);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+        vec3 baseCol = psyPalette(res.y * 1.15 + uTime * 0.06 + uMid * 0.2, uPalette);
+        vec3 veinCol = psyPalette(res.y * 0.6 + 0.5 + uTime * 0.09, uPalette);
+        float vMask = smoothstep(0.16, 0.38, res.z);
+
+        vec3 col = baseCol * (0.20 + diff * 0.82);
+        col += veinCol * vMask * (0.7 + uBass * 1.35);
+        col += psyPalette(fres + uTime * 0.1, uPalette) * fres * (0.9 + uTreble * 1.1);
+        col += psyPalette(uTime * 0.08 + res.y, uPalette) * glow * 0.35;
+
+        float fog = 1.0 - exp(-t * 0.068);
+        col = mix(col, bg, clamp(fog, 0.0, 0.94));
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // PASS 3A: Mars Attacks! 3D Flying Saucer Shader
+      const VS_SAUCER = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      layout(location = 2) in float aMat;
+
+      uniform mat4 uViewProj;
+      uniform vec3 uPos;
+      uniform vec3 uRot; // x: pitch/wobble, y: spin, z: roll/bank
+      uniform float uScale;
+
+      out vec3 vWorldPos;
+      out vec3 vNormal;
+      out float vMat;
+
+      mat3 rotY(float a) { float c=cos(a), s=sin(a); return mat3(c,0,s, 0,1,0, -s,0,c); }
+      mat3 rotX(float a) { float c=cos(a), s=sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
+      mat3 rotZ(float a) { float c=cos(a), s=sin(a); return mat3(c,-s,0, s,c,0, 0,0,1); }
+
+      void main() {
+        mat3 R = rotZ(uRot.z) * rotX(uRot.x) * rotY(uRot.y);
+        vec3 wp = uPos + R * (aPos * uScale);
+        vWorldPos = wp;
+        vNormal = normalize(R * aNorm);
+        vMat = aMat;
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_SAUCER = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNormal;
+      in float vMat;
+      out vec4 fragColor;
+
+      uniform vec3 uCamPos;
+      uniform float uTime;
+      uniform float uCharge; // 0..1 telegraphing death ray
+      uniform float uHitFlash;
+
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 L = normalize(vec3(0.4, 0.85, 0.5));
+        vec3 H = normalize(L + V);
+        float diff = max(dot(N, L), 0.0);
+        float spec = pow(max(dot(N, H), 0.0), 48.0);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+
+        vec3 col;
+        if (vMat < 0.5) {
+          // 0: Flanged Retro Chrome Hull
+          col = vec3(0.58, 0.65, 0.74) * (0.28 + diff * 0.72) + vec3(0.95, 0.98, 1.0) * spec * 1.4 + vec3(0.25, 0.85, 1.0) * fres * 0.65;
+        } else if (vMat < 1.5) {
+          // 1: Spinning Neon Rim Lights
+          float pulse = 0.65 + 0.35 * sin(uTime * 10.0 + vWorldPos.x * 4.0);
+          col = mix(vec3(0.2, 1.0, 0.3), vec3(1.0, 0.2, 0.85), pulse) * 2.2;
+        } else if (vMat < 2.5) {
+          // 2: Translucent Cyan Glass Dome
+          col = vec3(0.18, 0.92, 0.98) * (0.32 + fres * 1.6) + vec3(1.0) * spec * 1.6;
+        } else if (vMat < 3.5) {
+          // 3: Oversized Pulsing Pink Martian Brain
+          float wrinkle = 0.8 + 0.2 * sin(vWorldPos.x * 28.0) * cos(vWorldPos.z * 28.0);
+          col = vec3(1.0, 0.32, 0.68) * wrinkle * (0.55 + diff * 0.75) + vec3(1.0, 0.5, 0.8) * fres * 0.8;
+        } else {
+          // 4: Glowing Emerald Underbelly Emitter & Eyes
+          col = vec3(0.22, 1.0, 0.12) * (1.8 + uCharge * 2.8);
+        }
+
+        col = mix(col, vec3(1.0, 0.95, 0.6), uHitFlash * 0.85);
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // PASS 3B: Emissive 3D FX / Projectiles / Sonic Rings / Debris
+      const VS_FX = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec3 aNorm;
+      uniform mat4 uViewProj;
+      uniform vec3 uPos;
+      uniform vec3 uScale;
+      uniform vec3 uFwd;
+      out vec3 vNorm;
+      void main() {
+        vec3 f = normalize(uFwd + vec3(0.0, 0.0, 1e-5));
+        vec3 upRef = abs(f.y) > 0.95 ? vec3(1,0,0) : vec3(0,1,0);
+        vec3 r = normalize(cross(upRef, f));
+        vec3 u = cross(f, r);
+        vec3 lp = aPos * uScale;
+        vec3 wp = uPos + r * lp.x + u * lp.y + f * lp.z;
+        vNorm = normalize(r * aNorm.x + u * aNorm.y + f * aNorm.z);
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }`;
+
+      const FS_FX = `#version 300 es
+      precision highp float;
+      in vec3 vNorm; out vec4 fragColor;
+      uniform vec3 uColor;
+      uniform float uAlpha;
+      void main() {
+        float rim = 0.65 + 0.35 * abs(vNorm.z);
+        fragColor = vec4(uColor * rim * uAlpha, uAlpha);
+      }`;
+
+      // PASS 4 & 5: Gaussian Bloom + Kaleidoscope + Shield Flash + ACES Composite
+      const FS_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      uniform float uExtract;
+      void main() {
+        float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 res = vec3(0.0);
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.5).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.55, 1.15, lum);
+          }
+          res += s * w[abs(i)];
+        }
+        fragColor = vec4(res, 1.0);
+      }`;
+
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv; out vec4 fragColor;
+      uniform sampler2D uScene, uBloom;
+      uniform float uBloomStr, uKaleid, uBass, uHitFlash, uTime;
+
+      vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+
+      vec2 kaleid(vec2 uv, float segs) {
+        if (segs < 2.0) return uv;
+        vec2 p = uv - 0.5;
+        float r = length(p), a = atan(p.y, p.x);
+        float sec = 6.2831853 / segs;
+        a = abs(mod(a, sec) - sec * 0.5);
+        return vec2(cos(a), sin(a)) * r + 0.5;
+      }
+
+      void main() {
+        vec2 uv = kaleid(vUv, uKaleid);
+        float ca = 0.0032 + uBass * 0.008 + uHitFlash * 0.015;
+        vec2 off = (uv - 0.5) * ca;
+        vec3 sc = vec3(texture(uScene, uv + off).r, texture(uScene, uv).g, texture(uScene, uv - off).b);
+        vec3 bl = texture(uBloom, uv).rgb;
+        vec3 col = aces((sc + bl * uBloomStr) * 1.08);
+
+        // Shield-hit crimson edge flash
+        float edge = smoothstep(0.25, 0.78, length(vUv - 0.5));
+        col += vec3(1.0, 0.12, 0.25) * uHitFlash * edge * 1.1;
+
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.48;
+        col *= clamp(vig, 0.42, 1.0);
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         6. GAMEPLAY STATE, STARFIGHTER, SAUCERS & WEAPONS
+         ========================================================================= */
+      const cfg = {
+        turingDim: 40,
+        worldMode: 0,
+        palette: 0,
+        power: 8.0,
+        morphDepth: 0.14,
+        kaleidoscope: 0,
+        bloom: 0.95,
+        quality: 0.75,
+        peaceful: false,
+        autoCruise: true
+      };
+
+      const player = {
+        x: 0, y: 0, z: 0,
+        yaw: 0, pitch: 0, roll: 0,
+        targetYaw: 0, targetPitch: 0,
+        shield: 100, heat: 0, boost: 100,
+        weapon: 1, // 1: Twin Plasma, 2: Sonic Yodel, 3: Nova Beam
+        fireCd: 0,
+        hitFlash: 0,
+        barrelRoll: 0,
+        score: 0, wave: 1, combo: 1, comboTimer: 0,
+        gameOver: false, started: false
+      };
+
+      const saucers = [];
+      const shots = [];       // player projectiles
+      const enemyShots = [];  // Martian green plasma / death rays
+      const explosions = [];  // 3D debris & shockwave rings
+      let waveDelay = 1.5;
+
+      function spawnWave(waveNum) {
+        if (cfg.peaceful || player.gameOver) return;
+        const count = Math.min(10, 3 + waveNum * 2);
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+          const rad = 2.6 + Math.random() * 3.8;
+          saucers.push({
+            x: player.x + Math.cos(ang) * rad,
+            y: player.y + (Math.random() - 0.5) * 3.5,
+            z: player.z + 14.0 + Math.random() * 14.0,
+            vx: 0, vy: 0, vz: 0,
+            hp: 45 + waveNum * 12,
+            maxHp: 45 + waveNum * 12,
+            phase: Math.random() * Math.PI * 2,
+            fireTimer: 1.4 + Math.random() * 2.2,
+            charge: 0,
+            hitFlash: 0,
+            scale: 0.62 + Math.random() * 0.18
+          });
+        }
+        triggerMartianComm(waveNum);
+        audio.sfxAckAck();
+      }
+
+      function spawnExplosion(x, y, z, colorA, colorB) {
+        // Shockwave ring
+        explosions.push({ kind: "ring", x, y, z, vx: 0, vy: 0, vz: 0, r: 0.2, life: 1.0, col: colorA });
+        // Shattering dome shards & lime sparks
+        for (let i = 0; i < 16; i++) {
+          const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+          const spd = 2.5 + Math.random() * 6.5;
+          explosions.push({
+            kind: "shard", x, y, z,
+            vx: Math.sin(ph) * Math.cos(th) * spd,
+            vy: Math.cos(ph) * spd,
+            vz: Math.sin(ph) * Math.sin(th) * spd,
+            r: 0.08 + Math.random() * 0.14,
+            life: 1.0,
+            col: i % 2 === 0 ? colorA : colorB
+          });
+        }
+      }
+
+      function fireWeapon(basis) {
+        if (player.gameOver || player.fireCd > 0 || player.heat >= 98) return;
+        const fx = basis.fx, fy = basis.fy, fz = basis.fz;
+        const rx = basis.rx, ry = basis.ry, rz = basis.rz;
+        const ux = basis.ux, uy = basis.uy, uz = basis.uz;
+
+        if (player.weapon === 1) {
+          // [1] Twin Plasma Blasters from cockpit wingtips
+          player.fireCd = 0.12;
+          player.heat = Math.min(100, player.heat + 3.2);
+          for (const side of [-0.55, 0.55]) {
+            shots.push({
+              type: 1,
+              x: player.x + rx * side - ux * 0.25 + fx * 0.8,
+              y: player.y + ry * side - uy * 0.25 + fy * 0.8,
+              z: player.z + rz * side - uz * 0.25 + fz * 0.8,
+              vx: fx * 38, vy: fy * 38, vz: fz * 38,
+              r: 0.12, dmg: 16, life: 1.4,
+              col: side < 0 ? [0.18, 0.95, 0.98] : [1.0, 0.18, 0.68]
+            });
+          }
+          audio.sfxPlasma();
+        } else if (player.weapon === 2) {
+          // [2] Acoustic Sonic Yodel Cannon (Mars Attacks! Weakness!)
+          player.fireCd = 0.42;
+          player.heat = Math.min(100, player.heat + 12.0);
+          shots.push({
+            type: 2,
+            x: player.x + fx * 1.1, y: player.y + fy * 1.1 - 0.15, z: player.z + fz * 1.1,
+            vx: fx * 26, vy: fy * 26, vz: fz * 26,
+            r: 0.45, dmg: 55, life: 1.6,
+            col: [1.0, 0.82, 0.22]
+          });
+          audio.sfxYodel();
+        } else {
+          // [3] Quantum Nova Beam (Rapid high-energy beam bolts)
+          player.fireCd = 0.05;
+          player.heat = Math.min(100, player.heat + 4.8);
+          shots.push({
+            type: 3,
+            x: player.x + fx * 1.2, y: player.y + fy * 1.2 - 0.18, z: player.z + fz * 1.2,
+            vx: fx * 54, vy: fy * 54, vz: fz * 54,
+            r: 0.16, dmg: 14, life: 0.85,
+            col: [1.0, 0.25, 0.95]
+          });
+          audio.sfxPlasma();
+        }
+      }
+
+      /* =========================================================================
+         7. WEBGL2 PIPELINE INITIALIZATION
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+      let progSeed, progPde, progUni, progSaucer, progFx, progBlur, progComp;
+      let vaoEmpty, vaoSaucer, vaoSphere, vaoRing;
+      let saucerGeo, sphereGeo, ringGeo;
+      let fboSlice, texVolA, texVolB, fboScene, fboBloomA, fboBloomB;
+      let volFmt, volType, sceneFmt, sceneType;
+      let renderW = 1, renderH = 1, dispW = 1, dispH = 1;
+
+      function showError(msg) {
+        document.getElementById("error-log").textContent = msg;
+        document.getElementById("error-overlay").style.display = "flex";
+      }
+
+      function compile(type, src, label) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`[${label}] ` + gl.getShaderInfoLog(sh));
+        return sh;
+      }
+
+      function makeProg(vs, fs, label) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, label + " VS"));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, label + " FS"));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`[${label}] ` + gl.getProgramInfoLog(p));
+        return p;
+      }
+
+      function createVolumeTex(size, fmt, type) {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_3D, t);
+        gl.texImage3D(gl.TEXTURE_3D, 0, fmt, size, size, size, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+        return t;
+      }
+
+      function create2DFBO(w, h, fmt, type, withDepth = false) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        let rbo = null;
+        if (withDepth) {
+          rbo = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbo);
+        }
+        const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, rbo, w, h, ok };
+      }
+
+      function destroy2DFBO(o) {
+        if (!o) return;
+        gl.deleteTexture(o.tex);
+        if (o.rbo) gl.deleteRenderbuffer(o.rbo);
+        gl.deleteFramebuffer(o.fbo);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+        if (!gl) { showError("WebGL2 is not supported by this browser."); return false; }
+
+        const hasFloat = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float");
+        volFmt = hasFloat ? gl.RGBA16F : gl.RGBA8;
+        volType = hasFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+        sceneFmt = volFmt; sceneType = volType;
+
+        try {
+          progSeed   = makeProg(VS_TRI, FS_TURING_SEED, "TuringSeed");
+          progPde    = makeProg(VS_TRI, FS_TURING_PDE, "TuringPDE");
+          progUni    = makeProg(VS_TRI, FS_UNIVERSE, "Universe");
+          progSaucer = makeProg(VS_SAUCER, FS_SAUCER, "Saucer");
+          progFx     = makeProg(VS_FX, FS_FX, "FX");
+          progBlur   = makeProg(VS_TRI, FS_BLUR, "Blur");
+          progComp   = makeProg(VS_TRI, FS_COMPOSITE, "Composite");
+        } catch (err) { showError(err.message); return false; }
+
+        vaoEmpty = gl.createVertexArray();
+        fboSlice = gl.createFramebuffer();
+
+        texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+        texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          volFmt = gl.RGBA8; volType = gl.UNSIGNED_BYTE;
+          gl.deleteTexture(texVolA); gl.deleteTexture(texVolB);
+          texVolA = createVolumeTex(cfg.turingDim, volFmt, volType);
+          texVolB = createVolumeTex(cfg.turingDim, volFmt, volType);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+        // Saucer VAO
+        saucerGeo = buildSaucerGeometry();
+        vaoSaucer = gl.createVertexArray();
+        gl.bindVertexArray(vaoSaucer);
+        let b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, saucerGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, saucerGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, saucerGeo.mats, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, saucerGeo.indices, gl.STATIC_DRAW);
+
+        // Sphere VAO (Bolts & Debris)
+        sphereGeo = buildUnitSphere(8, 6);
+        vaoSphere = gl.createVertexArray();
+        gl.bindVertexArray(vaoSphere);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, sphereGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, sphereGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphereGeo.indices, gl.STATIC_DRAW);
+
+        // Torus Ring VAO (Sonic Yodel Waves & Shockwaves)
+        ringGeo = buildTorusRing(22, 6, 1.0, 0.14);
+        vaoRing = gl.createVertexArray();
+        gl.bindVertexArray(vaoRing);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, ringGeo.positions, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, ringGeo.normals, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ringGeo.indices, gl.STATIC_DRAW);
+
+        gl.bindVertexArray(null);
+        resize();
+        return true;
+      }
+
+      function resize() {
+        if (!gl) return;
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+        dispW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        dispH = Math.max(1, Math.floor(window.innerHeight * dpr));
+        canvas.width = dispW; canvas.height = dispH;
+        renderW = Math.max(1, Math.floor(dispW * cfg.quality));
+        renderH = Math.max(1, Math.floor(dispH * cfg.quality));
+        destroy2DFBO(fboScene); destroy2DFBO(fboBloomA); destroy2DFBO(fboBloomB);
+        fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType, true);
+        if (!fboScene.ok) {
+          sceneFmt = gl.RGBA8; sceneType = gl.UNSIGNED_BYTE;
+          destroy2DFBO(fboScene);
+          fboScene = create2DFBO(renderW, renderH, sceneFmt, sceneType, true);
+        }
+        fboBloomA = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE, false);
+        fboBloomB = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1), gl.RGBA8, gl.UNSIGNED_BYTE, false);
+      }
+
+      function seedTuring(warmup = 60) {
+        const N = cfg.turingDim;
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progSeed);
+        gl.uniform1f(gl.getUniformLocation(progSeed, "uRand"), Math.random());
+        const locZ = gl.getUniformLocation(progSeed, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+        for (let z = 0; z < N; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, z);
+          gl.uniform1f(locZ, (z + 0.5) / N);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (warmup > 0) stepTuring(warmup, 0);
+      }
+
+      function stepTuring(steps, bass) {
+        const N = cfg.turingDim;
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progPde);
+        gl.uniform1i(gl.getUniformLocation(progPde, "uVol"), 0);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uInvDim"), 1.0 / N);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uBass"), bass);
+        const locZ = gl.getUniformLocation(progPde, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+        for (let s = 0; s < steps; s++) {
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, texVolA);
+          for (let z = 0; z < N; z++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolB, 0, z);
+            gl.uniform1f(locZ, (z + 0.5) / N);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          const tmp = texVolA; texVolA = texVolB; texVolB = tmp;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      /* =========================================================================
+         8. RETRO MARTIAN COMM PORTRAIT, RADAR & FFT VISUALIZER
+         ========================================================================= */
+      function drawMartianPortrait() {
+        const c = document.getElementById("martian-canvas");
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, 128, 128);
+        // Translucent cyan helmet
+        ctx.fillStyle = "rgba(46, 242, 226, 0.18)";
+        ctx.strokeStyle = "#2ef2e2"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(64, 58, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Huge pink wrinkly brain
+        ctx.fillStyle = "#ff66b2";
+        ctx.beginPath(); ctx.ellipse(48, 44, 24, 22, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(80, 44, 24, 22, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#b81d66"; ctx.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.arc(46 + i * 12, 42 + (i % 2) * 8, 8, 0.2, 2.7); ctx.stroke();
+        }
+        // Green skull face
+        ctx.fillStyle = "#4ade80";
+        ctx.beginPath(); ctx.ellipse(64, 80, 22, 24, 0, 0, Math.PI * 2); ctx.fill();
+        // Bulging eyes
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(53, 74, 8, 0, Math.PI * 2); ctx.arc(75, 74, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#05020d";
+        ctx.beginPath(); ctx.arc(53, 74, 3.5, 0, Math.PI * 2); ctx.arc(75, 74, 3.5, 0, Math.PI * 2); ctx.fill();
+        // Skull teeth grin
+        ctx.fillStyle = "#05020d"; ctx.fillRect(51, 90, 26, 9);
+        ctx.fillStyle = "#fff";
+        for (let i = 0; i < 5; i++) ctx.fillRect(52 + i * 5.2, 91, 3.5, 7);
+      }
+
+      function triggerMartianComm(waveNum) {
+        const el = document.getElementById("comm-alert");
+        document.getElementById("comm-title").textContent = "ACK! ACK! ACK!";
+        document.getElementById("comm-sub").textContent = `MARTIAN SAUCER WAVE ${waveNum} INBOUND`;
+        el.classList.add("show");
+        clearTimeout(triggerMartianComm._t);
+        triggerMartianComm._t = setTimeout(() => el.classList.remove("show"), 3200);
+      }
+
+      const radarCtx = document.getElementById("radar-canvas").getContext("2d");
+      function drawRadar() {
+        const w = 208, h = 208, cx = 104, cy = 104;
+        radarCtx.clearRect(0, 0, w, h);
+        radarCtx.fillStyle = "rgba(4, 24, 12, 0.72)";
+        radarCtx.beginPath(); radarCtx.arc(cx, cy, 100, 0, Math.PI * 2); radarCtx.fill();
+        radarCtx.strokeStyle = "rgba(57, 255, 20, 0.28)"; radarCtx.lineWidth = 1.5;
+        [33, 66, 98].forEach((r) => { radarCtx.beginPath(); radarCtx.arc(cx, cy, r, 0, Math.PI * 2); radarCtx.stroke(); });
+        radarCtx.beginPath(); radarCtx.moveTo(cx, 6); radarCtx.lineTo(cx, 202); radarCtx.moveTo(6, cy); radarCtx.lineTo(202, cy); radarCtx.stroke();
+
+        // Player arrow at center
+        radarCtx.fillStyle = "#2ef2e2";
+        radarCtx.beginPath(); radarCtx.moveTo(cx, cy - 8); radarCtx.lineTo(cx - 6, cy + 6); radarCtx.lineTo(cx + 6, cy + 6); radarCtx.closePath(); radarCtx.fill();
+
+        // Incoming saucers relative to player
+        const cyaw = Math.cos(-player.yaw), syaw = Math.sin(-player.yaw);
+        for (let i = 0; i < saucers.length; i++) {
+          const s = saucers[i];
+          const dx = s.x - player.x, dz = s.z - player.z;
+          const rx = dx * cyaw - dz * syaw;
+          const rz = dx * syaw + dz * cyaw;
+          const px = cx + Math.max(-92, Math.min(92, rx * 4.2));
+          const py = cy - Math.max(-92, Math.min(92, rz * 4.2));
+          radarCtx.fillStyle = "#39ff14";
+          radarCtx.beginPath(); radarCtx.arc(px, py, 5, 0, Math.PI * 2); radarCtx.fill();
+        }
+      }
+
+      const fftCtx = document.getElementById("fft-canvas").getContext("2d");
+      function drawFFT(time) {
+        const w = 156, h = 44, bars = 22, bw = w / bars;
+        fftCtx.clearRect(0, 0, w, h);
+        for (let i = 0; i < bars; i++) {
+          const val = (audio.running && audio.fft) ? audio.fft[i * 2] / 255 : (0.12 + 0.1 * Math.sin(time * 2.5 + i * 0.5));
+          const bh = Math.max(3, val * h);
+          fftCtx.fillStyle = `hsl(${(i * 12 + time * 55) % 360}, 95%, 60%)`;
+          fftCtx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+        }
+      }
+
+      /* =========================================================================
+         9. FLIGHT, COMBAT SIMULATION & MULTI-PASS RENDER LOOP
+         ========================================================================= */
+      const keys = {};
+      let isFiring = false, isBoosting = false;
+      const projMat = new Float32Array(16), viewMat = new Float32Array(16), viewProj = new Float32Array(16);
+
+      function updateSimulation(dt, time) {
+        if (player.fireCd > 0) player.fireCd -= dt;
+        if (player.hitFlash > 0) player.hitFlash = Math.max(0, player.hitFlash - dt * 2.4);
+        if (player.comboTimer > 0) {
+          player.comboTimer -= dt;
+          if (player.comboTimer <= 0) player.combo = 1;
+        }
+        player.heat = Math.max(0, player.heat - dt * 24.0);
+
+        const boosting = (isBoosting || keys["ShiftLeft"] || keys["ShiftRight"]) && player.boost > 4;
+        if (boosting) player.boost = Math.max(0, player.boost - dt * 36);
+        else player.boost = Math.min(100, player.boost + dt * 18);
+
+        // Barrel roll Q / E
+        if (keys["KeyQ"]) player.barrelRoll = 1.0;
+        if (keys["KeyE"]) player.barrelRoll = -1.0;
+        if (Math.abs(player.barrelRoll) > 0.01) {
+          player.roll += player.barrelRoll * dt * 7.5;
+          player.barrelRoll *= Math.max(0, 1 - dt * 3.5);
+        } else {
+          const targetBank = (keys["KeyA"] || keys["ArrowLeft"] ? 0.25 : 0) + (keys["KeyD"] || keys["ArrowRight"] ? -0.25 : 0);
+          player.roll += (targetBank - player.roll) * Math.min(1, dt * 6);
+        }
+
+        // Smooth camera orientation
+        player.yaw += (player.targetYaw - player.yaw) * Math.min(1, dt * 8);
+        player.pitch += (player.targetPitch - player.pitch) * Math.min(1, dt * 8);
+
+        const cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+        const cy = Math.cos(player.yaw), sy = Math.sin(player.yaw);
+        const fx = sy * cp, fy = sp, fz = cy * cp;
+        const rx = cy, ry = 0, rz = -sy;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+        // Forward cruise & WASD strafing
+        if (!player.gameOver) {
+          let fwdSpd = cfg.autoCruise ? 3.2 : 0.0;
+          if (keys["KeyW"] || keys["ArrowUp"]) fwdSpd += 3.5;
+          if (keys["KeyS"] || keys["ArrowDown"]) fwdSpd -= 2.4;
+          if (boosting) fwdSpd *= 2.1;
+
+          player.x += fx * fwdSpd * dt;
+          player.y += fy * fwdSpd * dt;
+          player.z += fz * fwdSpd * dt;
+
+          const strafe = 4.2 * dt;
+          if (keys["KeyA"] || keys["ArrowLeft"])  { player.x -= rx * strafe; player.z -= rz * strafe; }
+          if (keys["KeyD"] || keys["ArrowRight"]) { player.x += rx * strafe; player.z += rz * strafe; }
+
+          // Keep gently near clear flight corridor
+          const cX = Math.sin(player.z * 0.08) * 1.4, cY = Math.cos(player.z * 0.07) * 1.1;
+          player.x += (cX - player.x) * Math.min(1, dt * 0.45);
+          player.y += (cY - player.y) * Math.min(1, dt * 0.45);
+        }
+
+        // Cockpit banking parallax
+        document.getElementById("cockpit-frame").style.transform = `rotate(${(player.roll * 14).toFixed(1)}deg)`;
+
+        const fov = 56 * Math.PI / 180;
+        const aspect = renderW / Math.max(1, renderH);
+        mat4Perspective(projMat, fov, aspect, 0.1, 80.0);
+        mat4LookAt(viewMat, player.x, player.y, player.z, player.x + fx, player.y + fy, player.z + fz, ux, uy, uz);
+        mat4Multiply(viewProj, projMat, viewMat);
+
+        const basis = { aspect, tanHalfFov: Math.tan(fov * 0.5), fx, fy, fz, rx, ry, rz, ux, uy, uz };
+
+        if (player.started && !player.gameOver && (isFiring || keys["Space"])) {
+          fireWeapon(basis);
+        }
+
+        // Wave spawner
+        if (player.started && !cfg.peaceful && !player.gameOver && saucers.length === 0) {
+          waveDelay -= dt;
+          if (waveDelay <= 0) {
+            spawnWave(player.wave);
+            waveDelay = 3.0;
+          }
+        }
+
+        // Update Saucers (swoop, wobble, telegraph & fire emerald death rays)
+        let targetLocked = false;
+        for (let i = saucers.length - 1; i >= 0; i--) {
+          const s = saucers[i];
+          if (s.hitFlash > 0) s.hitFlash = Math.max(0, s.hitFlash - dt * 5);
+
+          // Target position ahead of player
+          const tx = player.x + Math.sin(time * 0.8 + s.phase) * 3.8;
+          const ty = player.y + Math.cos(time * 1.1 + s.phase) * 2.2;
+          const tz = player.z + 9.5 + Math.sin(time * 0.5 + s.phase) * 3.5;
+
+          s.vx += (tx - s.x) * dt * 1.6;
+          s.vy += (ty - s.y) * dt * 1.6;
+          s.vz += (tz - s.z) * dt * 2.2;
+          s.vx *= 0.94; s.vy *= 0.94; s.vz *= 0.94;
+          s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+
+          // Check crosshair lock
+          const dx = s.x - player.x, dy = s.y - player.y, dz = s.z - player.z;
+          const dist = Math.hypot(dx, dy, dz) || 1;
+          if ((dx * fx + dy * fy + dz * fz) / dist > 0.985) targetLocked = true;
+
+          // Attack telegraph & fire
+          s.fireTimer -= dt;
+          if (s.fireTimer < 0.7 && s.fireTimer > 0) s.charge = (0.7 - s.fireTimer) / 0.7;
+          else if (s.fireTimer <= 0) {
+            s.charge = 0;
+            s.fireTimer = Math.max(1.2, 2.8 - player.wave * 0.12) + Math.random() * 1.2;
+            const spd = 16.0;
+            enemyShots.push({
+              x: s.x, y: s.y - 0.35, z: s.z,
+              vx: (-dx / dist) * spd, vy: (-dy / dist) * spd, vz: (-dz / dist) * spd,
+              life: 2.2
+            });
+            audio.sfxEnemyZap();
+          }
+        }
+        document.getElementById("reticle").classList.toggle("locked", targetLocked);
+
+        // Update Player Shots & Collisions
+        for (let i = shots.length - 1; i >= 0; i--) {
+          const sh = shots[i];
+          sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
+          sh.life -= dt;
+          if (sh.type === 2) sh.r += dt * 2.4; // Expanding Sonic Yodel Wave!
+
+          let hitAny = false;
+          for (let j = saucers.length - 1; j >= 0; j--) {
+            const s = saucers[j];
+            const d = Math.hypot(sh.x - s.x, sh.y - s.y, sh.z - s.z);
+            if (d < sh.r + s.scale * 1.25) {
+              s.hp -= sh.dmg;
+              s.hitFlash = 1.0;
+              hitAny = (sh.type !== 2); // Sonic Yodel pierces!
+              if (s.hp <= 0) {
+                spawnExplosion(s.x, s.y, s.z, [0.22, 1.0, 0.15], [1.0, 0.35, 0.72]);
+                audio.sfxExplosion();
+                saucers.splice(j, 1);
+                player.score += 250 * player.combo;
+                player.combo = Math.min(12, player.combo + 1);
+                player.comboTimer = 4.0;
+                if (saucers.length === 0) {
+                  player.wave++;
+                  player.shield = Math.min(100, player.shield + 20);
+                  waveDelay = 2.6;
+                }
+              }
+              if (hitAny) break;
+            }
+          }
+          if (hitAny || sh.life <= 0) shots.splice(i, 1);
+        }
+
+        // Update Enemy Martian Death Rays
+        for (let i = enemyShots.length - 1; i >= 0; i--) {
+          const es = enemyShots[i];
+          es.x += es.vx * dt; es.y += es.vy * dt; es.z += es.vz * dt;
+          es.life -= dt;
+          const d = Math.hypot(es.x - player.x, es.y - player.y, es.z - player.z);
+          if (d < 0.85 && !player.gameOver && !cfg.peaceful) {
+            player.shield = Math.max(0, player.shield - 12);
+            player.hitFlash = 1.0;
+            audio.sfxShieldHit();
+            enemyShots.splice(i, 1);
+            if (player.shield <= 0) {
+              player.gameOver = true;
+              if (document.pointerLockElement) document.exitPointerLock();
+              document.getElementById("gameover-stats").textContent = `Wave ${player.wave} • Final Score: ${player.score.toLocaleString()} — ACK! ACK!`;
+              document.getElementById("gameover-overlay").classList.remove("hidden");
+            }
+            continue;
+          }
+          if (es.life <= 0) enemyShots.splice(i, 1);
+        }
+
+        // Update 3D Explosions
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          const ex = explosions[i];
+          ex.x += ex.vx * dt; ex.y += ex.vy * dt; ex.z += ex.vz * dt;
+          if (ex.kind === "ring") ex.r += dt * 6.5;
+          ex.life -= dt * 1.4;
+          if (ex.life <= 0) explosions.splice(i, 1);
+        }
+
+        // Update HUD Bars & Counters
+        document.getElementById("hud-wave").textContent = player.wave;
+        document.getElementById("hud-score").textContent = player.score.toLocaleString();
+        document.getElementById("hud-combo").textContent = player.combo + "×";
+        document.getElementById("bar-shield").style.width = player.shield + "%";
+        document.getElementById("txt-shield").textContent = Math.round(player.shield) + "%";
+        document.getElementById("bar-heat").style.width = player.heat + "%";
+        document.getElementById("txt-heat").textContent = Math.round(player.heat) + "%";
+        document.getElementById("bar-boost").style.width = player.boost + "%";
+        document.getElementById("txt-boost").textContent = Math.round(player.boost) + "%";
+
+        return basis;
+      }
+
+      function renderFrame(time, basis, bass, mid, treble) {
+        // PASS 2: Raymarch Endless Mandel-Turing Universe -> fboScene
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+
+        gl.useProgram(progUni);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, texVolA);
+        gl.uniform1i(gl.getUniformLocation(progUni, "uTuring"), 0);
+        gl.uniform3f(gl.getUniformLocation(progUni, "uCamPos"), player.x, player.y, player.z);
+        gl.uniform3f(gl.getUniformLocation(progUni, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progUni, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progUni, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uTime"), time);
+        gl.uniform1i(gl.getUniformLocation(progUni, "uWorldMode"), cfg.worldMode);
+        gl.uniform1i(gl.getUniformLocation(progUni, "uPalette"), cfg.palette);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uPower"), cfg.power);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uMorphDepth"), cfg.morphDepth);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uMid"), mid);
+        gl.uniform1f(gl.getUniformLocation(progUni, "uTreble"), treble);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 3A: 3D Mars Attacks! Flying Saucers
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+        gl.useProgram(progSaucer);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progSaucer, "uViewProj"), false, viewProj);
+        gl.uniform3f(gl.getUniformLocation(progSaucer, "uCamPos"), player.x, player.y, player.z);
+        gl.uniform1f(gl.getUniformLocation(progSaucer, "uTime"), time);
+        gl.bindVertexArray(vaoSaucer);
+        for (let i = 0; i < saucers.length; i++) {
+          const s = saucers[i];
+          gl.uniform3f(gl.getUniformLocation(progSaucer, "uPos"), s.x, s.y, s.z);
+          gl.uniform3f(gl.getUniformLocation(progSaucer, "uRot"), Math.sin(time * 4.5 + s.phase) * 0.16, time * 2.4 + s.phase, -s.vx * 0.08);
+          gl.uniform1f(gl.getUniformLocation(progSaucer, "uScale"), s.scale);
+          gl.uniform1f(gl.getUniformLocation(progSaucer, "uCharge"), s.charge);
+          gl.uniform1f(gl.getUniformLocation(progSaucer, "uHitFlash"), s.hitFlash);
+          gl.drawElements(gl.TRIANGLES, saucerGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // PASS 3B: Additive 3D Projectiles, Sonic Yodel Rings & Explosions
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+        gl.useProgram(progFx);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progFx, "uViewProj"), false, viewProj);
+
+        // Player shots
+        for (let i = 0; i < shots.length; i++) {
+          const sh = shots[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), sh.x, sh.y, sh.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), sh.vx, sh.vy, sh.vz);
+          gl.uniform3fv(gl.getUniformLocation(progFx, "uColor"), sh.col);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 1.6);
+          if (sh.type === 2) {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), sh.r, sh.r, sh.r * 0.4);
+            gl.bindVertexArray(vaoRing);
+            gl.drawElements(gl.TRIANGLES, ringGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          } else {
+            const len = sh.type === 3 ? 2.4 : 0.9;
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), sh.r, sh.r, len);
+            gl.bindVertexArray(vaoSphere);
+            gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+
+        // Enemy Martian Green Death Rays
+        gl.bindVertexArray(vaoSphere);
+        for (let i = 0; i < enemyShots.length; i++) {
+          const es = enemyShots[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), es.x, es.y, es.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), es.vx, es.vy, es.vz);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), 0.14, 0.14, 1.3);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uColor"), 0.22, 1.0, 0.10);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), 1.9);
+          gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+
+        // 3D Explosions & Shockwave Rings
+        for (let i = 0; i < explosions.length; i++) {
+          const ex = explosions[i];
+          gl.uniform3f(gl.getUniformLocation(progFx, "uPos"), ex.x, ex.y, ex.z);
+          gl.uniform3f(gl.getUniformLocation(progFx, "uFwd"), basis.fx, basis.fy, basis.fz);
+          gl.uniform3fv(gl.getUniformLocation(progFx, "uColor"), ex.col);
+          gl.uniform1f(gl.getUniformLocation(progFx, "uAlpha"), ex.life * 1.5);
+          if (ex.kind === "ring") {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), ex.r, ex.r, ex.r * 0.25);
+            gl.bindVertexArray(vaoRing);
+            gl.drawElements(gl.TRIANGLES, ringGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          } else {
+            gl.uniform3f(gl.getUniformLocation(progFx, "uScale"), ex.r, ex.r, ex.r);
+            gl.bindVertexArray(vaoSphere);
+            gl.drawElements(gl.TRIANGLES, sphereGeo.indices.length, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+        gl.depthMask(true);
+
+        // PASS 4: Half-Res 2-Pass Separable Gaussian Bloom
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 5: Final Composite -> Screen
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, dispW, dispH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBloomStr"), cfg.bloom);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uKaleid"), cfg.kaleidoscope);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBass"), bass);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uHitFlash"), player.hitFlash);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uTime"), time);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      /* =========================================================================
+         10. UI & INPUT BINDINGS
+         ========================================================================= */
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg; el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function selectWeapon(num) {
+        player.weapon = num;
+        document.querySelectorAll("[data-wep]").forEach((b) => b.classList.toggle("active", parseInt(b.dataset.wep, 10) === num));
+      }
+
+      function restartGame() {
+        player.shield = 100; player.heat = 0; player.boost = 100;
+        player.score = 0; player.wave = 1; player.combo = 1;
+        player.gameOver = false; player.started = true;
+        saucers.length = 0; shots.length = 0; enemyShots.length = 0; explosions.length = 0;
+        waveDelay = 1.0;
+        document.getElementById("gameover-overlay").classList.add("hidden");
+      }
+
+      function bindUI() {
+        // Launch Mission Splash
+        document.getElementById("btn-launch").addEventListener("click", () => {
+          document.getElementById("splash-overlay").classList.add("hidden");
+          player.started = true;
+          audio.start();
+          const btnA = document.getElementById("btn-audio-top");
+          btnA.textContent = "Audio: ON"; btnA.classList.add("active");
+          showToast("Mission Launched! Watch for Martian Saucers!");
+        });
+
+        document.getElementById("btn-restart").addEventListener("click", restartGame);
+
+        // Mouse Aiming (Instant Free-Aim + Optional Pointer Lock)
+        canvas.addEventListener("mousedown", (e) => {
+          if (e.button === 0) isFiring = true;
+          if (e.button === 2) isBoosting = true;
+        });
+        window.addEventListener("mouseup", (e) => {
+          if (e.button === 0) isFiring = false;
+          if (e.button === 2) isBoosting = false;
+        });
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        window.addEventListener("mousemove", (e) => {
+          if (!player.started) return;
+          if (document.pointerLockElement === canvas) {
+            player.targetYaw -= e.movementX * 0.0028;
+            player.targetPitch = Math.max(-0.85, Math.min(0.85, player.targetPitch - e.movementY * 0.0028));
+          } else {
+            const nx = (e.clientX / window.innerWidth) * 2 - 1;
+            const ny = (e.clientY / window.innerHeight) * 2 - 1;
+            player.targetYaw = -nx * 0.52;
+            player.targetPitch = -ny * 0.38;
+          }
+        });
+
+        document.getElementById("btn-ptr-lock").addEventListener("click", () => {
+          if (canvas.requestPointerLock) canvas.requestPointerLock();
+        });
+
+        // Mobile Touch Aim & Fire
+        let touchLastX = 0, touchLastY = 0;
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) { touchLastX = e.touches[0].clientX; touchLastY = e.touches[0].clientY; }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1) {
+            e.preventDefault();
+            player.targetYaw -= (e.touches[0].clientX - touchLastX) * 0.005;
+            player.targetPitch = Math.max(-0.8, Math.min(0.8, player.targetPitch - (e.touches[0].clientY - touchLastY) * 0.005));
+            touchLastX = e.touches[0].clientX; touchLastY = e.touches[0].clientY;
+          }
+        }, { passive: false });
+        document.getElementById("touch-fire").addEventListener("touchstart", (e) => { e.preventDefault(); isFiring = true; });
+        document.getElementById("touch-fire").addEventListener("touchend", () => { isFiring = false; });
+        document.getElementById("touch-boost").addEventListener("touchstart", (e) => { e.preventDefault(); isBoosting = true; });
+        document.getElementById("touch-boost").addEventListener("touchend", () => { isBoosting = false; });
+
+        // Keyboard
+        window.addEventListener("keydown", (e) => {
+          keys[e.code] = true;
+          if (e.target.tagName === "INPUT") return;
+          if (e.key === "1") selectWeapon(1);
+          if (e.key === "2") selectWeapon(2);
+          if (e.key === "3") selectWeapon(3);
+          if (e.key === "h" || e.key === "H") document.body.classList.toggle("hud-hidden");
+        });
+        window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+        // Weapon buttons
+        document.querySelectorAll("[data-wep]").forEach((btn) => {
+          btn.addEventListener("click", () => selectWeapon(parseInt(btn.dataset.wep, 10)));
+        });
+
+        // Top Bar Audio, HUD, Studio, Save PWA
+        const btnAudio = document.getElementById("btn-audio-top");
+        btnAudio.addEventListener("click", () => {
+          const on = audio.toggle();
+          btnAudio.textContent = on ? "Audio: ON" : "Audio: OFF";
+          btnAudio.classList.toggle("active", on);
+        });
+        document.getElementById("btn-hud").addEventListener("click", () => document.body.classList.toggle("hud-hidden"));
+        const drawer = document.getElementById("studio-drawer");
+        document.getElementById("btn-studio").addEventListener("click", () => drawer.classList.toggle("collapsed"));
+        document.getElementById("btn-close-studio").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        document.getElementById("btn-save").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "mandel-mars-shooter-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved mandel-mars-shooter-3d-pwa.html");
+        });
+
+        // Studio Controls
+        document.querySelectorAll("[data-music]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-music]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            audio.setStyle(btn.dataset.music);
+            if (!audio.running) { audio.start(); btnAudio.textContent = "Audio: ON"; btnAudio.classList.add("active"); }
+            showToast(`Music: ${btn.textContent}`);
+          });
+        });
+        document.querySelectorAll("[data-world]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-world]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.worldMode = parseInt(btn.dataset.world, 10);
+            showToast(`Universe: ${btn.textContent}`);
+          });
+        });
+        document.querySelectorAll("[data-palette]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-palette]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.palette = parseInt(btn.dataset.palette, 10);
+          });
+        });
+        document.querySelectorAll("[data-kaleid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-kaleid]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.kaleidoscope = parseInt(btn.dataset.kaleid, 10);
+          });
+        });
+        document.querySelectorAll("[data-qual]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-qual]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.quality = parseFloat(btn.dataset.qual);
+            resize();
+          });
+        });
+
+        document.getElementById("sl-vol").addEventListener("input", (e) => {
+          const v = parseFloat(e.target.value);
+          document.getElementById("v-vol").textContent = Math.round(v * 100) + "%";
+          audio.setVolume(v);
+        });
+        document.getElementById("sl-power").addEventListener("input", (e) => {
+          cfg.power = parseFloat(e.target.value);
+          document.getElementById("v-power").textContent = cfg.power.toFixed(1);
+        });
+        document.getElementById("sl-morph").addEventListener("input", (e) => {
+          cfg.morphDepth = parseFloat(e.target.value);
+          document.getElementById("v-morph").textContent = cfg.morphDepth.toFixed(2);
+        });
+        document.getElementById("sl-bloom").addEventListener("input", (e) => {
+          cfg.bloom = parseFloat(e.target.value);
+          document.getElementById("v-bloom").textContent = cfg.bloom.toFixed(2);
+        });
+        document.getElementById("chk-peaceful").addEventListener("change", (e) => {
+          cfg.peaceful = e.target.checked;
+          if (cfg.peaceful) { saucers.length = 0; enemyShots.length = 0; showToast("Peaceful Free Flight Enabled"); }
+          else { waveDelay = 1.0; showToast("Martian Invasion Resumed!"); }
+        });
+        document.getElementById("chk-cruise").addEventListener("change", (e) => { cfg.autoCruise = e.target.checked; });
+      }
+
+      /* =========================================================================
+         11. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0, fpsCount = 0, fpsAcc = 0;
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const rawMs = ts - lastTs;
+        const dt = Math.min(0.04, rawMs * 0.001);
+        lastTs = ts;
+        const time = ts * 0.001;
+
+        fpsCount++; fpsAcc += rawMs;
+        if (fpsAcc >= 450) {
+          document.getElementById("hud-fps").textContent = Math.round((fpsCount * 1000) / fpsAcc);
+          fpsCount = 0; fpsAcc = 0;
+        }
+
+        audio.sampleFFT(time);
+        stepTuring(1, audio.bass);
+        const basis = updateSimulation(dt, time);
+        renderFrame(time, basis, audio.bass, audio.mid, audio.treble);
+        drawRadar();
+        drawFFT(time);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        drawMartianPortrait();
+        if (!initWebGL()) return;
+        bindUI();
+        seedTuring(60);
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

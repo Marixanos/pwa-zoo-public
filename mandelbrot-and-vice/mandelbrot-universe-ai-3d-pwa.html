@@ -1,0 +1,2786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#05030a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MANDELBROT UNIVERSE 3D: NEURAL INFINITY</title>
+  <style>
+    :root {
+      --bg-obsidian: rgba(8, 6, 16, 0.74);
+      --bg-panel: rgba(11, 8, 22, 0.84);
+      --border-glass: rgba(180, 120, 255, 0.24);
+      --border-bright: rgba(255, 70, 225, 0.58);
+      --text-main: #f4f0ff;
+      --text-muted: #a699c6;
+      --accent-cyan: #22f2ff;
+      --accent-magenta: #ff2ef5;
+      --accent-gold: #ffd447;
+      --accent-green: #2ef5a0;
+      --accent-red: #ff3b5c;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #05030a;
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #glCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.35s ease;
+    }
+
+    body.cinema-mode #hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.cinema-mode #cinemaHint {
+      opacity: 1;
+    }
+
+    #cinemaHint {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-obsidian);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      z-index: 25;
+    }
+
+    /* Top-Left Telemetry Badge */
+    .hud-top-left {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      pointer-events: auto;
+      background: var(--bg-obsidian);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      padding: 9px 13px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 24px);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 4px;
+    }
+
+    .brand-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #22f2ff, #ff2ef5, #ffd447);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .pill {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid rgba(34, 242, 255, 0.32);
+      background: rgba(34, 242, 255, 0.12);
+      color: var(--accent-cyan);
+    }
+
+    .pill.hw {
+      border-color: rgba(46, 245, 160, 0.35);
+      background: rgba(46, 245, 160, 0.12);
+      color: var(--accent-green);
+    }
+
+    .pill.tier {
+      border-color: rgba(255, 46, 245, 0.38);
+      background: rgba(255, 46, 245, 0.14);
+      color: #ff9bf9;
+    }
+
+    .telemetry-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .telemetry-row span strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    /* Top-Right Action Bar */
+    .hud-top-right {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+      max-width: 56vw;
+    }
+
+    .glass-btn {
+      background: var(--bg-obsidian);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      border: 1px solid var(--border-glass);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.16s ease;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+    }
+
+    .glass-btn:hover {
+      border-color: var(--border-bright);
+      background: rgba(30, 18, 56, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(168, 32, 255, 0.8), rgba(14, 185, 224, 0.8));
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 16px rgba(255, 46, 245, 0.32);
+    }
+
+    .glass-btn.danger {
+      border-color: rgba(255, 59, 92, 0.55);
+      background: rgba(255, 59, 92, 0.16);
+      color: #ff99aa;
+    }
+
+    .glass-btn.danger:hover {
+      background: rgba(255, 59, 92, 0.35);
+      color: #fff;
+    }
+
+    /* Collapsible Right AI & Neural Studio Drawer */
+    #drawer {
+      position: absolute;
+      top: 58px;
+      right: 12px;
+      bottom: 72px;
+      width: 344px;
+      max-width: calc(100vw - 24px);
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      pointer-events: auto;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.68);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #drawer.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      padding: 8px 8px 6px;
+      background: rgba(0, 0, 0, 0.28);
+      border-bottom: 1px solid var(--border-glass);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 6px 2px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .tab-btn.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(168, 32, 255, 0.45), rgba(34, 242, 255, 0.32));
+      border-color: rgba(34, 242, 255, 0.5);
+    }
+
+    .tab-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .tab-body::-webkit-scrollbar { width: 5px; }
+    .tab-body::-webkit-scrollbar-thumb {
+      background: rgba(180, 120, 255, 0.3);
+      border-radius: 99px;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .section-title {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-cyan);
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mode-btn, .genome-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(180, 120, 255, 0.22);
+      border-radius: 10px;
+      padding: 7px 9px;
+      color: var(--text-main);
+      font-size: 0.71rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      line-height: 1.25;
+    }
+
+    .mode-btn small, .genome-btn small {
+      display: block;
+      font-size: 0.61rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-top: 2px;
+    }
+
+    .mode-btn:hover, .genome-btn:hover {
+      border-color: var(--border-bright);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .mode-btn.active, .genome-btn.active {
+      background: linear-gradient(135deg, rgba(168, 32, 255, 0.36), rgba(34, 242, 255, 0.24));
+      border-color: var(--accent-cyan);
+    }
+
+    .palette-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(180, 120, 255, 0.2);
+      border-radius: 10px;
+      padding: 6px 8px;
+      color: var(--text-main);
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .palette-chip.active {
+      border-color: #fff;
+      background: rgba(255, 255, 255, 0.13);
+      box-shadow: 0 0 12px rgba(255, 46, 245, 0.28);
+    }
+
+    .swatch {
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .slider-row { margin-bottom: 7px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .slider-head span:last-child {
+      color: var(--text-main);
+      font-family: ui-monospace, monospace;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 5px;
+      accent-color: var(--accent-magenta);
+      cursor: pointer;
+    }
+
+    .res-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .res-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(180, 120, 255, 0.22);
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 0.67rem;
+      font-weight: 600;
+      padding: 5px 4px;
+      cursor: pointer;
+    }
+
+    .res-btn.active {
+      background: rgba(34, 242, 255, 0.22);
+      border-color: var(--accent-cyan);
+      color: #fff;
+    }
+
+    .card-box {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(180, 120, 255, 0.18);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 0.7rem;
+      line-height: 1.42;
+      color: var(--text-muted);
+    }
+
+    .card-box strong { color: var(--text-main); }
+
+    /* FFT Mini Visualizer */
+    #fftCanvas {
+      width: 100%;
+      height: 54px;
+      border-radius: 9px;
+      background: rgba(4, 2, 10, 0.7);
+      border: 1px solid rgba(34, 242, 255, 0.22);
+      display: block;
+    }
+
+    /* Narration Box */
+    #narrationLog {
+      background: rgba(18, 10, 36, 0.68);
+      border-left: 3px solid var(--accent-magenta);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.72rem;
+      color: #f3e8ff;
+      line-height: 1.45;
+      min-height: 52px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* BYOM Dropzone */
+    #dropZone {
+      border: 1.5px dashed rgba(34, 242, 255, 0.48);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      background: rgba(34, 242, 255, 0.05);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    #dropZone.dragover {
+      border-color: var(--accent-magenta);
+      background: rgba(255, 46, 245, 0.14);
+      color: #fff;
+    }
+
+    .vault-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .vault-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(180, 120, 255, 0.2);
+      border-radius: 9px;
+      padding: 7px 8px;
+      font-size: 0.69rem;
+    }
+
+    .vault-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      gap: 6px;
+    }
+
+    .vault-name {
+      font-weight: 600;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .vault-actions {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(180, 120, 255, 0.28);
+      border-radius: 6px;
+      color: var(--text-main);
+      font-size: 0.63rem;
+      font-weight: 600;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { border-color: var(--accent-cyan); }
+    .mini-btn.del { border-color: rgba(255, 59, 92, 0.45); color: #ff99aa; }
+
+    /* Tier Cards */
+    .tier-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(180, 120, 255, 0.22);
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tier-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .status-dot {
+      font-size: 0.63rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-muted);
+    }
+
+    .status-dot.ready { background: rgba(46, 245, 160, 0.18); color: var(--accent-green); }
+    .status-dot.warn { background: rgba(255, 212, 71, 0.18); color: var(--accent-gold); }
+    .status-dot.busy { background: rgba(34, 242, 255, 0.2); color: var(--accent-cyan); }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-bar.active { display: block; }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22f2ff, #ff2ef5);
+      transition: width 0.2s ease;
+    }
+
+    select {
+      background: rgba(16, 12, 32, 0.92);
+      color: var(--text-main);
+      border: 1px solid var(--border-glass);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.7rem;
+      width: 100%;
+    }
+
+    /* Bottom Cosmic Co-Pilot Prompt Bar */
+    #copilotBar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(640px, calc(100vw - 24px));
+      pointer-events: auto;
+      background: var(--bg-obsidian);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-radius: 999px;
+      padding: 5px 6px 5px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6);
+    }
+
+    #copilotBar:focus-within {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 22px rgba(34, 242, 255, 0.25);
+    }
+
+    #copilotInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-size: 0.78rem;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #copilotInput::placeholder {
+      color: var(--text-muted);
+    }
+
+    #btnSendPrompt {
+      background: linear-gradient(135deg, #a820ff, #0eb9e0);
+      border: none;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Mobile Touch Controls */
+    #touchControls {
+      position: absolute;
+      bottom: 70px;
+      left: 12px;
+      display: none;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #touchControls { display: flex; }
+    }
+
+    .touch-col { display: flex; flex-direction: column; gap: 6px; }
+    .touch-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: var(--bg-obsidian);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      color: var(--text-main);
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(14, 10, 30, 0.94);
+      border: 1px solid var(--accent-cyan);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      z-index: 40;
+      box-shadow: 0 6px 24px rgba(34, 242, 255, 0.25);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #errorBox {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #07040f;
+      padding: 24px;
+      z-index: 100;
+    }
+
+    #errorBox .err-card {
+      max-width: 520px;
+      background: rgba(20, 12, 36, 0.95);
+      border: 1px solid #ff2ef5;
+      border-radius: 16px;
+      padding: 22px;
+      color: #fff;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 760px) {
+      .hud-top-left { padding: 7px 10px; }
+      .hud-top-right { max-width: 100vw; }
+      .glass-btn { padding: 6px 8px; font-size: 0.68rem; }
+      #drawer {
+        top: auto;
+        bottom: 64px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 52vh;
+      }
+      #drawer.collapsed {
+        transform: translateY(calc(100% + 76px));
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+
+  <div id="hud">
+    <!-- Top-Left Telemetry & Hardware Badges -->
+    <div class="hud-top-left">
+      <div class="brand-row">
+        <span class="brand-title">MANDELBROT 3D: NEURAL INFINITY</span>
+        <span class="pill" id="hudModeLabel">Infinite Cosmos</span>
+        <span class="pill hw" id="hudHwBadge">WebGL2</span>
+        <span class="pill tier" id="hudTierBadge">Tier 4: Offline Core</span>
+      </div>
+      <div class="telemetry-row">
+        <span>FPS <strong id="hudFps">60</strong></span>
+        <span>DE <strong id="hudDist">1.0000</strong></span>
+        <span>NEURAL <strong id="hudNeural">ON</strong></span>
+        <span>RES <strong id="hudRes">0.85x</strong></span>
+      </div>
+    </div>
+
+    <!-- Top-Right Quick Actions -->
+    <div class="hud-top-right">
+      <button class="glass-btn active" id="btnAutoPilot" title="Toggle Auto-Pilot (P)">✦ Auto-Pilot</button>
+      <button class="glass-btn" id="btnAudio" title="Toggle Psychedelic Audio & FFT">🔇 Audio</button>
+      <button class="glass-btn" id="btnCinema" title="Cinema Mode (H)">👁 Cinema</button>
+      <button class="glass-btn" id="btnReset" title="Reset Camera (Backspace)">↺ Reset</button>
+      <button class="glass-btn" id="btnSavePwa" title="Download Standalone PWA HTML">⬇ Save PWA</button>
+      <button class="glass-btn active" id="btnToggleDrawer" title="Toggle AI & Neural Studio">⚙ AI Studio</button>
+    </div>
+
+    <!-- Collapsible 5-Tab AI & Neural Studio Drawer -->
+    <aside id="drawer">
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="universe">Universe</button>
+        <button class="tab-btn" data-tab="neural">Neural</button>
+        <button class="tab-btn" data-tab="copilot">Co-Pilot</button>
+        <button class="tab-btn" data-tab="vault">BYOM</button>
+        <button class="tab-btn" data-tab="tiers">Tiers</button>
+      </div>
+
+      <div class="tab-body">
+        <!-- TAB 1: UNIVERSE & OPTICS -->
+        <div class="tab-pane active" id="pane-universe">
+          <div>
+            <div class="section-title">3D Mandelbrot Universe</div>
+            <div class="grid-2">
+              <button class="mode-btn active" data-mode="0">Infinite Cosmos<small>Tiled 3D Mandelbulbs</small></button>
+              <button class="mode-btn" data-mode="1">Singularity<small>Colossal Deep Bulb</small></button>
+              <button class="mode-btn" data-mode="2">Infinite Mandelbox<small>Endless Corridors</small></button>
+              <button class="mode-btn" data-mode="3">Hyperspace Hybrid<small>Twisting Tunnel</small></button>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Psychedelic Palette</div>
+            <div class="grid-2">
+              <button class="palette-chip active" data-palette="0">
+                <span class="swatch" style="background:linear-gradient(135deg,#ff006e,#ffd447,#00f5d4,#8338ec)"></span>Acid Rainbow
+              </button>
+              <button class="palette-chip" data-palette="1">
+                <span class="swatch" style="background:linear-gradient(135deg,#ff00cc,#ffd700,#4b00ff,#00f0ff)"></span>DMT Hyperspace
+              </button>
+              <button class="palette-chip" data-palette="2">
+                <span class="swatch" style="background:linear-gradient(135deg,#180848,#00ffe5,#ff1e8e,#b8ff00)"></span>UV Biolum
+              </button>
+              <button class="palette-chip" data-palette="3">
+                <span class="swatch" style="background:linear-gradient(135deg,#ffaa00,#ff0044,#7209b7,#ffffff)"></span>Solar Plasma
+              </button>
+              <button class="palette-chip" data-palette="4">
+                <span class="swatch" style="background:linear-gradient(135deg,#ff99e6,#80ffea,#fff099,#b399ff)"></span>Prism Oil-Slick
+              </button>
+              <button class="palette-chip" data-palette="5">
+                <span class="swatch" style="background:linear-gradient(135deg,#00ff88,#00d4ff,#ffaa22,#aa44ff)"></span>Cosmic Emerald
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Fractal &amp; Flight Controls</div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Fractal Power</span><span id="valPower">8.0</span></div>
+              <input type="range" id="slPower" min="2.0" max="16.0" step="0.1" value="8.0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Color Cycle Speed</span><span id="valColorSpeed">0.35</span></div>
+              <input type="range" id="slColorSpeed" min="0.0" max="2.0" step="0.05" value="0.35" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Morph / Twist Speed</span><span id="valMorphSpeed">0.25</span></div>
+              <input type="range" id="slMorphSpeed" min="0.0" max="1.5" step="0.05" value="0.25" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Bloom &amp; Glow</span><span id="valBloom">0.90</span></div>
+              <input type="range" id="slBloom" min="0.0" max="2.0" step="0.05" value="0.90" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Flight Speed</span><span id="valSpeed">1.0x</span></div>
+              <input type="range" id="slSpeed" min="0.2" max="3.5" step="0.1" value="1.0" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Raymarch Steps</span><span id="valSteps">105</span></div>
+              <input type="range" id="slSteps" min="50" max="150" step="5" value="105" />
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Resolution Scale</div>
+            <div class="res-row">
+              <button class="res-btn active" data-res="auto">Auto</button>
+              <button class="res-btn" data-res="0.5">0.5x</button>
+              <button class="res-btn" data-res="0.75">0.75x</button>
+              <button class="res-btn" data-res="1.0">1.0x</button>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <strong>Controls:</strong> WASD fly • Space/C or R/F up/down • Q/E roll • Shift boost • Drag look • Dbl-Click Pointer Lock • <strong>/</strong> Co-Pilot • <strong>P</strong> Auto-Pilot • <strong>H</strong> Cinema
+          </div>
+        </div>
+
+        <!-- TAB 2: ARCH 1 — EMBEDDED GPU MICRO-NEURAL SIREN/CPPN -->
+        <div class="tab-pane" id="pane-neural">
+          <div class="card-box">
+            <strong>Arch 1: Embedded GPU Micro-Neural SIREN</strong><br />
+            0 MB download • Runs a live 4-neuron sinusoidal MLP directly in GLSL ES 3.00 to warp fractal folds &amp; iridescent veins at 60 FPS.
+          </div>
+
+          <div style="display:flex; gap:6px;">
+            <button class="glass-btn active" id="btnNeuralToggle" style="flex:1; justify-content:center;">⚡ Neural Warp: ON</button>
+            <button class="glass-btn" id="btnMutateGenome">🧬 Mutate</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head"><span>Neural Warp Strength</span><span id="valNeuralStr">0.42</span></div>
+            <input type="range" id="slNeuralStr" min="0.0" max="1.2" step="0.02" value="0.42" />
+          </div>
+
+          <div>
+            <div class="section-title">Curated Neural Genomes</div>
+            <div class="grid-2" id="genomeGrid">
+              <button class="genome-btn active" data-genome="0">Bioluminescent Coral<small>Organic reef folds</small></button>
+              <button class="genome-btn" data-genome="1">DMT Lattice<small>High-freq symmetry</small></button>
+              <button class="genome-btn" data-genome="2">Liquid Plasma<small>Smooth chromatic flow</small></button>
+              <button class="genome-btn" data-genome="3">Hyper-Origami<small>Sharp angular creases</small></button>
+              <button class="genome-btn" data-genome="4">Alien Cathedral<small>Vaulted spires &amp; arches</small></button>
+            </div>
+          </div>
+
+          <button class="glass-btn" id="btnExportGenome" style="justify-content:center;">⬇ Export Active Genome (.json)</button>
+        </div>
+
+        <!-- TAB 3: ARCH 2 — COSMIC CO-PILOT & VOICE-REACTIVE DSP -->
+        <div class="tab-pane" id="pane-copilot">
+          <div class="card-box">
+            <strong>Arch 2: Cosmic Co-Pilot &amp; Audio-Reactive DSP</strong><br />
+            Steers shader uniforms &amp; synth chords from natural language. Live FFT bass &amp; voice cadence modulate bloom and neon veins.
+          </div>
+
+          <div>
+            <div class="section-title">Live FFT Spectrum (Bass / Voice -> Shader)</div>
+            <canvas id="fftCanvas" width="310" height="54"></canvas>
+          </div>
+
+          <div style="display:flex; gap:6px;">
+            <button class="glass-btn active" id="btnVoiceNarration" style="flex:1; justify-content:center;">🗣 Voice Guide: ON</button>
+            <button class="glass-btn" id="btnAudioQuick">🔊 Synth</button>
+          </div>
+
+          <div>
+            <div class="section-title">Preset Cosmic Prompts</div>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              <button class="mode-btn preset-prompt" data-prompt="Bioluminescent emerald cathedral, slow time">Bioluminescent emerald cathedral, slow time</button>
+              <button class="mode-btn preset-prompt" data-prompt="Hyper-speed DMT neon hyperspace">Hyper-speed DMT neon hyperspace</button>
+              <button class="mode-btn preset-prompt" data-prompt="Calm solar plasma mandelbox">Calm solar plasma mandelbox</button>
+              <button class="mode-btn preset-prompt" data-prompt="Alien origami singularity">Alien origami singularity</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Cosmic Tour Guide Log</div>
+            <div id="narrationLog">Ready. Press <strong>/</strong> or type a cosmic prompt below to direct the 3D Mandelbrot Universe.</div>
+          </div>
+        </div>
+
+        <!-- TAB 4: ARCH 3 — AIR-GAPPED BYOM OPFS VAULT -->
+        <div class="tab-pane" id="pane-vault">
+          <div class="card-box">
+            <strong>Arch 3: Air-Gapped BYOM OPFS Vault</strong><br />
+            Strict 0-network purity. Drop local <strong>.json</strong> Micro-Neural Genomes (applied live to GPU) or local <strong>.onnx / .bin</strong> weights into your browser's Origin Private File System.
+          </div>
+
+          <div id="dropZone">
+            <strong>Drop .json / .onnx / .bin files here</strong><br />
+            <span style="font-size:0.65rem;">or click to browse local disk (0 outbound requests)</span>
+            <input type="file" id="vaultFileInput" accept=".json,.onnx,.bin" multiple style="display:none;" />
+          </div>
+
+          <div>
+            <div class="section-title">
+              <span>Stored Vault Files</span>
+              <span id="vaultBackendLabel" style="color:var(--accent-green);">OPFS</span>
+            </div>
+            <div class="vault-list" id="vaultList">
+              <div class="card-box" style="text-align:center;">Vault is empty. Export a Genome from the Neural tab or drop local files here.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: ARCH 4 — PROGRESSIVE 4-TIER HYBRID AI ROUTER -->
+        <div class="tab-pane" id="pane-tiers">
+          <div class="card-box">
+            <strong>Arch 4: Progressive 4-Tier Hybrid AI Router</strong><br />
+            Zero external requests on load. Prompts automatically route through the highest active tier.
+          </div>
+
+          <!-- Tier 1 -->
+          <div class="tier-card">
+            <div class="tier-head">
+              <span>Tier 1: Browser-Native AI (0 MB)</span>
+              <span class="status-dot" id="t1Status">Probing...</span>
+            </div>
+            <div style="font-size:0.66rem; color:var(--text-muted);">Chrome Built-in Prompt API (<code>self.LanguageModel</code> / Gemini Nano).</div>
+            <button class="mini-btn" id="btnInitTier1" style="align-self:flex-start;">Initialize Tier 1 Session</button>
+          </div>
+
+          <!-- Tier 2 -->
+          <div class="tier-card">
+            <div class="tier-head">
+              <span>Tier 2: Opt-In Local Weights</span>
+              <span class="status-dot" id="t2Status">Standby (0 B)</span>
+            </div>
+            <div style="font-size:0.66rem; color:var(--text-muted);">WebGPU/WASM via Transformers.js (jsDelivr). Downloads <strong>only</strong> on explicit click.</div>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              <button class="mini-btn" id="btnHydrateSmol">⬇ Hydrate SmolLM2-135M (~100 MB)</button>
+              <button class="mini-btn" id="btnHydrateQwen">⬇ Hydrate Qwen 2.5 0.5B (~390 MB)</button>
+              <div style="display:flex; gap:5px; align-items:center;">
+                <button class="mini-btn" id="btnHydrateKokoro" style="flex:1;">⬇ Hydrate Kokoro-82M Voice (~90 MB)</button>
+                <select id="kokoroPersona" style="width:88px;" title="Kokoro Voice Persona">
+                  <option value="af_heart">Heart</option>
+                  <option value="af_bella">Bella</option>
+                  <option value="am_adam">Adam</option>
+                  <option value="bf_emma">Emma</option>
+                </select>
+              </div>
+            </div>
+            <div class="progress-bar" id="t2Progress"><div class="progress-fill" id="t2ProgressFill"></div></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.65rem; color:var(--text-muted);">
+              <span>Cached Storage: <strong id="storageEstimate">Checking...</strong></span>
+            </div>
+            <button class="glass-btn danger" id="btnPurgeCache" style="justify-content:center; padding:6px;">🗑 1-Click Purge All AI &amp; OPFS Caches</button>
+          </div>
+
+          <!-- Tier 3 -->
+          <div class="tier-card">
+            <div class="tier-head">
+              <span>Tier 3: Air-Gapped BYOM (OPFS)</span>
+              <span class="status-dot" id="t3Status">Idle</span>
+            </div>
+            <div style="font-size:0.66rem; color:var(--text-muted);">Activates when local neural packs or weights are loaded in the BYOM Vault.</div>
+          </div>
+
+          <!-- Tier 4 -->
+          <div class="tier-card">
+            <div class="tier-head">
+              <span>Tier 4: Always-On Offline Core</span>
+              <span class="status-dot ready">Active (0 ms)</span>
+            </div>
+            <div style="font-size:0.66rem; color:var(--text-muted);">GPU Micro-Neural SIREN + Offline Semantic Director + Web Audio DSP.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Cosmic Co-Pilot Prompt Bar -->
+    <form id="copilotBar" autocomplete="off">
+      <span style="color:var(--accent-cyan); font-size:0.85rem;">✦</span>
+      <input type="text" id="copilotInput" placeholder="Direct the universe (press /)... e.g. 'Bioluminescent emerald cathedral, slow time'" />
+      <button type="submit" id="btnSendPrompt">Direct</button>
+    </form>
+
+    <!-- Mobile Touch Flight Pad -->
+    <div id="touchControls">
+      <div class="touch-col">
+        <button class="touch-btn" id="tcFwd" aria-label="Forward">▲</button>
+        <button class="touch-btn" id="tcBack" aria-label="Backward">▼</button>
+      </div>
+      <div class="touch-col">
+        <button class="touch-btn" id="tcUp" aria-label="Ascend">⬆</button>
+        <button class="touch-btn" id="tcDown" aria-label="Descend">⬇</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cinemaHint">Press H to exit Cinema Mode</div>
+  <div id="toast"></div>
+  <div id="errorBox"><div class="err-card" id="errorText"></div></div>
+
+  <script>
+  'use strict';
+
+  /* ============================================================================
+     1. SELF-CONTAINED PWA BOOTSTRAP (0 EXTERNAL REQUESTS ON LOAD)
+     ============================================================================ */
+  (function initPWA() {
+    try {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+        <defs>
+          <radialGradient id="g" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffd447"/>
+            <stop offset="38%" stop-color="#ff2ef5"/>
+            <stop offset="74%" stop-color="#22f2ff"/>
+            <stop offset="100%" stop-color="#05030a"/>
+          </radialGradient>
+        </defs>
+        <rect width="256" height="256" rx="56" fill="#05030a"/>
+        <circle cx="128" cy="128" r="98" fill="url(#g)" opacity="0.92"/>
+        <circle cx="128" cy="128" r="44" fill="#05030a"/>
+        <circle cx="128" cy="128" r="20" fill="#22f2ff"/>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+      const manifest = {
+        name: 'Mandelbrot Universe 3D: Neural Infinity',
+        short_name: 'Neural Mandelbrot',
+        description: 'Endless 3D psychedelic Mandelbrot universe with embedded GPU Micro-Neural SIREN, Cosmic Co-Pilot, BYOM OPFS Vault, and 4-Tier Hybrid AI.',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#05030a',
+        theme_color: '#05030a',
+        icons: [{ src: iconUrl, sizes: '256x256', type: 'image/svg+xml' }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      document.head.appendChild(link);
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const swCode = `
+          self.addEventListener('install', e => self.skipWaiting());
+          self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', e => {
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+      }
+    } catch (_) {}
+  })();
+
+  /* ============================================================================
+     2. GLSL ES 3.00 SHADERS (RAYMARCHER + EMBEDDED SIREN/CPPN + BLOOM + ACES)
+     ============================================================================ */
+  const VERT_FULLSCREEN = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = pos;
+  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  const FRAG_SCENE = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec3 uCamPos;
+uniform mat3 uCamMat;
+uniform int uMode;
+uniform int uPalette;
+uniform float uPower;
+uniform float uColorSpeed;
+uniform float uMorphSpeed;
+uniform float uGlowIntensity;
+uniform int uMaxSteps;
+
+// Architecture 1: Embedded GPU Micro-Neural SIREN/CPPN MLP Weights
+uniform vec4 uNeuralW1[4];
+uniform vec4 uNeuralW2[3];
+uniform vec4 uNeuralBias;
+uniform float uNeuralStrength;
+
+// Architecture 2: Live Audio & Voice FFT Reactivity
+uniform float uAudioBass;
+uniform float uAudioVoice;
+
+vec3 hash33(vec3 p3) {
+  p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yxz + 33.33);
+  return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+
+mat2 rot2(float a) {
+  float c = cos(a), s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+// Compact Sinusoidal Neural Network (SIREN / CPPN) evaluated on GPU
+vec3 evalMicroNeural(vec3 p, float t, float trap) {
+  vec4 inp = vec4(p * 0.55, sin(t * 0.4 + trap * 2.2));
+  vec4 h = vec4(
+    sin(dot(uNeuralW1[0], inp) + uNeuralBias.x),
+    sin(dot(uNeuralW1[1], inp) + uNeuralBias.y),
+    sin(dot(uNeuralW1[2], inp) + uNeuralBias.z),
+    sin(dot(uNeuralW1[3], inp) + uNeuralBias.w)
+  );
+  return vec3(
+    sin(dot(uNeuralW2[0], h)),
+    sin(dot(uNeuralW2[1], h)),
+    sin(dot(uNeuralW2[2], h))
+  );
+}
+
+// 6 Curated Psychedelic Cosine Palettes
+vec3 getPalette(float t, int idx) {
+  vec3 a, b, c, d;
+  if (idx == 0) {
+    a = vec3(0.50, 0.50, 0.50); b = vec3(0.50, 0.50, 0.50);
+    c = vec3(1.00, 1.00, 1.00); d = vec3(0.00, 0.33, 0.67);
+  } else if (idx == 1) {
+    a = vec3(0.55, 0.40, 0.55); b = vec3(0.45, 0.45, 0.45);
+    c = vec3(1.00, 0.90, 1.15); d = vec3(0.85, 0.18, 0.52);
+  } else if (idx == 2) {
+    a = vec3(0.38, 0.48, 0.58); b = vec3(0.48, 0.48, 0.42);
+    c = vec3(1.10, 1.00, 0.85); d = vec3(0.62, 0.08, 0.32);
+  } else if (idx == 3) {
+    a = vec3(0.62, 0.36, 0.42); b = vec3(0.38, 0.42, 0.45);
+    c = vec3(1.00, 0.85, 0.70); d = vec3(0.05, 0.22, 0.55);
+  } else if (idx == 4) {
+    a = vec3(0.64, 0.62, 0.68); b = vec3(0.36, 0.36, 0.32);
+    c = vec3(1.00, 1.15, 0.90); d = vec3(0.15, 0.45, 0.78);
+  } else {
+    a = vec3(0.36, 0.56, 0.50); b = vec3(0.45, 0.42, 0.48);
+    c = vec3(0.95, 1.00, 1.10); d = vec3(0.32, 0.05, 0.68);
+  }
+  return clamp(a + b * cos(6.2831853 * (c * t + d)), 0.0, 1.0);
+}
+
+// 3D Mandelbulb DE with optional Micro-Neural fold warping
+vec4 deMandelbulb(vec3 p, float power, float phaseShift, int maxIter, float nWarp) {
+  vec3 z = p;
+  float dr = 1.0;
+  float r = 0.0;
+  float trapOrigin = 1e6;
+  float trapPlanes = 1e6;
+  float trapShell  = 1e6;
+
+  for (int i = 0; i < 12; i++) {
+    if (i >= maxIter) break;
+    r = length(z);
+    if (r > 2.2) break;
+
+    trapOrigin = min(trapOrigin, r);
+    trapPlanes = min(trapPlanes, min(abs(z.x), min(abs(z.y), abs(z.z))));
+    trapShell  = min(trapShell, abs(r - 0.85));
+
+    float theta = acos(clamp(z.z / max(r, 1e-6), -1.0, 1.0));
+    float phi   = atan(z.y, z.x);
+    dr = pow(max(r, 1e-6), power - 1.0) * power * dr + 1.0;
+
+    float zr = pow(r, power);
+    theta = theta * power + phaseShift + nWarp * 0.22;
+    phi   = phi * power - nWarp * 0.16;
+
+    z = zr * vec3(
+      sin(theta) * cos(phi),
+      sin(theta) * sin(phi),
+      cos(theta)
+    ) + p;
+  }
+  float dist = 0.5 * log(max(r, 1e-6)) * r / max(dr, 1e-6);
+  return vec4(dist, trapOrigin, trapPlanes, trapShell);
+}
+
+// Infinite Mandelbox DE
+vec4 deMandelbox(vec3 p, float morphT, float nWarp) {
+  vec3 cell = floor((p + 4.0) / 8.0);
+  vec3 q = mod(p + 4.0, 8.0) - 4.0;
+
+  if (morphT > 0.001 || abs(nWarp) > 0.001) {
+    q.xz *= rot2(sin(morphT * 0.3 + cell.y) * 0.12 + nWarp * 0.14);
+  }
+
+  vec4 z = vec4(q, 1.0);
+  float scale = 2.15 + 0.15 * sin(morphT * 0.4) + nWarp * 0.12;
+  float minR2 = 0.25;
+  float fixedR2 = 1.0;
+  float trapOrigin = 1e6;
+  float trapPlanes = 1e6;
+  float trapShell  = 1e6;
+
+  for (int i = 0; i < 11; i++) {
+    z.xyz = clamp(z.xyz, -1.0, 1.0) * 2.0 - z.xyz;
+    float r2 = dot(z.xyz, z.xyz);
+    trapOrigin = min(trapOrigin, r2);
+    trapPlanes = min(trapPlanes, min(abs(z.x), min(abs(z.y), abs(z.z))));
+    trapShell  = min(trapShell, abs(sqrt(r2) - 1.1));
+
+    if (r2 < minR2) {
+      z *= (fixedR2 / minR2);
+    } else if (r2 < fixedR2) {
+      z *= (fixedR2 / r2);
+    }
+    z = z * scale + vec4(q, 1.0);
+  }
+  float dist = (length(z.xyz) - 1.2) / abs(z.w);
+  return vec4(dist, sqrt(trapOrigin), trapPlanes, trapShell);
+}
+
+// Master Scene SDF
+vec4 mapScene(vec3 p) {
+  float morphT = uTime * uMorphSpeed;
+  float nWarp = 0.0;
+  if (uNeuralStrength > 0.005) {
+    vec3 nn = evalMicroNeural(p, uTime * (0.35 + uMorphSpeed), length(p) * 0.1);
+    nWarp = nn.x * uNeuralStrength;
+    p += nn * (0.045 * uNeuralStrength);
+  }
+
+  if (uMode == 0) {
+    float cellSize = 4.6;
+    vec3 cellId = floor((p + cellSize * 0.5) / cellSize);
+    vec3 rnd = hash33(cellId);
+    vec3 q = mod(p + cellSize * 0.5, cellSize) - cellSize * 0.5;
+
+    q -= (rnd - 0.5) * 0.45;
+    float a1 = rnd.x * 6.2831 + morphT * (0.25 + rnd.y * 0.25);
+    float a2 = rnd.z * 6.2831 + morphT * 0.18;
+    q.xz *= rot2(a1);
+    q.xy *= rot2(a2);
+
+    float sc = 0.78 + rnd.y * 0.42;
+    vec3 ps = q / sc;
+    float bound = length(ps) - 1.42;
+    if (bound > 0.35) {
+      return vec4(bound * sc, 1.0, 0.5, 0.5);
+    }
+    float localPower = max(2.0, uPower + (rnd.x - 0.5) * 2.2);
+    float phase = sin(morphT * 0.5 + rnd.z * 6.2831) * 0.28;
+    vec4 res = deMandelbulb(ps, localPower, phase, 8, nWarp);
+    res.x *= sc;
+    return res;
+  } else if (uMode == 1) {
+    vec3 q = p;
+    q.xz *= rot2(morphT * 0.12);
+    float bound = length(q) - 1.46;
+    if (bound > 0.4) {
+      return vec4(bound, 1.0, 0.5, 0.5);
+    }
+    float phase = sin(morphT * 0.35) * 0.15;
+    return deMandelbulb(q, uPower, phase, 11, nWarp);
+  } else if (uMode == 2) {
+    return deMandelbox(p, morphT, nWarp);
+  } else {
+    vec3 q = p;
+    float twist = q.z * 0.18 + morphT * 0.35;
+    q.xy *= rot2(twist);
+    float tunnelR = length(q.xy) - 1.35;
+    vec3 f = q;
+    f.z = mod(f.z + 2.2, 4.4) - 2.2;
+    f.xy = abs(f.xy) - 1.35;
+    f.xz *= rot2(morphT * 0.22);
+    vec4 bulb = deMandelbulb(f * 0.85, max(2.5, uPower), sin(morphT * 0.5) * 0.35, 8, nWarp);
+    bulb.x /= 0.85;
+    float d = max(bulb.x, -tunnelR);
+    return vec4(d, bulb.y, bulb.z, bulb.w);
+  }
+}
+
+vec3 calcNormal(vec3 p, float eps) {
+  vec2 e = vec2(eps, -eps);
+  return normalize(
+    e.xyy * mapScene(p + e.xyy).x +
+    e.yyx * mapScene(p + e.yyx).x +
+    e.yxy * mapScene(p + e.yxy).x +
+    e.xxx * mapScene(p + e.xxx).x
+  );
+}
+
+vec3 renderBackground(vec3 rd) {
+  float t = uTime * uColorSpeed * 0.15;
+  float n1 = sin(rd.x * 3.5 + t) * cos(rd.y * 4.0 - t * 0.7) * sin(rd.z * 3.2 + t * 0.5);
+  float n2 = sin(rd.y * 7.0 + rd.x * 5.0 - t * 1.1) * 0.5 + 0.5;
+  vec3 nebCol1 = getPalette(n1 * 0.4 + t, uPalette);
+  vec3 nebCol2 = getPalette(n2 * 0.5 + 0.35 + t, uPalette);
+  vec3 bg = mix(vec3(0.014, 0.008, 0.03), nebCol1 * 0.18 + nebCol2 * 0.12, smoothstep(-0.3, 0.9, n1 + n2 * 0.5));
+
+  vec3 p = rd * 130.0;
+  vec3 id = floor(p);
+  vec3 gv = fract(p) - 0.5;
+  vec3 r = hash33(id);
+  float starDist = length(gv - (r - 0.5) * 0.6);
+  float star = smoothstep(0.11, 0.01, starDist) * step(0.88, r.x);
+  float twinkle = 0.65 + 0.35 * sin(uTime * 3.0 + r.y * 30.0);
+  vec3 starCol = mix(vec3(1.0), getPalette(r.z + t, uPalette), 0.55);
+  bg += star * twinkle * starCol * (1.35 + uAudioVoice * 0.6);
+  return bg;
+}
+
+void main() {
+  vec2 uv = (vUv * 2.0 - 1.0);
+  uv.x *= uResolution.x / max(uResolution.y, 1.0);
+
+  // Subtle camera pulse driven by live Audio Bass FFT
+  float fov = 1.55 - uAudioBass * 0.14;
+  vec3 ro = uCamPos;
+  vec3 rd = normalize(uCamMat * normalize(vec3(uv, fov)));
+
+  float totalDist = 0.0;
+  float maxDist = 42.0;
+  bool hit = false;
+  vec4 hitInfo = vec4(0.0);
+  float stepsTaken = 0.0;
+  vec3 glowAccum = vec3(0.0);
+
+  float colorShift = uTime * uColorSpeed * 0.18 + uAudioVoice * 0.12;
+
+  for (int i = 0; i < 150; i++) {
+    if (i >= uMaxSteps) break;
+    vec3 p = ro + rd * totalDist;
+    vec4 res = mapScene(p);
+    float d = res.x;
+
+    float eps = max(0.0002, totalDist * 0.00095);
+    if (d < eps) {
+      hit = true;
+      hitInfo = res;
+      stepsTaken = float(i);
+      break;
+    }
+
+    float glowStep = exp(-abs(d) * 7.5) * (0.022 + uAudioBass * 0.014);
+    vec3 stepCol = getPalette(res.y * 0.6 + res.z * 0.4 + totalDist * 0.04 + colorShift, uPalette);
+    glowAccum += stepCol * glowStep;
+
+    totalDist += d * 0.90;
+    if (totalDist > maxDist) break;
+    stepsTaken = float(i);
+  }
+
+  vec3 col = renderBackground(rd);
+
+  if (hit) {
+    vec3 p = ro + rd * totalDist;
+    float eps = max(0.00028, totalDist * 0.0012);
+    vec3 n = calcNormal(p, eps);
+
+    float trapMix = hitInfo.y * 0.55 + hitInfo.z * 0.95 + hitInfo.w * 0.65;
+    vec3 neuralTint = vec3(0.0);
+    if (uNeuralStrength > 0.005) {
+      vec3 nn = evalMicroNeural(p * 1.4, uTime * 0.4, trapMix);
+      trapMix += nn.y * 0.35 * uNeuralStrength;
+      neuralTint = getPalette(nn.z * 0.5 + 0.5 + colorShift, uPalette) * (0.35 * uNeuralStrength);
+    }
+
+    vec3 baseCol = getPalette(trapMix * 1.15 + colorShift, uPalette);
+    vec3 accentCol = getPalette(trapMix * 1.85 + 0.42 - colorShift * 0.7, uPalette);
+
+    vec3 lightDir1 = normalize(vec3(0.65, 0.78, -0.42));
+    vec3 lightDir2 = normalize(vec3(-0.75, -0.35, 0.65));
+
+    float diff1 = max(dot(n, lightDir1), 0.0);
+    float diff2 = max(dot(n, lightDir2), 0.0);
+    vec3 half1 = normalize(lightDir1 - rd);
+    float spec = pow(max(dot(n, half1), 0.0), 36.0);
+    float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+    float ao = clamp(1.0 - (stepsTaken / float(uMaxSteps)) * 1.15, 0.12, 1.0);
+
+    // Voice-reactive neon veins along orbit-trap planes
+    float vein = smoothstep(0.09, 0.0, hitInfo.z) * (0.25 + uAudioVoice * 1.25 + uAudioBass * 0.5);
+
+    vec3 lit = baseCol * (0.18 + 0.85 * diff1 + 0.35 * diff2) * ao;
+    lit += accentCol * (fresnel * 1.15 + vein) + neuralTint * ao;
+    lit += mix(vec3(1.0), accentCol, 0.4) * spec * 0.85 * ao;
+
+    float fog = 1.0 - exp(-totalDist * totalDist * 0.0032);
+    col = mix(lit, col, clamp(fog, 0.0, 1.0));
+  }
+
+  col += glowAccum * (uGlowIntensity * (1.3 + uAudioBass * 0.8 + uAudioVoice * 0.6));
+  fragColor = vec4(col, 1.0);
+}`;
+
+  const FRAG_BLUR = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+uniform int uThreshold;
+
+void main() {
+  vec2 texel = 1.0 / vec2(textureSize(uTex, 0));
+  float weights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+  vec3 c0 = texture(uTex, vUv).rgb;
+  if (uThreshold == 1) {
+    float lum = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+    c0 *= smoothstep(0.42, 1.15, lum);
+  }
+  vec3 result = c0 * weights[0];
+  for (int i = 1; i < 5; i++) {
+    vec2 off = uDir * texel * float(i) * 1.6;
+    vec3 cp = texture(uTex, vUv + off).rgb;
+    vec3 cm = texture(uTex, vUv - off).rgb;
+    if (uThreshold == 1) {
+      cp *= smoothstep(0.42, 1.15, dot(cp, vec3(0.2126, 0.7152, 0.0722)));
+      cm *= smoothstep(0.42, 1.15, dot(cm, vec3(0.2126, 0.7152, 0.0722)));
+    }
+    result += (cp + cm) * weights[i];
+  }
+  fragColor = vec4(result, 1.0);
+}`;
+
+  const FRAG_COMPOSITE = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uBloomStrength;
+
+vec3 acesFilm(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  vec2 centered = vUv - 0.5;
+  float r2 = dot(centered, centered);
+  vec2 caOff = centered * (0.0045 * r2);
+  vec3 sceneCol;
+  sceneCol.r = texture(uScene, vUv + caOff).r;
+  sceneCol.g = texture(uScene, vUv).g;
+  sceneCol.b = texture(uScene, vUv - caOff).b;
+
+  vec3 bloomCol = texture(uBloom, vUv).rgb;
+  vec3 col = acesFilm((sceneCol + bloomCol * uBloomStrength) * 1.08);
+  col = pow(col, vec3(1.0 / 2.2));
+  col *= clamp(1.0 - r2 * 0.52, 0.45, 1.0);
+  fragColor = vec4(col, 1.0);
+}`;
+
+  /* ============================================================================
+     3. CURATED MICRO-NEURAL GENOMES (ARCH 1) & APPLICATION STATE
+     ============================================================================ */
+  const MODE_NAMES = ['Infinite Cosmos', 'Singularity', 'Infinite Mandelbox', 'Hyperspace Hybrid'];
+
+  const NEURAL_GENOMES = [
+    {
+      name: 'Bioluminescent Coral',
+      w1: [1.2, -0.8, 1.4, 0.9,  -1.1, 1.5, 0.6, -0.7,  0.8, 0.9, -1.6, 1.1,  -0.6, -1.3, 1.2, 0.8],
+      w2: [1.1, -0.9, 0.8, 0.6,  -0.7, 1.3, -0.5, 0.9,  0.9, 0.5, 1.2, -1.0],
+      bias: [0.2, -0.5, 0.8, -0.3]
+    },
+    {
+      name: 'DMT Lattice',
+      w1: [2.4, 2.1, -2.2, 1.5,  -2.3, 2.0, 2.1, -1.2,  2.2, -2.4, 1.9, 1.7,  -1.8, -2.1, -2.3, 1.4],
+      w2: [1.4, -1.2, 1.3, -1.1,  -1.3, 1.4, 1.1, -1.2,  1.2, 1.3, -1.4, 1.0],
+      bias: [1.1, -1.2, 0.6, -0.9]
+    },
+    {
+      name: 'Liquid Plasma',
+      w1: [0.6, 0.4, -0.5, 1.2,  -0.5, 0.7, 0.4, 1.1,  0.4, -0.6, 0.7, -1.0,  0.5, 0.5, -0.6, 0.9],
+      w2: [0.9, 0.8, -0.7, 0.6,  0.7, -0.9, 0.8, 0.7,  -0.8, 0.7, 0.9, 0.5],
+      bias: [0.0, 0.4, -0.4, 0.2]
+    },
+    {
+      name: 'Hyper-Origami',
+      w1: [3.1, -0.2, 0.1, 0.4,  0.1, 3.0, -0.2, -0.4,  -0.2, 0.1, 3.2, 0.5,  1.8, -1.8, 1.8, -0.6],
+      w2: [1.5, 0.2, -1.5, 0.8,  -0.3, 1.6, 0.4, -1.2,  1.2, -1.4, 0.5, 1.3],
+      bias: [0.5, 0.5, 0.5, -1.1]
+    },
+    {
+      name: 'Alien Cathedral',
+      w1: [0.9, 2.6, 0.8, -0.7,  -1.7, 0.6, 1.9, 1.2,  1.4, -2.2, 0.7, 0.9,  -0.8, 1.5, -2.1, 1.3],
+      w2: [1.2, 1.0, -0.8, 0.9,  -0.9, 1.1, 1.3, -0.6,  0.7, -1.2, 1.1, 1.2],
+      bias: [-0.4, 0.9, -0.7, 0.6]
+    }
+  ];
+
+  const state = {
+    mode: 0,
+    palette: 0,
+    power: 8.0,
+    colorSpeed: 0.35,
+    morphSpeed: 0.25,
+    bloom: 0.90,
+    flightSpeed: 1.0,
+    maxSteps: 105,
+    resMode: 'auto',
+    resScale: 0.85,
+    autoPilot: true,
+    cinema: false,
+    neuralEnabled: true,
+    neuralStrength: 0.42,
+    voiceGuide: true,
+    camPos: [2.3, 0.35, -2.3],
+    camQuat: [0, 0, 0, 1],
+    surfaceDist: 1.0,
+    velocity: 0,
+    manualCooldown: 0,
+    // Smooth interpolation targets for Cosmic Co-Pilot
+    targetPower: 8.0,
+    targetColorSpeed: 0.35,
+    targetMorphSpeed: 0.25,
+    targetBloom: 0.90,
+    targetFlightSpeed: 1.0,
+    targetNeuralStrength: 0.42,
+    // Live GPU Neural weights + targets
+    curW1: new Float32Array(NEURAL_GENOMES[0].w1),
+    curW2: new Float32Array(NEURAL_GENOMES[0].w2),
+    curBias: new Float32Array(NEURAL_GENOMES[0].bias),
+    tgtW1: new Float32Array(NEURAL_GENOMES[0].w1),
+    tgtW2: new Float32Array(NEURAL_GENOMES[0].w2),
+    tgtBias: new Float32Array(NEURAL_GENOMES[0].bias),
+    activeGenomeName: NEURAL_GENOMES[0].name,
+    // Audio FFT levels
+    audioBass: 0,
+    audioVoice: 0
+  };
+
+  /* ============================================================================
+     4. JS SDF MIRROR & 6-DOF QUATERNION FLIGHT
+     ============================================================================ */
+  function fract(x) { return x - Math.floor(x); }
+  function mod(x, y) { return x - y * Math.floor(x / y); }
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+
+  function hash33JS(x, y, z) {
+    let px = fract(x * 0.1031), py = fract(y * 0.1030), pz = fract(z * 0.0973);
+    const d = px * (py + 33.33) + py * (px + 33.33) + pz * (pz + 33.33);
+    px += d; py += d; pz += d;
+    return [fract((px + py) * pz), fract((px + pz) * py), fract((py + pz) * px)];
+  }
+
+  function deMandelbulbJS(px, py, pz, power, phaseShift, maxIter) {
+    let zx = px, zy = py, zz = pz, dr = 1.0, r = 0.0;
+    for (let i = 0; i < maxIter; i++) {
+      r = Math.hypot(zx, zy, zz);
+      if (r > 2.2) break;
+      const invR = 1.0 / Math.max(r, 1e-6);
+      let theta = Math.acos(clamp(zz * invR, -1.0, 1.0));
+      let phi = Math.atan2(zy, zx);
+      dr = Math.pow(Math.max(r, 1e-6), power - 1.0) * power * dr + 1.0;
+      const zr = Math.pow(r, power);
+      theta = theta * power + phaseShift;
+      phi = phi * power;
+      const st = Math.sin(theta);
+      zx = zr * st * Math.cos(phi) + px;
+      zy = zr * st * Math.sin(phi) + py;
+      zz = zr * Math.cos(theta) + pz;
+    }
+    return 0.5 * Math.log(Math.max(r, 1e-6)) * r / Math.max(dr, 1e-6);
+  }
+
+  function deMandelboxJS(px, py, pz, morphT) {
+    const cy = Math.floor((py + 4.0) / 8.0);
+    let qx = mod(px + 4.0, 8.0) - 4.0;
+    let qy = mod(py + 4.0, 8.0) - 4.0;
+    let qz = mod(pz + 4.0, 8.0) - 4.0;
+    if (morphT > 0.001) {
+      const a = Math.sin(morphT * 0.3 + cy) * 0.12;
+      const c = Math.cos(a), s = Math.sin(a);
+      const nx = c * qx - s * qz;
+      qz = s * qx + c * qz; qx = nx;
+    }
+    let zx = qx, zy = qy, zz = qz, zw = 1.0;
+    const scale = 2.15 + 0.15 * Math.sin(morphT * 0.4);
+    for (let i = 0; i < 8; i++) {
+      zx = clamp(zx, -1.0, 1.0) * 2.0 - zx;
+      zy = clamp(zy, -1.0, 1.0) * 2.0 - zy;
+      zz = clamp(zz, -1.0, 1.0) * 2.0 - zz;
+      const r2 = zx * zx + zy * zy + zz * zz;
+      if (r2 < 0.25) { zx *= 4; zy *= 4; zz *= 4; zw *= 4; }
+      else if (r2 < 1.0) { const m = 1.0 / r2; zx *= m; zy *= m; zz *= m; zw *= m; }
+      zx = zx * scale + qx; zy = zy * scale + qy; zz = zz * scale + qz; zw = zw * scale + 1.0;
+    }
+    return (Math.hypot(zx, zy, zz) - 1.2) / Math.abs(zw);
+  }
+
+  function estimateDistanceJS(px, py, pz, timeSec) {
+    const morphT = timeSec * state.morphSpeed;
+    if (state.mode === 0) {
+      const cellSize = 4.6;
+      const rnd = hash33JS(
+        Math.floor((px + cellSize * 0.5) / cellSize),
+        Math.floor((py + cellSize * 0.5) / cellSize),
+        Math.floor((pz + cellSize * 0.5) / cellSize)
+      );
+      let qx = mod(px + cellSize * 0.5, cellSize) - cellSize * 0.5 - (rnd[0] - 0.5) * 0.45;
+      let qy = mod(py + cellSize * 0.5, cellSize) - cellSize * 0.5 - (rnd[1] - 0.5) * 0.45;
+      let qz = mod(pz + cellSize * 0.5, cellSize) - cellSize * 0.5 - (rnd[2] - 0.5) * 0.45;
+      const sc = 0.78 + rnd[1] * 0.42;
+      const bound = Math.hypot(qx / sc, qy / sc, qz / sc) - 1.42;
+      if (bound > 0.35) return bound * sc;
+      return deMandelbulbJS(qx / sc, qy / sc, qz / sc, Math.max(2.0, state.power + (rnd[0] - 0.5) * 2.2), Math.sin(morphT * 0.5) * 0.28, 7) * sc;
+    } else if (state.mode === 1) {
+      const bound = Math.hypot(px, py, pz) - 1.46;
+      if (bound > 0.4) return bound;
+      return deMandelbulbJS(px, py, pz, state.power, Math.sin(morphT * 0.35) * 0.15, 8);
+    } else if (state.mode === 2) {
+      return deMandelboxJS(px, py, pz, morphT);
+    } else {
+      const twist = pz * 0.18 + morphT * 0.35;
+      const ct = Math.cos(twist), st = Math.sin(twist);
+      const qx = ct * px - st * py, qy = st * px + ct * py;
+      const tunnelR = Math.hypot(qx, qy) - 1.35;
+      const dBulb = deMandelbulbJS((Math.abs(qx) - 1.35) * 0.85, (Math.abs(qy) - 1.35) * 0.85, (mod(pz + 2.2, 4.4) - 2.2) * 0.85, Math.max(2.5, state.power), Math.sin(morphT * 0.5) * 0.35, 7) / 0.85;
+      return Math.max(dBulb, -tunnelR);
+    }
+  }
+
+  function quatMultiply(a, b) {
+    return [
+      a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1],
+      a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0],
+      a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3],
+      a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2]
+    ];
+  }
+  function quatNormalize(q) {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return [q[0]/l, q[1]/l, q[2]/l, q[3]/l];
+  }
+  function quatFromAxisAngle(ax, ay, az, angle) {
+    const half = angle * 0.5, s = Math.sin(half);
+    return [ax * s, ay * s, az * s, Math.cos(half)];
+  }
+  function quatToMat3(q) {
+    const [x, y, z, w] = q;
+    const x2 = x+x, y2 = y+y, z2 = z+z;
+    const xx = x*x2, xy = x*y2, xz = x*z2, yy = y*y2, yz = y*z2, zz = z*z2, wx = w*x2, wy = w*y2, wz = w*z2;
+    return new Float32Array([1-(yy+zz), xy+wz, xz-wy, xy-wz, 1-(xx+zz), yz+wx, xz+wy, yz-wx, 1-(xx+yy)]);
+  }
+  function rotateCameraLocal(yaw, pitch, roll) {
+    if (yaw !== 0) state.camQuat = quatMultiply(state.camQuat, quatFromAxisAngle(0, 1, 0, yaw));
+    if (pitch !== 0) state.camQuat = quatMultiply(state.camQuat, quatFromAxisAngle(1, 0, 0, pitch));
+    if (roll !== 0) state.camQuat = quatMultiply(state.camQuat, quatFromAxisAngle(0, 0, 1, roll));
+    state.camQuat = quatNormalize(state.camQuat);
+  }
+  function resetCameraForMode(mode) {
+    state.camQuat = [0, 0, 0, 1];
+    state.camPos = mode === 0 ? [2.3, 0.35, -2.3] : mode === 1 ? [0, 0, -2.55] : mode === 2 ? [0, 0, -2.6] : [0, 0, -1.0];
+  }
+
+  /* ============================================================================
+     5. ARCH 2: VOICE-REACTIVE WEB AUDIO DSP + FFT ANALYSER
+     ============================================================================ */
+  const PsyAudio = {
+    ctx: null,
+    master: null,
+    filter: null,
+    analyser: null,
+    fftData: null,
+    oscs: [],
+    shimmerTimer: null,
+    running: false,
+    speakingPulse: 0,
+
+    ensureInit() {
+      if (this.ctx) return true;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) { showToast('Web Audio unavailable'); return false; }
+      this.ctx = new AudioCtx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.0001;
+
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.82;
+      this.fftData = new Uint8Array(this.analyser.frequencyBinCount);
+
+      this.master.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
+
+      this.filter = this.ctx.createBiquadFilter();
+      this.filter.type = 'lowpass';
+      this.filter.frequency.value = 440;
+      this.filter.Q.value = 4.2;
+
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.frequency.value = 0.09;
+      lfoGain.gain.value = 240;
+      lfo.connect(lfoGain);
+      lfoGain.connect(this.filter.frequency);
+      lfo.start();
+
+      // Stereo ping-pong delay / cosmic reverb tail
+      const delayL = this.ctx.createDelay(1.5);
+      const delayR = this.ctx.createDelay(1.5);
+      delayL.delayTime.value = 0.36;
+      delayR.delayTime.value = 0.52;
+      const fbL = this.ctx.createGain(); fbL.gain.value = 0.44;
+      const fbR = this.ctx.createGain(); fbR.gain.value = 0.44;
+
+      this.filter.connect(this.master);
+      this.filter.connect(delayL);
+      delayL.connect(fbL); fbL.connect(delayR);
+      delayR.connect(fbR); fbR.connect(delayL);
+      delayL.connect(this.master);
+      delayR.connect(this.master);
+
+      const freqs = [55.0, 82.41, 110.0, 164.81, 220.0];
+      const types = ['sawtooth', 'triangle', 'sine', 'triangle', 'sine'];
+      this.oscs = freqs.map((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = types[i];
+        osc.frequency.value = f;
+        osc.detune.value = (i - 2) * 7.5;
+        g.gain.value = i < 2 ? 0.065 : 0.04;
+        osc.connect(g);
+        g.connect(this.filter);
+        osc.start();
+        return osc;
+      });
+      return true;
+    },
+
+    toggle() {
+      if (!this.ensureInit()) return false;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.running = !this.running;
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(this.running ? 0.28 : 0.0001, now, 0.22);
+      if (this.running) this.scheduleShimmer();
+      else if (this.shimmerTimer) { clearTimeout(this.shimmerTimer); this.shimmerTimer = null; }
+      return this.running;
+    },
+
+    setChordRoot(hz) {
+      if (!this.ctx || !this.oscs.length) return;
+      const ratios = [1, 1.5, 2, 3, 4];
+      const now = this.ctx.currentTime;
+      this.oscs.forEach((osc, i) => osc.frequency.setTargetAtTime(hz * ratios[i], now, 0.6));
+    },
+
+    playAudioBuffer(buffer) {
+      if (!this.ensureInit()) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.85;
+      src.connect(g);
+      g.connect(this.filter);
+      g.connect(this.analyser);
+      src.start();
+    },
+
+    scheduleShimmer() {
+      if (!this.running || !this.ctx) return;
+      const scale = [293.66, 329.63, 369.99, 440.0, 493.88, 554.37, 659.25, 739.99, 880.0];
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(scale[(Math.random() * scale.length) | 0], now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.05, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+      osc.connect(g);
+      g.connect(this.filter);
+      osc.start(now);
+      osc.stop(now + 2.6);
+      this.shimmerTimer = setTimeout(() => this.scheduleShimmer(), 950 + Math.random() * 2000);
+    },
+
+    sampleFFT(dt) {
+      let bass = 0, voice = 0;
+      if (this.analyser && this.running) {
+        this.analyser.getByteFrequencyData(this.fftData);
+        for (let i = 0; i < 6; i++) bass += this.fftData[i];
+        for (let i = 6; i < 24; i++) voice += this.fftData[i];
+        bass = (bass / (6 * 255));
+        voice = (voice / (18 * 255));
+      }
+      if (this.speakingPulse > 0) {
+        this.speakingPulse = Math.max(0, this.speakingPulse - dt * 0.8);
+        voice = Math.max(voice, this.speakingPulse * (0.55 + 0.45 * Math.sin(performance.now() * 0.025)));
+      }
+      state.audioBass = state.audioBass * 0.82 + bass * 0.18;
+      state.audioVoice = state.audioVoice * 0.8 + voice * 0.2;
+      drawFFTVisualizer();
+    }
+  };
+
+  const fftCanvas = document.getElementById('fftCanvas');
+  const fftCtx = fftCanvas.getContext('2d');
+  function drawFFTVisualizer() {
+    const w = fftCanvas.width, h = fftCanvas.height;
+    fftCtx.clearRect(0, 0, w, h);
+    const bars = 32;
+    const bw = w / bars;
+    for (let i = 0; i < bars; i++) {
+      let v = 0;
+      if (PsyAudio.fftData && PsyAudio.running) v = PsyAudio.fftData[i] / 255;
+      else if (PsyAudio.speakingPulse > 0) v = PsyAudio.speakingPulse * (0.3 + 0.5 * Math.abs(Math.sin(performance.now() * 0.015 + i * 0.4)));
+      const bh = Math.max(2, v * (h - 6));
+      const hue = 185 + (i / bars) * 145;
+      fftCtx.fillStyle = `hsl(${hue}, 95%, 60%)`;
+      fftCtx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+    }
+  }
+
+  /* ============================================================================
+     6. ARCH 3: AIR-GAPPED BYOM OPFS VAULT (WITH GRACEFUL IN-MEMORY FALLBACK)
+     ============================================================================ */
+  const Vault = {
+    dir: null,
+    memStore: new Map(),
+    useOPFS: false,
+
+    async init() {
+      try {
+        if (navigator.storage && navigator.storage.getDirectory) {
+          this.dir = await navigator.storage.getDirectory();
+          this.useOPFS = true;
+          document.getElementById('vaultBackendLabel').textContent = 'OPFS';
+        }
+      } catch (_) {
+        this.useOPFS = false;
+        document.getElementById('vaultBackendLabel').textContent = 'Memory';
+      }
+      await this.renderList();
+    },
+
+    async saveFile(file) {
+      const buf = await file.arrayBuffer();
+      if (this.useOPFS && this.dir) {
+        const fh = await this.dir.getFileHandle(file.name, { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(buf);
+        await writable.close();
+      } else {
+        this.memStore.set(file.name, new Uint8Array(buf));
+      }
+      if (file.name.endsWith('.json')) {
+        await this.applyGenomeFile(file.name);
+      } else {
+        setTier3Active(file.name);
+        showToast(`Stored ${file.name} in BYOM Vault`);
+      }
+      await this.renderList();
+      updateStorageEstimate();
+    },
+
+    async readFileBytes(name) {
+      if (this.useOPFS && this.dir) {
+        const fh = await this.dir.getFileHandle(name);
+        const f = await fh.getFile();
+        return new Uint8Array(await f.arrayBuffer());
+      }
+      return this.memStore.get(name) || new Uint8Array(0);
+    },
+
+    async deleteFile(name) {
+      if (this.useOPFS && this.dir) {
+        await this.dir.removeEntry(name).catch(() => {});
+      } else {
+        this.memStore.delete(name);
+      }
+      await this.renderList();
+      updateStorageEstimate();
+    },
+
+    async clearAll() {
+      if (this.useOPFS && this.dir) {
+        for await (const [name] of this.dir.entries()) {
+          await this.dir.removeEntry(name).catch(() => {});
+        }
+      }
+      this.memStore.clear();
+      await this.renderList();
+    },
+
+    async applyGenomeFile(name) {
+      try {
+        const bytes = await this.readFileBytes(name);
+        const json = JSON.parse(new TextDecoder().decode(bytes));
+        if (Array.isArray(json.w1) && json.w1.length === 16 && Array.isArray(json.w2) && json.w2.length === 12 && Array.isArray(json.bias) && json.bias.length === 4) {
+          applyNeuralGenome(json, json.name || name);
+          setTier3Active(name);
+          showToast(`Applied BYOM Genome: ${json.name || name}`);
+        } else {
+          showToast('Invalid Genome JSON format');
+        }
+      } catch (e) {
+        showToast('Failed to parse Genome JSON');
+      }
+    },
+
+    async inspectHeader(name) {
+      const bytes = await this.readFileBytes(name);
+      const hex = Array.from(bytes.slice(0, 12)).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      showToast(`${name} (${formatBytes(bytes.length)}) Header: ${hex}`);
+    },
+
+    async renderList() {
+      const list = document.getElementById('vaultList');
+      const items = [];
+      if (this.useOPFS && this.dir) {
+        for await (const [name, handle] of this.dir.entries()) {
+          if (handle.kind === 'file') {
+            const f = await handle.getFile();
+            items.push({ name, size: f.size });
+          }
+        }
+      } else {
+        this.memStore.forEach((bytes, name) => items.push({ name, size: bytes.length }));
+      }
+
+      if (!items.length) {
+        list.innerHTML = `<div class="card-box" style="text-align:center;">Vault is empty. Export a Genome from the Neural tab or drop local files here.</div>`;
+        return;
+      }
+
+      list.innerHTML = '';
+      items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'vault-item';
+        const isJson = item.name.endsWith('.json');
+        row.innerHTML = `
+          <div class="vault-head">
+            <span class="vault-name">${item.name}</span>
+            <span style="color:var(--text-muted); font-family:monospace;">${formatBytes(item.size)}</span>
+          </div>
+          <div class="vault-actions">
+            ${isJson ? `<button class="mini-btn" data-act="apply">Apply GPU</button>` : ''}
+            <button class="mini-btn" data-act="inspect">Inspect Header</button>
+            <button class="mini-btn del" data-act="del">Delete</button>
+          </div>
+        `;
+        row.querySelector('[data-act="apply"]')?.addEventListener('click', () => this.applyGenomeFile(item.name));
+        row.querySelector('[data-act="inspect"]').addEventListener('click', () => this.inspectHeader(item.name));
+        row.querySelector('[data-act="del"]').addEventListener('click', () => this.deleteFile(item.name));
+        list.appendChild(row);
+      });
+    }
+  };
+
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+  }
+
+  function setTier3Active(label) {
+    const el = document.getElementById('t3Status');
+    el.textContent = 'Loaded';
+    el.className = 'status-dot ready';
+    if (!HybridAI.t1Session && !HybridAI.t2Pipe) {
+      document.getElementById('hudTierBadge').textContent = `Tier 3: BYOM (${label.slice(0, 12)})`;
+    }
+  }
+
+  /* ============================================================================
+     7. ARCH 4: PROGRESSIVE 4-TIER HYBRID AI ROUTER + MOGRABLOG HYDRATION
+     ============================================================================ */
+  const HybridAI = {
+    t1Session: null,
+    t2Pipe: null,
+    t2ModelName: '',
+    t2Kokoro: null,
+
+    async probeTier1() {
+      const el = document.getElementById('t1Status');
+      try {
+        if ('LanguageModel' in self && typeof self.LanguageModel.availability === 'function') {
+          const avail = await self.LanguageModel.availability();
+          el.textContent = avail;
+          el.className = 'status-dot ' + (avail === 'available' ? 'ready' : avail === 'downloadable' ? 'warn' : '');
+        } else {
+          el.textContent = 'unavailable';
+        }
+      } catch (_) {
+        el.textContent = 'unavailable';
+      }
+    },
+
+    async initTier1() {
+      const el = document.getElementById('t1Status');
+      if (!('LanguageModel' in self)) {
+        showToast('Chrome Built-in AI (self.LanguageModel) not available in this browser');
+        return;
+      }
+      try {
+        el.textContent = 'Initializing...';
+        el.className = 'status-dot busy';
+        this.t1Session = await self.LanguageModel.create({
+          systemPrompt: 'You are a 3D Mandelbrot shader director. Reply ONLY with compact JSON: {"mode":0-3,"palette":0-5,"power":2-14,"speed":0.2-3.0,"bloom":0.3-1.8,"genome":0-4,"narration":"short poetic sentence"}'
+        });
+        el.textContent = 'Active';
+        el.className = 'status-dot ready';
+        document.getElementById('hudTierBadge').textContent = 'Tier 1: Browser AI';
+        showToast('Tier 1 Browser-Native AI Session Ready');
+      } catch (e) {
+        el.textContent = 'unavailable';
+        el.className = 'status-dot';
+        showToast('Tier 1 init failed: ' + e.message);
+      }
+    },
+
+    async hydrateTier2LLM(modelId, label) {
+      const st = document.getElementById('t2Status');
+      const bar = document.getElementById('t2Progress');
+      const fill = document.getElementById('t2ProgressFill');
+      try {
+        st.textContent = `Loading ${label}...`;
+        st.className = 'status-dot busy';
+        bar.classList.add('active');
+        fill.style.width = '8%';
+        const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0');
+        const device = navigator.gpu ? 'webgpu' : 'wasm';
+        this.t2Pipe = await tf.pipeline('text-generation', modelId, {
+          device,
+          progress_callback: p => {
+            if (p && typeof p.progress === 'number') fill.style.width = Math.max(8, Math.round(p.progress)) + '%';
+          }
+        });
+        this.t2ModelName = label;
+        st.textContent = `${label} (${device.toUpperCase()})`;
+        st.className = 'status-dot ready';
+        bar.classList.remove('active');
+        document.getElementById('hudTierBadge').textContent = `Tier 2: ${label}`;
+        showToast(`${label} hydrated & cached locally!`);
+        updateStorageEstimate();
+      } catch (e) {
+        st.textContent = 'Error';
+        st.className = 'status-dot';
+        bar.classList.remove('active');
+        showToast('Hydration failed: ' + e.message);
+      }
+    },
+
+    async hydrateKokoro() {
+      const st = document.getElementById('t2Status');
+      const bar = document.getElementById('t2Progress');
+      const fill = document.getElementById('t2ProgressFill');
+      try {
+        st.textContent = 'Loading Kokoro-82M...';
+        st.className = 'status-dot busy';
+        bar.classList.add('active');
+        fill.style.width = '12%';
+        const { KokoroTTS } = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');
+        this.t2Kokoro = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
+          dtype: 'q8',
+          device: navigator.gpu ? 'webgpu' : 'wasm',
+          progress_callback: p => {
+            if (p && typeof p.progress === 'number') fill.style.width = Math.max(12, Math.round(p.progress)) + '%';
+          }
+        });
+        st.textContent = 'Kokoro-82M Ready';
+        st.className = 'status-dot ready';
+        bar.classList.remove('active');
+        showToast('Kokoro-82M Neural Voice Hydrated!');
+        updateStorageEstimate();
+      } catch (e) {
+        st.textContent = 'Standby';
+        st.className = 'status-dot';
+        bar.classList.remove('active');
+        showToast('Kokoro hydration failed (using Web Speech fallback)');
+      }
+    },
+
+    async purgeAllCaches() {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if (indexedDB && indexedDB.databases) {
+          const dbs = await indexedDB.databases();
+          dbs.forEach(db => db.name && indexedDB.deleteDatabase(db.name));
+        }
+        await Vault.clearAll();
+        this.t2Pipe = null;
+        this.t2Kokoro = null;
+        document.getElementById('t2Status').textContent = 'Purged (0 B)';
+        document.getElementById('t2Status').className = 'status-dot';
+        document.getElementById('t3Status').textContent = 'Idle';
+        document.getElementById('t3Status').className = 'status-dot';
+        document.getElementById('hudTierBadge').textContent = this.t1Session ? 'Tier 1: Browser AI' : 'Tier 4: Offline Core';
+        updateStorageEstimate();
+        showToast('All AI, Cache Storage, IndexedDB & OPFS Caches Purged');
+      } catch (e) {
+        showToast('Cache purge completed with warnings');
+      }
+    },
+
+    // Route prompt through Tier 1 -> Tier 2 -> Tier 4 Offline Semantic Director
+    async directUniverse(promptText) {
+      const clean = promptText.trim();
+      if (!clean) return;
+
+      let directive = null;
+      let usedTier = 'Tier 4 Offline Core';
+
+      if (this.t1Session) {
+        try {
+          const raw = await this.t1Session.prompt(clean);
+          const match = raw.match(/\{[\s\S]*\}/);
+          if (match) { directive = JSON.parse(match[0]); usedTier = 'Tier 1 Browser AI'; }
+        } catch (_) {}
+      } else if (this.t2Pipe) {
+        try {
+          const out = await this.t2Pipe(`Return JSON {"mode":0,"palette":0,"power":8,"speed":1,"bloom":1,"genome":0,"narration":"..."} for: ${clean}\nJSON:`, { max_new_tokens: 80 });
+          const txt = out?.[0]?.generated_text || '';
+          const match = txt.match(/\{[\s\S]*\}/);
+          if (match) { directive = JSON.parse(match[0]); usedTier = `Tier 2 ${this.t2ModelName}`; }
+        } catch (_) {}
+      }
+
+      if (!directive) {
+        directive = offlineSemanticDirector(clean);
+      }
+
+      applyShaderDirective(directive, usedTier);
+    }
+  };
+
+  // Instant 0ms Offline Semantic Shader Director (Tier 4)
+  function offlineSemanticDirector(text) {
+    const t = text.toLowerCase();
+    const d = {
+      mode: state.mode,
+      palette: state.palette,
+      power: 8.0,
+      speed: 1.0,
+      bloom: 0.95,
+      genome: 0,
+      chordHz: 55.0,
+      narration: 'Shifting fractal coordinates across the infinite Mandelbrot manifold.'
+    };
+
+    if (t.includes('singularity') || t.includes('bulb') || t.includes('deep')) d.mode = 1;
+    else if (t.includes('mandelbox') || t.includes('cathedral') || t.includes('corridor') || t.includes('city')) d.mode = 2;
+    else if (t.includes('hyperspace') || t.includes('tunnel') || t.includes('warp')) d.mode = 3;
+    else if (t.includes('cosmos') || t.includes('galaxy') || t.includes('infinite')) d.mode = 0;
+
+    if (t.includes('emerald') || t.includes('jade') || t.includes('forest')) { d.palette = 5; d.chordHz = 65.41; }
+    else if (t.includes('dmt') || t.includes('neon') || t.includes('magenta')) { d.palette = 1; d.chordHz = 73.42; }
+    else if (t.includes('biolum') || t.includes('uv') || t.includes('abyss')) { d.palette = 2; d.chordHz = 49.0; }
+    else if (t.includes('solar') || t.includes('plasma') || t.includes('fire') || t.includes('gold')) { d.palette = 3; d.chordHz = 82.41; }
+    else if (t.includes('prism') || t.includes('pastel') || t.includes('oil')) { d.palette = 4; d.chordHz = 61.74; }
+    else if (t.includes('rainbow') || t.includes('acid')) { d.palette = 0; d.chordHz = 55.0; }
+
+    if (t.includes('origami') || t.includes('sharp') || t.includes('crystal')) { d.genome = 3; d.power = 10.5; }
+    else if (t.includes('cathedral') || t.includes('spire') || t.includes('alien')) { d.genome = 4; d.power = 7.2; }
+    else if (t.includes('dmt') || t.includes('lattice')) { d.genome = 1; d.power = 9.0; }
+    else if (t.includes('liquid') || t.includes('plasma') || t.includes('calm')) { d.genome = 2; d.power = 6.5; }
+    else { d.genome = 0; }
+
+    if (t.includes('slow') || t.includes('calm') || t.includes('meditat')) { d.speed = 0.45; d.bloom = 1.1; }
+    else if (t.includes('hyper') || t.includes('fast') || t.includes('boost')) { d.speed = 2.4; d.bloom = 1.45; }
+
+    d.narration = `Entering ${MODE_NAMES[d.mode]} with ${NEURAL_GENOMES[d.genome].name} neural harmonics. Smoothly morphing fractal power to ${d.power.toFixed(1)}.`;
+    return d;
+  }
+
+  function applyShaderDirective(d, tierLabel) {
+    if (typeof d.mode === 'number' && d.mode >= 0 && d.mode <= 3 && d.mode !== state.mode) {
+      setUniverseMode(d.mode);
+    }
+    if (typeof d.palette === 'number' && d.palette >= 0 && d.palette <= 5) {
+      setPalette(d.palette);
+    }
+    if (typeof d.power === 'number') state.targetPower = clamp(d.power, 2.0, 16.0);
+    if (typeof d.speed === 'number') state.targetFlightSpeed = clamp(d.speed, 0.2, 3.5);
+    if (typeof d.bloom === 'number') state.targetBloom = clamp(d.bloom, 0.0, 2.0);
+    if (typeof d.genome === 'number' && NEURAL_GENOMES[d.genome]) {
+      applyNeuralGenome(NEURAL_GENOMES[d.genome], NEURAL_GENOMES[d.genome].name, d.genome);
+    }
+    if (d.chordHz) PsyAudio.setChordRoot(d.chordHz);
+
+    const msg = d.narration || 'Universe parameters smoothly re-aligned.';
+    document.getElementById('narrationLog').innerHTML = `<strong style="color:var(--accent-cyan);">[${tierLabel}]</strong> ${msg}`;
+    speakNarration(msg);
+  }
+
+  async function speakNarration(text) {
+    if (!state.voiceGuide) return;
+    if (HybridAI.t2Kokoro) {
+      try {
+        const voice = document.getElementById('kokoroPersona').value;
+        const audio = await HybridAI.t2Kokoro.generate(text, { voice });
+        if (PsyAudio.ensureInit()) {
+          const buf = PsyAudio.ctx.createBuffer(1, audio.audio.length, audio.sampling_rate);
+          buf.getChannelData(0).set(audio.audio);
+          PsyAudio.playAudioBuffer(buf);
+          PsyAudio.speakingPulse = 1.0;
+          return;
+        }
+      } catch (_) {}
+    }
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.94;
+        u.pitch = 0.88;
+        u.onstart = () => { PsyAudio.speakingPulse = 1.0; };
+        u.onend = () => { PsyAudio.speakingPulse = 0.0; };
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+  }
+
+  function applyNeuralGenome(g, name, activeIdx = -1) {
+    state.tgtW1.set(g.w1);
+    state.tgtW2.set(g.w2);
+    state.tgtBias.set(g.bias);
+    state.activeGenomeName = name;
+    document.querySelectorAll('.genome-btn').forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+  }
+
+  async function updateStorageEstimate() {
+    const el = document.getElementById('storageEstimate');
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        el.textContent = formatBytes(est.usage || 0);
+      } else {
+        el.textContent = '0 B';
+      }
+    } catch (_) {
+      el.textContent = '0 B';
+    }
+  }
+
+  /* ============================================================================
+     8. WEBGL2 MULTI-PASS HDR ENGINE
+     ============================================================================ */
+  const canvas = document.getElementById('glCanvas');
+  let gl = null;
+  let progScene, progBlur, progComposite;
+  let uScene = {}, uBlur = {}, uComp = {};
+  let fboScene, texScene, fboBloomA, texBloomA, fboBloomB, texBloomB;
+  let useFloatFBO = false, curW = 1, curH = 1, bloomW = 1, bloomH = 1;
+
+  function showError(msg) {
+    document.getElementById('errorBox').style.display = 'flex';
+    document.getElementById('errorText').textContent = msg;
+  }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  function createRT(w, h) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, useFloatFBO ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useFloatFBO ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex };
+  }
+
+  function rebuildFBOs() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+    curW = Math.max(2, Math.floor(canvas.width * state.resScale));
+    curH = Math.max(2, Math.floor(canvas.height * state.resScale));
+    bloomW = Math.max(2, Math.floor(curW * 0.5));
+    bloomH = Math.max(2, Math.floor(curH * 0.5));
+
+    [fboScene, fboBloomA, fboBloomB].forEach(f => f && gl.deleteFramebuffer(f));
+    [texScene, texBloomA, texBloomB].forEach(t => t && gl.deleteTexture(t));
+    ({ fbo: fboScene, tex: texScene } = createRT(curW, curH));
+    ({ fbo: fboBloomA, tex: texBloomA } = createRT(bloomW, bloomH));
+    ({ fbo: fboBloomB, tex: texBloomB } = createRT(bloomW, bloomH));
+    document.getElementById('hudRes').textContent = state.resScale.toFixed(2) + 'x';
+  }
+
+  function initWebGL() {
+    gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' });
+    if (!gl) {
+      showError('WebGL2 is required for Mandelbrot Universe 3D: Neural Infinity.');
+      return false;
+    }
+    useFloatFBO = !!gl.getExtension('EXT_color_buffer_float');
+    document.getElementById('hudHwBadge').textContent = (navigator.gpu ? 'WebGPU + WebGL2' : 'WebGL2') + (useFloatFBO ? ' HDR' : '');
+
+    progScene = createProgram(VERT_FULLSCREEN, FRAG_SCENE);
+    progBlur = createProgram(VERT_FULLSCREEN, FRAG_BLUR);
+    progComposite = createProgram(VERT_FULLSCREEN, FRAG_COMPOSITE);
+
+    ['uResolution','uTime','uCamPos','uCamMat','uMode','uPalette','uPower','uColorSpeed','uMorphSpeed','uGlowIntensity','uMaxSteps','uNeuralW1','uNeuralW2','uNeuralBias','uNeuralStrength','uAudioBass','uAudioVoice']
+      .forEach(n => uScene[n] = gl.getUniformLocation(progScene, n));
+    ['uTex','uDir','uThreshold'].forEach(n => uBlur[n] = gl.getUniformLocation(progBlur, n));
+    ['uScene','uBloom','uBloomStrength'].forEach(n => uComp[n] = gl.getUniformLocation(progComposite, n));
+
+    gl.bindVertexArray(gl.createVertexArray());
+    rebuildFBOs();
+    return true;
+  }
+
+  /* ============================================================================
+     9. INPUT & 6-DOF NAVIGATION LOOP
+     ============================================================================ */
+  const keys = Object.create(null);
+  const touchState = { fwd: false, back: false, up: false, down: false };
+  let isDragging = false, lastX = 0, lastY = 0;
+
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === '/') {
+      e.preventDefault();
+      document.getElementById('copilotInput').focus();
+      return;
+    }
+    keys[e.code] = true;
+    if (e.code === 'KeyP') toggleAutoPilot();
+    if (e.code === 'KeyH') toggleCinemaMode();
+    if (e.code === 'Backspace') { resetCameraForMode(state.mode); showToast('Camera Reset'); }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  canvas.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas) {
+      rotateCameraLocal(e.movementX * 0.0022, e.movementY * 0.0022, 0);
+      state.manualCooldown = 2.0;
+    } else if (isDragging) {
+      rotateCameraLocal((e.clientX - lastX) * 0.0032, (e.clientY - lastY) * 0.0032, 0);
+      lastX = e.clientX; lastY = e.clientY;
+      state.manualCooldown = 2.0;
+    }
+  });
+  canvas.addEventListener('dblclick', () => {
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    else if (canvas.requestPointerLock) canvas.requestPointerLock();
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.targetFlightSpeed = clamp(state.targetFlightSpeed * (e.deltaY < 0 ? 1.12 : 0.89), 0.2, 3.5);
+  }, { passive: false });
+
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) { isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (isDragging && e.touches.length === 1) {
+      rotateCameraLocal((e.touches[0].clientX - lastX) * 0.004, (e.touches[0].clientY - lastY) * 0.004, 0);
+      lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      state.manualCooldown = 2.0;
+    }
+  }, { passive: true });
+  window.addEventListener('touchend', () => { isDragging = false; });
+
+  function bindTouch(id, prop) {
+    const el = document.getElementById(id);
+    const on = e => { e.preventDefault(); touchState[prop] = true; state.manualCooldown = 2.0; };
+    const off = e => { e.preventDefault(); touchState[prop] = false; };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    window.addEventListener('mouseup', () => { touchState[prop] = false; });
+  }
+  bindTouch('tcFwd', 'fwd'); bindTouch('tcBack', 'back'); bindTouch('tcUp', 'up'); bindTouch('tcDown', 'down');
+
+  function updateNavigation(dt, timeSec) {
+    // Smoothly interpolate Co-Pilot targets & Neural Genome weights
+    const k = Math.min(1, dt * 3.0);
+    state.power += (state.targetPower - state.power) * k;
+    state.flightSpeed += (state.targetFlightSpeed - state.flightSpeed) * k;
+    state.bloom += (state.targetBloom - state.bloom) * k;
+    state.neuralStrength += (state.targetNeuralStrength - state.neuralStrength) * k;
+    for (let i = 0; i < 16; i++) state.curW1[i] += (state.tgtW1[i] - state.curW1[i]) * k;
+    for (let i = 0; i < 12; i++) state.curW2[i] += (state.tgtW2[i] - state.curW2[i]) * k;
+    for (let i = 0; i < 4; i++)  state.curBias[i] += (state.tgtBias[i] - state.curBias[i]) * k;
+
+    const m = quatToMat3(state.camQuat);
+    const right = [m[0], m[1], m[2]], up = [m[3], m[4], m[5]], fwd = [m[6], m[7], m[8]];
+
+    const d = Math.abs(estimateDistanceJS(state.camPos[0], state.camPos[1], state.camPos[2], timeSec));
+    state.surfaceDist = d;
+    const deScale = clamp(d, 0.00018, 2.5);
+
+    let moveF = 0, moveR = 0, moveU = 0, yaw = 0, pitch = 0, roll = 0;
+    if (keys['KeyW'] || touchState.fwd) moveF += 1;
+    if (keys['KeyS'] || touchState.back) moveF -= 1;
+    if (keys['KeyD']) moveR += 1;
+    if (keys['KeyA']) moveR -= 1;
+    if (keys['Space'] || keys['KeyR'] || touchState.up) moveU += 1;
+    if (keys['KeyC'] || keys['KeyF'] || touchState.down) moveU -= 1;
+    if (keys['KeyQ']) roll -= 1.3 * dt;
+    if (keys['KeyE']) roll += 1.3 * dt;
+    if (keys['ArrowLeft']) yaw -= 1.4 * dt;
+    if (keys['ArrowRight']) yaw += 1.4 * dt;
+    if (keys['ArrowUp']) pitch -= 1.4 * dt;
+    if (keys['ArrowDown']) pitch += 1.4 * dt;
+
+    if (moveF || moveR || moveU || yaw || pitch || roll) state.manualCooldown = 2.0;
+    else if (state.manualCooldown > 0) state.manualCooldown = Math.max(0, state.manualCooldown - dt);
+
+    if (state.autoPilot && state.manualCooldown <= 0) {
+      const probe = clamp(d * 0.65, 0.04, 1.2);
+      const [px, py, pz] = state.camPos;
+      const dF = estimateDistanceJS(px + fwd[0]*probe, py + fwd[1]*probe, pz + fwd[2]*probe, timeSec);
+      const dR = estimateDistanceJS(px + right[0]*probe, py + right[1]*probe, pz + right[2]*probe, timeSec);
+      const dL = estimateDistanceJS(px - right[0]*probe, py - right[1]*probe, pz - right[2]*probe, timeSec);
+      const dU = estimateDistanceJS(px + up[0]*probe, py + up[1]*probe, pz + up[2]*probe, timeSec);
+      const dD = estimateDistanceJS(px - up[0]*probe, py - up[1]*probe, pz - up[2]*probe, timeSec);
+
+      let sY = Math.sin(timeSec * 0.23) * 0.16;
+      let sP = Math.cos(timeSec * 0.19) * 0.11;
+      let sR = Math.sin(timeSec * 0.14) * 0.08;
+      if (dF < probe * 0.85) {
+        const urg = clamp((probe * 0.85 - dF) / (probe * 0.85), 0, 1);
+        sY += (dR > dL ? 1 : -1) * (1.2 + urg * 2.2);
+        sP += (dU > dD ? -1 : 1) * (0.9 + urg * 1.6);
+      } else if (state.mode === 1 && Math.hypot(px, py, pz) > 2.7) {
+        sY += 0.45; sP += 0.25;
+      }
+      yaw += sY * dt; pitch += sP * dt; roll += sR * dt; moveF = 0.62;
+    }
+
+    rotateCameraLocal(yaw, pitch, roll);
+    const boost = (keys['ShiftLeft'] || keys['ShiftRight']) ? 2.6 : 1.0;
+    const speed = deScale * 0.95 * state.flightSpeed * boost;
+
+    const nx = state.camPos[0] + (fwd[0]*moveF + right[0]*moveR + up[0]*moveU) * speed * dt;
+    const ny = state.camPos[1] + (fwd[1]*moveF + right[1]*moveR + up[1]*moveU) * speed * dt;
+    const nz = state.camPos[2] + (fwd[2]*moveF + right[2]*moveR + up[2]*moveU) * speed * dt;
+    const nextD = estimateDistanceJS(nx, ny, nz, timeSec);
+    if (nextD > 0.00014 || nextD > d) {
+      state.camPos[0] = nx; state.camPos[1] = ny; state.camPos[2] = nz;
+    }
+  }
+
+  let lastTime = 0, fpsSmooth = 60, tick = 0;
+
+  function renderFrame(nowMs) {
+    requestAnimationFrame(renderFrame);
+    if (!gl || document.hidden) return;
+
+    const dt = Math.min(0.05, (nowMs - lastTime) * 0.001 || 0.016);
+    lastTime = nowMs;
+    const timeSec = nowMs * 0.001;
+    fpsSmooth = fpsSmooth * 0.92 + (1 / Math.max(dt, 0.001)) * 0.08;
+
+    tick++;
+    if (state.resMode === 'auto' && tick % 45 === 0) {
+      let target = state.resScale;
+      if (fpsSmooth < 36 && state.resScale > 0.5) target = Math.max(0.5, state.resScale - 0.1);
+      else if (fpsSmooth > 55 && state.resScale < 1.0) target = Math.min(1.0, state.resScale + 0.05);
+      if (Math.abs(target - state.resScale) > 0.01) { state.resScale = target; rebuildFBOs(); }
+    }
+
+    PsyAudio.sampleFFT(dt);
+    updateNavigation(dt, timeSec);
+
+    // Pass 1: 3D Fractal + Embedded GPU Micro-Neural SIREN
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene);
+    gl.viewport(0, 0, curW, curH);
+    gl.useProgram(progScene);
+    gl.uniform2f(uScene.uResolution, curW, curH);
+    gl.uniform1f(uScene.uTime, timeSec);
+    gl.uniform3fv(uScene.uCamPos, state.camPos);
+    gl.uniformMatrix3fv(uScene.uCamMat, false, quatToMat3(state.camQuat));
+    gl.uniform1i(uScene.uMode, state.mode);
+    gl.uniform1i(uScene.uPalette, state.palette);
+    gl.uniform1f(uScene.uPower, state.power);
+    gl.uniform1f(uScene.uColorSpeed, state.colorSpeed);
+    gl.uniform1f(uScene.uMorphSpeed, state.morphSpeed);
+    gl.uniform1f(uScene.uGlowIntensity, state.bloom);
+    gl.uniform1i(uScene.uMaxSteps, state.maxSteps);
+    gl.uniform4fv(uScene.uNeuralW1, state.curW1);
+    gl.uniform4fv(uScene.uNeuralW2, state.curW2);
+    gl.uniform4fv(uScene.uNeuralBias, state.curBias);
+    gl.uniform1f(uScene.uNeuralStrength, state.neuralEnabled ? state.neuralStrength : 0.0);
+    gl.uniform1f(uScene.uAudioBass, state.audioBass);
+    gl.uniform1f(uScene.uAudioVoice, state.audioVoice);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass 2: Horizontal Bloom
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA);
+    gl.viewport(0, 0, bloomW, bloomH);
+    gl.useProgram(progBlur);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texScene);
+    gl.uniform1i(uBlur.uTex, 0);
+    gl.uniform2f(uBlur.uDir, 1.0, 0.0);
+    gl.uniform1i(uBlur.uThreshold, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass 3: Vertical Bloom
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB);
+    gl.viewport(0, 0, bloomW, bloomH);
+    gl.bindTexture(gl.TEXTURE_2D, texBloomA);
+    gl.uniform2f(uBlur.uDir, 0.0, 1.0);
+    gl.uniform1i(uBlur.uThreshold, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Pass 4: Composite + ACES Filmic
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(progComposite);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texScene);
+    gl.uniform1i(uComp.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, texBloomB);
+    gl.uniform1i(uComp.uBloom, 1);
+    gl.uniform1f(uComp.uBloomStrength, state.bloom * 0.72);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (tick % 8 === 0) {
+      document.getElementById('hudFps').textContent = Math.round(fpsSmooth);
+      document.getElementById('hudDist').textContent = state.surfaceDist.toFixed(4);
+    }
+  }
+
+  /* ============================================================================
+     10. STUDIO UI BINDINGS
+     ============================================================================ */
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function setUniverseMode(m) {
+    state.mode = m;
+    document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === m));
+    document.getElementById('hudModeLabel').textContent = MODE_NAMES[m];
+    resetCameraForMode(m);
+  }
+
+  function setPalette(p) {
+    state.palette = p;
+    document.querySelectorAll('.palette-chip').forEach(b => b.classList.toggle('active', Number(b.dataset.palette) === p));
+  }
+
+  function toggleAutoPilot() {
+    state.autoPilot = !state.autoPilot;
+    state.manualCooldown = 0;
+    const btn = document.getElementById('btnAutoPilot');
+    btn.classList.toggle('active', state.autoPilot);
+    btn.textContent = state.autoPilot ? '✦ Auto-Pilot' : '✧ Manual';
+  }
+
+  function toggleCinemaMode() {
+    state.cinema = !state.cinema;
+    document.body.classList.toggle('cinema-mode', state.cinema);
+  }
+
+  function toggleAudioUI() {
+    const on = PsyAudio.toggle();
+    const btn = document.getElementById('btnAudio');
+    btn.classList.toggle('active', on);
+    btn.textContent = on ? '🔊 Audio' : '🔇 Audio';
+    showToast(on ? 'Psychedelic Synth & FFT Active' : 'Audio Muted');
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('pane-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('btnAutoPilot').addEventListener('click', toggleAutoPilot);
+  document.getElementById('btnAudio').addEventListener('click', toggleAudioUI);
+  document.getElementById('btnAudioQuick').addEventListener('click', toggleAudioUI);
+  document.getElementById('btnCinema').addEventListener('click', toggleCinemaMode);
+  document.getElementById('btnReset').addEventListener('click', () => { resetCameraForMode(state.mode); showToast('Camera Reset'); });
+  document.getElementById('btnToggleDrawer').addEventListener('click', e => {
+    const collapsed = document.getElementById('drawer').classList.toggle('collapsed');
+    e.currentTarget.classList.toggle('active', !collapsed);
+  });
+
+  document.getElementById('btnSavePwa').addEventListener('click', () => {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    a.download = 'mandelbrot-universe-ai-3d-pwa.html';
+    a.click();
+    showToast('Downloading mandelbrot-universe-ai-3d-pwa.html');
+  });
+
+  document.querySelectorAll('.mode-btn[data-mode]').forEach(btn => btn.addEventListener('click', () => setUniverseMode(Number(btn.dataset.mode))));
+  document.querySelectorAll('.palette-chip').forEach(btn => btn.addEventListener('click', () => setPalette(Number(btn.dataset.palette))));
+
+  function bindSlider(id, valId, fmt, cb) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      const v = Number(el.value);
+      cb(v);
+      document.getElementById(valId).textContent = fmt(v);
+    });
+  }
+  bindSlider('slPower', 'valPower', v => v.toFixed(1), v => { state.power = state.targetPower = v; });
+  bindSlider('slColorSpeed', 'valColorSpeed', v => v.toFixed(2), v => { state.colorSpeed = v; });
+  bindSlider('slMorphSpeed', 'valMorphSpeed', v => v.toFixed(2), v => { state.morphSpeed = v; });
+  bindSlider('slBloom', 'valBloom', v => v.toFixed(2), v => { state.bloom = state.targetBloom = v; });
+  bindSlider('slSpeed', 'valSpeed', v => v.toFixed(1) + 'x', v => { state.flightSpeed = state.targetFlightSpeed = v; });
+  bindSlider('slSteps', 'valSteps', v => String(v), v => { state.maxSteps = v; });
+  bindSlider('slNeuralStr', 'valNeuralStr', v => v.toFixed(2), v => { state.neuralStrength = state.targetNeuralStrength = v; });
+
+  document.querySelectorAll('.res-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.resMode = btn.dataset.res;
+      if (state.resMode !== 'auto') { state.resScale = Number(state.resMode); rebuildFBOs(); }
+    });
+  });
+
+  // Micro-Neural Controls
+  document.getElementById('btnNeuralToggle').addEventListener('click', e => {
+    state.neuralEnabled = !state.neuralEnabled;
+    e.currentTarget.classList.toggle('active', state.neuralEnabled);
+    e.currentTarget.textContent = state.neuralEnabled ? '⚡ Neural Warp: ON' : '⚡ Neural Warp: OFF';
+    document.getElementById('hudNeural').textContent = state.neuralEnabled ? 'ON' : 'OFF';
+  });
+
+  document.querySelectorAll('.genome-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.genome);
+      applyNeuralGenome(NEURAL_GENOMES[idx], NEURAL_GENOMES[idx].name, idx);
+      showToast('Genome: ' + NEURAL_GENOMES[idx].name);
+    });
+  });
+
+  document.getElementById('btnMutateGenome').addEventListener('click', () => {
+    const mutated = {
+      w1: Array.from(state.tgtW1, v => clamp(v + (Math.random() - 0.5) * 1.4, -3.5, 3.5)),
+      w2: Array.from(state.tgtW2, v => clamp(v + (Math.random() - 0.5) * 1.2, -2.5, 2.5)),
+      bias: Array.from(state.tgtBias, v => clamp(v + (Math.random() - 0.5) * 0.9, -2.0, 2.0))
+    };
+    applyNeuralGenome(mutated, 'Mutated #' + ((Math.random() * 999) | 0), -1);
+    showToast('Mutated GPU Micro-Neural Weights');
+  });
+
+  document.getElementById('btnExportGenome').addEventListener('click', () => {
+    const payload = {
+      format: 'mandelbrot-siren-genome-v1',
+      name: state.activeGenomeName,
+      w1: Array.from(state.curW1, v => Number(v.toFixed(4))),
+      w2: Array.from(state.curW2, v => Number(v.toFixed(4))),
+      bias: Array.from(state.curBias, v => Number(v.toFixed(4)))
+    };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    a.download = `neural-genome-${Date.now()}.json`;
+    a.click();
+    showToast('Exported Micro-Neural Genome (.json)');
+  });
+
+  // Co-Pilot Controls
+  document.getElementById('copilotBar').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = document.getElementById('copilotInput');
+    if (inp.value.trim()) {
+      HybridAI.directUniverse(inp.value);
+      inp.value = '';
+      inp.blur();
+    }
+  });
+
+  document.querySelectorAll('.preset-prompt').forEach(btn => {
+    btn.addEventListener('click', () => HybridAI.directUniverse(btn.dataset.prompt));
+  });
+
+  document.getElementById('btnVoiceNarration').addEventListener('click', e => {
+    state.voiceGuide = !state.voiceGuide;
+    e.currentTarget.classList.toggle('active', state.voiceGuide);
+    e.currentTarget.textContent = state.voiceGuide ? '🗣 Voice Guide: ON' : '🔇 Voice Guide: OFF';
+  });
+
+  // BYOM Vault Dropzone
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('vaultFileInput');
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', async e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    for (const f of e.dataTransfer.files) await Vault.saveFile(f);
+  });
+  fileInput.addEventListener('change', async e => {
+    for (const f of e.target.files) await Vault.saveFile(f);
+    fileInput.value = '';
+  });
+
+  // Hybrid Tiers Controls
+  document.getElementById('btnInitTier1').addEventListener('click', () => HybridAI.initTier1());
+  document.getElementById('btnHydrateSmol').addEventListener('click', () => HybridAI.hydrateTier2LLM('HuggingFaceTB/SmolLM2-135M-Instruct', 'SmolLM2-135M'));
+  document.getElementById('btnHydrateQwen').addEventListener('click', () => HybridAI.hydrateTier2LLM('onnx-community/Qwen2.5-0.5B-Instruct', 'Qwen2.5-0.5B'));
+  document.getElementById('btnHydrateKokoro').addEventListener('click', () => HybridAI.hydrateKokoro());
+  document.getElementById('btnPurgeCache').addEventListener('click', () => HybridAI.purgeAllCaches());
+
+  window.addEventListener('resize', () => { if (gl) rebuildFBOs(); });
+
+  // Boot
+  window.onload = function () {
+    try {
+      resetCameraForMode(state.mode);
+      if (initWebGL()) {
+        Vault.init();
+        HybridAI.probeTier1();
+        updateStorageEstimate();
+        lastTime = performance.now();
+        requestAnimationFrame(renderFrame);
+      }
+    } catch (err) {
+      showError('Initialization Error: ' + err.message);
+    }
+  };
+  </script>
+</body>
+</html>

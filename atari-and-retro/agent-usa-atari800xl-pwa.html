@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#2b1e16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>AGENT USA — Atari 800 XL Edition (PWA)</title>
+  <style>
+    :root {
+      --xl-brown: #2a1d17;
+      --xl-dark: #18110e;
+      --xl-cream: #d9d0be;
+      --xl-silver: #b9b4aa;
+      --xl-accent: #d96b27;
+      --atari-blue: #1c3a94;
+      --atari-gold: #e8c454;
+      --atari-red: #c9332b;
+      --atari-green: #42a84c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 20%, #3a2b22 0%, #160f0c 75%);
+      color: var(--xl-cream);
+      font-family: "Courier New", Courier, "Lucida Console", monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    /* Atari 800 XL Computer Monitor Bezel */
+    .atari-chassis {
+      width: min(98vw, 920px);
+      background: linear-gradient(180deg, #3b2c24 0%, #241914 100%);
+      border: 3px solid #594438;
+      border-radius: 16px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.75),
+        inset 0 2px 2px rgba(255, 240, 220, 0.15),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.6);
+      padding: 10px 14px 14px;
+      margin: 8px auto;
+    }
+
+    .xl-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px 10px;
+      border-bottom: 3px solid var(--xl-silver);
+      margin-bottom: 10px;
+    }
+
+    .xl-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .xl-badge {
+      background: linear-gradient(180deg, #e5dfd2 0%, #b5aea0 100%);
+      color: #1c1410;
+      font-weight: 900;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      padding: 3px 9px;
+      border-radius: 4px;
+      border: 1px solid #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    .xl-title {
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.14em;
+      color: #f3ead8;
+      text-shadow: 0 2px 0 #000;
+    }
+
+    .xl-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .xl-btn {
+      background: linear-gradient(180deg, #524036 0%, #2e221c 100%);
+      color: #f3ead8;
+      border: 1px solid #8a7364;
+      border-bottom: 3px solid #120c09;
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: transform 0.08s, filter 0.1s;
+    }
+
+    .xl-btn:hover { filter: brightness(1.18); }
+    .xl-btn:active { transform: translateY(1px); }
+    .xl-btn.active {
+      background: linear-gradient(180deg, #d96b27 0%, #994110 100%);
+      border-color: #ffb98a;
+      color: #fff;
+    }
+
+    /* CRT Screen Frame */
+    .crt-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border: 6px solid #140e0b;
+      border-radius: 10px;
+      box-shadow:
+        inset 0 0 24px rgba(0,0,0,0.9),
+        0 0 0 2px #4c3a30;
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Optional CRT Scanlines Overlay */
+    .crt-scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.22) 0px,
+          rgba(0, 0, 0, 0.22) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.38) 100%);
+      opacity: 0.85;
+      transition: opacity 0.2s;
+    }
+
+    .crt-scanlines.off {
+      opacity: 0;
+    }
+
+    /* Modal Overlays (Ticket Booth & Info Booth & Title) */
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 12, 34, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 10;
+      color: #e8e4d0;
+    }
+
+    .overlay-panel.open {
+      display: flex;
+    }
+
+    .atari-box {
+      width: min(96%, 560px);
+      max-height: 94%;
+      overflow-y: auto;
+      background: #0f1b52;
+      border: 4px solid #6a92ff;
+      box-shadow: 0 0 0 4px #080d29, 0 12px 30px rgba(0,0,0,0.8);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+
+    .atari-box h2 {
+      text-align: center;
+      color: #f8d858;
+      font-size: 1.15rem;
+      letter-spacing: 0.12em;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      border-bottom: 2px solid #6a92ff;
+      padding-bottom: 6px;
+    }
+
+    .ticket-input-row {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .ticket-input {
+      flex: 1;
+      background: #060a21;
+      border: 2px solid #8cb0ff;
+      color: #7cff88;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      text-transform: uppercase;
+      outline: none;
+      border-radius: 4px;
+    }
+
+    .dest-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .dest-btn {
+      background: #172975;
+      border: 2px solid #5c82e8;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 7px 8px;
+      text-align: left;
+      cursor: pointer;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .dest-btn:hover { background: #2440ad; border-color: #f8d858; }
+    .dest-btn.express { border-color: #f8a838; }
+    .dest-tag {
+      font-size: 0.65rem;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: #091138;
+      color: #f8d858;
+    }
+    .dest-tag.exp { background: #9c4a08; color: #fff; }
+
+    .booth-msg {
+      min-height: 20px;
+      font-size: 0.82rem;
+      color: #ffd966;
+      margin-top: 6px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    /* Mobile / Touch Controls Bar */
+    .touch-deck {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: linear-gradient(180deg, #221712 0%, #160e0b 100%);
+      border: 2px solid #4a382e;
+      border-radius: 10px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: 44px 44px 44px;
+      grid-template-rows: 40px 40px 40px;
+      gap: 4px;
+    }
+
+    .dpad-btn {
+      background: linear-gradient(180deg, #4b3b32 0%, #2b201a 100%);
+      color: #f3ead8;
+      border: 1px solid #7d6658;
+      border-bottom: 3px solid #0e0907;
+      border-radius: 6px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad-btn:active, .dpad-btn.pressed {
+      background: #d96b27;
+      transform: translateY(1px);
+    }
+
+    .action-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .atari-fire-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ff5a4f 0%, #c9261e 65%, #7d110c 100%);
+      border: 4px solid #3d2c24;
+      box-shadow: 0 5px 0 #0f0907, 0 8px 16px rgba(0,0,0,0.6);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .atari-fire-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0f0907;
+    }
+
+    .quick-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .help-strip {
+      margin-top: 8px;
+      font-size: 0.72rem;
+      color: #b7a89a;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .help-strip strong { color: #f8d858; }
+
+    /* Title Screen Styles */
+    .diff-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .start-btn {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+      background: linear-gradient(180deg, #47b852 0%, #257a2e 100%);
+      border: 2px solid #96ff9f;
+      color: #fff;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      border-radius: 5px;
+      text-shadow: 0 2px 0 #0f3d14;
+    }
+
+    .start-btn:hover { filter: brightness(1.12); }
+
+    @media (max-width: 640px) {
+      .atari-chassis { padding: 6px 8px 10px; border-radius: 10px; }
+      .xl-title { font-size: 0.84rem; }
+      .xl-btn { padding: 4px 7px; font-size: 0.68rem; }
+      .dpad { grid-template-columns: 40px 40px 40px; grid-template-rows: 36px 36px 36px; }
+      .atari-fire-btn { width: 68px; height: 68px; font-size: 0.64rem; }
+    }
+  </style>
+<link rel="manifest" href="blob:null/fd3e56ee-18c7-4ff2-a243-3394a88e8a68"></head>
+<body>
+  <div class="atari-chassis">
+    <!-- Top Atari 800 XL Console Bar -->
+    <div class="xl-top-bar">
+      <div class="xl-brand">
+        <span class="xl-badge">ATARI 800XL</span>
+        <span class="xl-title">AGENT USA</span>
+      </div>
+      <div class="xl-controls">
+        <button class="xl-btn active" id="btnCRT" title="Toggle CRT Scanlines">CRT: ON</button>
+        <button class="xl-btn active" id="btnSound" title="Toggle POKEY Audio">POKEY: ON</button>
+        <button class="xl-btn" id="btnPause" title="Pause Game (P)">PAUSE</button>
+        <button class="xl-btn" id="btnRestart" title="Return to Title">TITLE</button>
+        <button class="xl-btn" id="btnSavePWA" title="Download self-contained PWA HTML">💾 SAVE PWA (.html)</button>
+      </div>
+    </div>
+
+    <!-- 4:3 CRT Display -->
+    <div class="crt-frame">
+      <canvas id="gameCanvas" width="640" height="480"></canvas>
+      <div class="crt-scanlines" id="crtOverlay"></div>
+
+      <!-- Title / Attract Screen Overlay -->
+      <div class="overlay-panel" id="titleOverlay">
+        <div class="atari-box" style="text-align:center;">
+          <div style="font-size:0.72rem; color:#8cb0ff; letter-spacing:0.18em; margin-bottom:4px;">
+            SCHOLASTIC / TOM SNYDER TRIBUTE • ATARI 800 XL EDITION
+          </div>
+          <h2 style="font-size:1.65rem; letter-spacing:0.18em; margin-bottom:6px;">AGENT USA</h2>
+          <p style="font-size:0.8rem; line-height:1.45; color:#dce6ff; margin-bottom:10px;">
+            The giant mutated television <strong style="color:#ff7b72;">FUZZBOMB</strong> is riding the rails across America,
+            turning citizens into walking TV static! Farm <strong style="color:#7cff88;">100 CRYSTALS</strong>, ride Local &amp; Express trains
+            across 36 US cities &amp; 4 time zones, cure FuzzBodies, and touch the FuzzBomb with 100 crystals to destroy it!
+          </p>
+          <div style="font-size:0.75rem; color:#f8d858; font-weight:700; margin-bottom:4px;">SELECT MISSION DIFFICULTY:</div>
+          <div class="diff-row">
+            <button class="xl-btn" data-diff="rookie">ROOKIE</button>
+            <button class="xl-btn" data-diff="classic">CLASSIC</button>
+            <button class="xl-btn active" data-diff="master">MASTER</button>
+          </div>
+          <button class="start-btn" id="btnStartGame">▶ PRESS START MISSION</button>
+          <div style="font-size:0.7rem; color:#9bb4f0; margin-top:10px;">
+            ARROWS / WASD: Move &amp; Push Citizens • SPACE: Drop Crystal • T: Ticket Booth • M: Info Map
+          </div>
+        </div>
+      </div>
+
+      <!-- Ticket Booth Overlay -->
+      <div class="overlay-panel" id="ticketOverlay">
+        <div class="atari-box">
+          <h2 id="ticketHeader">TICKET TERMINAL</h2>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:0.76rem; color:#b8ceff;">
+            <span>Type a destination city name &amp; press ENTER for a free ticket.</span>
+            <button class="xl-btn active" id="btnQuickAssist">QUICK-SELECT: ON</button>
+          </div>
+          <div class="ticket-input-row">
+            <input type="text" id="ticketInput" class="ticket-input" placeholder="TYPE CITY NAME..." autocomplete="off" spellcheck="false">
+            <button class="xl-btn active" id="btnIssueTicket">ISSUE</button>
+            <button class="xl-btn" id="btnCloseTicket">ESC</button>
+          </div>
+          <div class="booth-msg" id="ticketMsg"></div>
+          <div class="dest-grid" id="destGrid"></div>
+        </div>
+      </div>
+
+      <!-- Info Booth / USA Map Overlay -->
+      <div class="overlay-panel" id="infoOverlay">
+        <div class="atari-box" style="width:min(98%, 610px); padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="color:#f8d858; font-weight:900; font-size:0.9rem; letter-spacing:0.1em;" id="infoTitle">
+              ★ STATE CAPITAL INTELLIGENCE MAP
+            </span>
+            <button class="xl-btn" id="btnCloseInfo">CLOSE (ESC)</button>
+          </div>
+          <canvas id="mapCanvas" width="576" height="305" style="width:100%; height:auto; background:#050b24; border:2px solid #5c82e8; border-radius:4px; image-rendering:pixelated;"></canvas>
+          <div id="infoStats" style="font-size:0.74rem; color:#dce6ff; margin-top:6px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- Victory / Game Over Overlay -->
+      <div class="overlay-panel" id="endOverlay">
+        <div class="atari-box" style="text-align:center;">
+          <h2 id="endTitle">MISSION ACCOMPLISHED!</h2>
+          <p id="endBody" style="font-size:0.86rem; line-height:1.5; margin:10px 0;"></p>
+          <button class="start-btn" id="btnPlayAgain">▶ PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Atari Joystick & Action Controls (Touch + Quick Mouse) -->
+    <div class="touch-deck">
+      <div class="dpad" aria-label="Atari Joystick">
+        <div></div>
+        <button class="dpad-btn" data-dir="up">▲</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="left">◀</button>
+        <div style="background:#1c1410; border-radius:50%; border:2px solid #4a382e;"></div>
+        <button class="dpad-btn" data-dir="right">▶</button>
+        <div></div>
+        <button class="dpad-btn" data-dir="down">▼</button>
+        <div></div>
+      </div>
+
+      <div class="action-cluster">
+        <div class="quick-col">
+          <button class="xl-btn" id="btnTouchTicket">🎫 TICKET BOOTH (T)</button>
+          <button class="xl-btn" id="btnTouchMap">🗺️ INFO MAP (M)</button>
+        </div>
+        <button class="atari-fire-btn" id="btnDropCrystal">DROP<br>CRYSTAL</button>
+      </div>
+    </div>
+
+    <div class="help-strip">
+      <strong>TIP:</strong> Drop crystals (<strong>SPACE</strong>) in side Waiting Rooms so they multiply safely!
+      Push citizens away from your crop—or shove them onto trains. Reach <strong>100 CRYSTALS</strong> and touch the <strong>FUZZBOMB</strong>!
+    </div>
+  </div>
+
+<script>
+/* ============================================================================
+ * 1. SELF-CONTAINED PWA BOOTSTRAP (Inline SVG Icon, Blob Manifest, Offline SW)
+ * ============================================================================ */
+(function initPWA() {
+  try {
+    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+      <rect width="256" height="256" rx="44" fill="#18110e"/>
+      <rect x="18" y="18" width="220" height="220" rx="28" fill="#102060" stroke="#d96b27" stroke-width="10"/>
+      <path d="M52 108 L204 108 L184 96 L172 64 L84 64 L72 96 Z" fill="#111111" stroke="#f8d858" stroke-width="6"/>
+      <rect x="82" y="114" width="92" height="84" rx="10" fill="#2c3e80" stroke="#7cff88" stroke-width="6"/>
+      <polygon points="128,126 146,156 128,186 110,156" fill="#7cff88"/>
+      <text x="128" y="226" font-family="monospace" font-size="24" font-weight="bold" fill="#f8d858" text-anchor="middle">AGENT USA</text>
+    </svg>`;
+    const iconUrl = 'data:image/svg+xml;base64,' + btoa(svgIcon);
+    const manifest = {
+      name: 'Agent USA — Atari 800 XL Edition',
+      short_name: 'Agent USA',
+      description: 'Self-contained 1984 Atari 800 XL Agent USA PWA remake.',
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#18110e',
+      theme_color: '#2b1e16',
+      icons: [{ src: iconUrl, sizes: '256x256', type: 'image/svg+xml' }]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(manifestBlob);
+    document.head.appendChild(link);
+
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      const swCode = `
+        const CACHE = 'agent-usa-xl-v1';
+        self.addEventListener('install', e => { self.skipWaiting(); });
+        self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+        self.addEventListener('fetch', e => {
+          e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
+  } catch (err) {
+    // Graceful fallback in sandboxed previews
+  }
+})();
+
+/* ============================================================================
+ * 2. ATARI 800 XL POKEY WEB AUDIO SYNTHESIZER (Zero External Assets)
+ * ============================================================================ */
+class PokeyAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.noiseBuffer = null;
+  }
+
+  ensure() {
+    if (!this.enabled) return false;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      this.ctx = new AudioCtx();
+      // Create 1-second Atari-style LFSR white noise buffer
+      const sr = this.ctx.sampleRate;
+      this.noiseBuffer = this.ctx.createBuffer(1, sr, sr);
+      const data = this.noiseBuffer.getChannelData(0);
+      let lfsr = 0xACE1;
+      for (let i = 0; i < sr; i++) {
+        const bit = ((lfsr >> 0) ^ (lfsr >> 2) ^ (lfsr >> 3) ^ (lfsr >> 5)) & 1;
+        lfsr = (lfsr >> 1) | (bit << 15);
+        data[i] = (lfsr & 1) ? 0.5 : -0.5;
+      }
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return true;
+  }
+
+  tone(freq, dur, type = 'square', vol = 0.08, delay = 0) {
+    if (!this.ensure()) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
+  noise(dur, vol = 0.06, cutoff = 1200, delay = 0) {
+    if (!this.ensure() || !this.noiseBuffer) return;
+    const t = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(cutoff, t);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start(t);
+    src.stop(t + dur);
+  }
+
+  keyClick() { this.tone(980, 0.035, 'square', 0.05); }
+  errorBuzz() { this.tone(150, 0.14, 'sawtooth', 0.09); }
+
+  crystalDrop() {
+    this.tone(523, 0.06, 'square', 0.06, 0);
+    this.tone(659, 0.08, 'square', 0.06, 0.05);
+  }
+
+  crystalPickup() {
+    this.tone(784, 0.05, 'square', 0.06, 0);
+    this.tone(1046, 0.07, 'square', 0.06, 0.04);
+  }
+
+  crystalGrow() {
+    this.tone(1320, 0.04, 'triangle', 0.03, 0);
+  }
+
+  cureFuzz() {
+    [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.07, 'square', 0.06, i * 0.045));
+  }
+
+  fuzzHit() {
+    this.noise(0.22, 0.12, 900);
+    this.tone(110, 0.2, 'sawtooth', 0.1);
+  }
+
+  trainChug(intensity = 0.5) {
+    this.noise(0.07, 0.04 * intensity, 450);
+  }
+
+  trainWhistle() {
+    this.tone(587, 0.28, 'triangle', 0.07, 0);
+    this.tone(740, 0.28, 'triangle', 0.05, 0);
+    this.tone(587, 0.35, 'triangle', 0.07, 0.34);
+    this.tone(740, 0.35, 'triangle', 0.05, 0.34);
+  }
+
+  victoryFanfare() {
+    const notes = [523, 659, 784, 1046, 784, 1046];
+    const times = [0, 0.12, 0.24, 0.36, 0.54, 0.66];
+    notes.forEach((f, i) => this.tone(f, i === 5 ? 0.45 : 0.11, 'square', 0.08, times[i]));
+  }
+}
+const pokey = new PokeyAudio();
+
+/* ============================================================================
+ * 3. 36 REAL US CITIES, STATE CAPITALS, EXPRESS HUBS & 4 TIME ZONES
+ * ============================================================================ */
+const CITIES = [
+  // PACIFIC TIME (TZ -8)
+  { id: 'SEA', name: 'Seattle', state: 'WA', tz: -8, hub: true, capital: false, mx: 68, my: 36, skyline: 'seattle', local: ['OLY', 'BOI', 'SFO'], express: ['SFO', 'DEN', 'CHI'] },
+  { id: 'OLY', name: 'Olympia', state: 'WA', tz: -8, hub: false, capital: true, mx: 56, my: 54, skyline: 'generic', local: ['SEA', 'SAC'], express: [] },
+  { id: 'SFO', name: 'San Francisco', state: 'CA', tz: -8, hub: true, capital: false, mx: 34, my: 132, skyline: 'sf', local: ['SEA', 'SAC', 'LAX'], express: ['SEA', 'LAX', 'DEN'] },
+  { id: 'SAC', name: 'Sacramento', state: 'CA', tz: -8, hub: false, capital: true, mx: 52, my: 122, skyline: 'generic', local: ['OLY', 'SFO', 'CSN'], express: [] },
+  { id: 'CSN', name: 'Carson City', state: 'NV', tz: -8, hub: false, capital: true, mx: 74, my: 126, skyline: 'generic', local: ['SAC', 'BOI', 'SLC'], express: [] },
+  { id: 'LAX', name: 'Los Angeles', state: 'CA', tz: -8, hub: true, capital: false, mx: 60, my: 186, skyline: 'la', local: ['SFO', 'PHX', 'SLC'], express: ['SFO', 'DEN', 'DAL'] },
+
+  // MOUNTAIN TIME (TZ -7)
+  { id: 'BOI', name: 'Boise', state: 'ID', tz: -7, hub: false, capital: true, mx: 112, my: 80, skyline: 'generic', local: ['SEA', 'CSN', 'HLN', 'SLC'], express: [] },
+  { id: 'HLN', name: 'Helena', state: 'MT', tz: -7, hub: false, capital: true, mx: 156, my: 56, skyline: 'generic', local: ['BOI', 'CHY', 'BIS'], express: [] },
+  { id: 'SLC', name: 'Salt Lake City', state: 'UT', tz: -7, hub: false, capital: true, mx: 134, my: 128, skyline: 'generic', local: ['CSN', 'BOI', 'LAX', 'DEN'], express: [] },
+  { id: 'PHX', name: 'Phoenix', state: 'AZ', tz: -7, hub: false, capital: true, mx: 118, my: 204, skyline: 'generic', local: ['LAX', 'SAF'], express: [] },
+  { id: 'CHY', name: 'Cheyenne', state: 'WY', tz: -7, hub: false, capital: true, mx: 196, my: 116, skyline: 'generic', local: ['HLN', 'DEN', 'BIS'], express: [] },
+  { id: 'DEN', name: 'Denver', state: 'CO', tz: -7, hub: true, capital: true, mx: 196, my: 146, skyline: 'denver', local: ['SLC', 'CHY', 'SAF', 'DSM'], express: ['SEA', 'SFO', 'LAX', 'CHI', 'DAL'] },
+  { id: 'SAF', name: 'Santa Fe', state: 'NM', tz: -7, hub: false, capital: true, mx: 178, my: 196, skyline: 'generic', local: ['PHX', 'DEN', 'DAL', 'AUS'], express: [] },
+
+  // CENTRAL TIME (TZ -6)
+  { id: 'BIS', name: 'Bismarck', state: 'ND', tz: -6, hub: false, capital: true, mx: 256, my: 58, skyline: 'generic', local: ['HLN', 'CHY', 'STP'], express: [] },
+  { id: 'STP', name: 'St. Paul', state: 'MN', tz: -6, hub: false, capital: true, mx: 314, my: 74, skyline: 'generic', local: ['BIS', 'DSM', 'MSN'], express: [] },
+  { id: 'DSM', name: 'Des Moines', state: 'IA', tz: -6, hub: false, capital: true, mx: 316, my: 118, skyline: 'generic', local: ['DEN', 'STP', 'SPI', 'CHI'], express: [] },
+  { id: 'MSN', name: 'Madison', state: 'WI', tz: -6, hub: false, capital: true, mx: 356, my: 92, skyline: 'generic', local: ['STP', 'CHI'], express: [] },
+  { id: 'CHI', name: 'Chicago', state: 'IL', tz: -6, hub: true, capital: false, mx: 374, my: 114, skyline: 'chicago', local: ['DSM', 'MSN', 'SPI', 'IND', 'CMH'], express: ['SEA', 'DEN', 'DAL', 'ATL', 'NYC', 'DCA'] },
+  { id: 'SPI', name: 'Springfield', state: 'IL', tz: -6, hub: false, capital: true, mx: 358, my: 146, skyline: 'generic', local: ['DSM', 'CHI', 'IND', 'BNA'], express: [] },
+  { id: 'DAL', name: 'Dallas', state: 'TX', tz: -6, hub: true, capital: false, mx: 274, my: 222, skyline: 'dallas', local: ['SAF', 'AUS', 'MSY', 'BNA'], express: ['LAX', 'DEN', 'CHI', 'MSY', 'ATL'] },
+  { id: 'AUS', name: 'Austin', state: 'TX', tz: -6, hub: false, capital: true, mx: 262, my: 256, skyline: 'generic', local: ['SAF', 'DAL', 'MSY'], express: [] },
+  { id: 'MSY', name: 'New Orleans', state: 'LA', tz: -6, hub: true, capital: false, mx: 344, my: 254, skyline: 'generic', local: ['DAL', 'AUS', 'BNA', 'TLH'], express: ['DAL', 'ATL', 'MIA'] },
+  { id: 'BNA', name: 'Nashville', state: 'TN', tz: -6, hub: false, capital: true, mx: 386, my: 184, skyline: 'generic', local: ['SPI', 'DAL', 'MSY', 'ATL', 'IND'], express: [] },
+
+  // EASTERN TIME (TZ -5)
+  { id: 'IND', name: 'Indianapolis', state: 'IN', tz: -5, hub: false, capital: true, mx: 394, my: 144, skyline: 'generic', local: ['CHI', 'SPI', 'BNA', 'CMH'], express: [] },
+  { id: 'CMH', name: 'Columbus', state: 'OH', tz: -5, hub: false, capital: true, mx: 428, my: 138, skyline: 'generic', local: ['CHI', 'IND', 'HAR', 'RIC'], express: [] },
+  { id: 'ATL', name: 'Atlanta', state: 'GA', tz: -5, hub: true, capital: true, mx: 422, my: 214, skyline: 'generic', local: ['BNA', 'TLH', 'RDU', 'RIC'], express: ['CHI', 'DAL', 'MSY', 'MIA', 'DCA', 'NYC'] },
+  { id: 'TLH', name: 'Tallahassee', state: 'FL', tz: -5, hub: false, capital: true, mx: 424, my: 254, skyline: 'generic', local: ['MSY', 'ATL', 'MIA'], express: [] },
+  { id: 'MIA', name: 'Miami', state: 'FL', tz: -5, hub: true, capital: false, mx: 468, my: 288, skyline: 'miami', local: ['TLH', 'RDU'], express: ['MSY', 'ATL', 'DCA', 'NYC'] },
+  { id: 'RDU', name: 'Raleigh', state: 'NC', tz: -5, hub: false, capital: true, mx: 472, my: 186, skyline: 'generic', local: ['ATL', 'MIA', 'RIC'], express: [] },
+  { id: 'RIC', name: 'Richmond', state: 'VA', tz: -5, hub: false, capital: true, mx: 486, my: 162, skyline: 'generic', local: ['CMH', 'ATL', 'RDU', 'DCA'], express: [] },
+  { id: 'DCA', name: 'Washington DC', state: 'DC', tz: -5, hub: true, capital: true, mx: 492, my: 144, skyline: 'dc', local: ['RIC', 'HAR', 'NYC'], express: ['CHI', 'ATL', 'MIA', 'NYC', 'BOS'] },
+  { id: 'HAR', name: 'Harrisburg', state: 'PA', tz: -5, hub: false, capital: true, mx: 484, my: 122, skyline: 'generic', local: ['CMH', 'DCA', 'NYC', 'ALB'], express: [] },
+  { id: 'NYC', name: 'New York City', state: 'NY', tz: -5, hub: true, capital: false, mx: 520, my: 114, skyline: 'nyc', local: ['DCA', 'HAR', 'ALB', 'PVD', 'BOS'], express: ['CHI', 'ATL', 'MIA', 'DCA', 'BOS'] },
+  { id: 'ALB', name: 'Albany', state: 'NY', tz: -5, hub: false, capital: true, mx: 516, my: 88, skyline: 'generic', local: ['HAR', 'NYC', 'BOS'], express: [] },
+  { id: 'PVD', name: 'Providence', state: 'RI', tz: -5, hub: false, capital: true, mx: 544, my: 102, skyline: 'generic', local: ['NYC', 'BOS'], express: [] },
+  { id: 'BOS', name: 'Boston', state: 'MA', tz: -5, hub: true, capital: true, mx: 550, my: 86, skyline: 'boston', local: ['NYC', 'ALB', 'PVD'], express: ['DCA', 'NYC'] }
+];
+
+const CITY_MAP = {};
+CITIES.forEach(c => { CITY_MAP[c.id] = c; });
+
+const TZ_NAMES = { '-8': 'PT', '-7': 'MT', '-6': 'CT', '-5': 'ET' };
+
+/* ============================================================================
+ * 4. GAME STATE & CONSTANTS
+ * ============================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const mapCanvas = document.getElementById('mapCanvas');
+const mapCtx = mapCanvas.getContext('2d');
+
+const GRID_COLS = 20;
+const GRID_ROWS = 8;
+const TILE = 32;
+const FLOOR_Y = 172; // 172..428 (256px = 8*32)
+
+const DIFF_CONFIG = {
+  rookie:  { fuzzMoveSec: 38, spreadSec: 46, fuzzBodiesPerCity: 2, crystalGrowSec: 5.5, fuzzDamage: 3 },
+  classic: { fuzzMoveSec: 26, spreadSec: 34, fuzzBodiesPerCity: 3, crystalGrowSec: 6.5, fuzzDamage: 5 },
+  master:  { fuzzMoveSec: 18, spreadSec: 24, fuzzBodiesPerCity: 5, crystalGrowSec: 7.5, fuzzDamage: 8 }
+};
+
+let difficulty = 'classic';
+let quickAssist = true;
+let gameState = 'TITLE'; // TITLE, PLAYING, TICKET, INFO, TRAVELING, PAUSED, VICTORY, GAMEOVER
+
+let worldTimeMinutes = 14 * 60; // Base UTC-0 reference (starts at 9:00 AM ET / 6:00 AM PT)
+let currentCityId = 'CHI';
+let currentRoom = 0; // 0 = Main Platform, -1 = West Waiting Room, 1 = East Waiting Room
+let fuzzBombCityId = 'LAX';
+let fuzzBombLastSeenId = 'LAX';
+let fuzzMoveTimer = 26;
+let fuzzSpreadTimer = 34;
+
+// Per-city persistent state
+let cityState = {};
+
+// Player state
+let player = {
+  x: 320, y: 290, w: 22, h: 28,
+  dir: 1, walkPhase: 0,
+  crystals: 10,
+  fuzzedTimer: 0,
+  invulnTimer: 0,
+  ticket: null // { destId, express }
+};
+
+// Active Train on Platform
+let train = null; // { destId, express, dir, x, state: 'ARRIVING'|'BOARDING'|'DEPARTING', timer, chugTimer }
+let trainSpawnTimer = 2.0;
+
+// Travel Animation State
+let travelAnim = null; // { fromId, toId, express, progress, duration }
+
+// FuzzBomb entity when in current city
+let fuzzBombEntity = { x: 320, y: 240, vx: 65, vy: 48, anim: 0 };
+
+// Transient HUD notification
+let bannerMsg = '';
+let bannerTimer = 0;
+
+// Input state
+const keys = { up: false, down: false, left: false, right: false };
+
+function showBanner(msg, dur = 3.2) {
+  bannerMsg = msg;
+  bannerTimer = dur;
+}
+
+function getLocalTime(cityId) {
+  const c = CITY_MAP[cityId];
+  let mins = (worldTimeMinutes + c.tz * 60) % 1440;
+  if (mins < 0) mins += 1440;
+  const h24 = Math.floor(mins / 60);
+  const m = Math.floor(mins % 60);
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return {
+    h24, m,
+    str: `${String(h12).padStart(2, ' ')}:${String(m).padStart(2, '0')} ${ampm} ${TZ_NAMES[c.tz]}`
+  };
+}
+
+function initNewGame() {
+  const cfg = DIFF_CONFIG[difficulty];
+  worldTimeMinutes = 14 * 60; // 9:00 AM ET
+  currentCityId = 'NYC';
+  currentRoom = 0;
+
+  // Pick a distant West/Mountain city for FuzzBomb start
+  const farStarts = ['SEA', 'SFO', 'LAX', 'DEN', 'PHX', 'SLC'];
+  fuzzBombCityId = farStarts[(Math.random() * farStarts.length) | 0];
+  fuzzBombLastSeenId = fuzzBombCityId;
+  fuzzMoveTimer = cfg.fuzzMoveSec;
+  fuzzSpreadTimer = cfg.spreadSec;
+
+  player = {
+    x: 320, y: 310, w: 22, h: 28,
+    dir: 1, walkPhase: 0,
+    crystals: 10,
+    fuzzedTimer: 0,
+    invulnTimer: 0,
+    ticket: null
+  };
+
+  cityState = {};
+  CITIES.forEach(c => {
+    const isFuzzed = (c.id === fuzzBombCityId);
+    const rooms = {};
+    // Room 0 (Main), Room -1 (West Waiting), Room 1 (East Waiting for hubs)
+    const roomIds = c.hub ? [-1, 0, 1] : [-1, 0];
+    roomIds.forEach(rid => {
+      rooms[rid] = {
+        crystals: [], // { col, row, growTimer }
+        citizens: []  // { x, y, vx, vy, fuzzed, crystals, color, walkPhase, changeTimer }
+      };
+      const count = rid === 0 ? (c.hub ? 6 : 4) : 2;
+      for (let i = 0; i < count; i++) {
+        rooms[rid].citizens.push(makeCitizen(isFuzzed && rid === 0 && i < cfg.fuzzBodiesPerCity));
+      }
+    });
+    cityState[c.id] = {
+      fuzzed: isFuzzed,
+      rooms
+    };
+  });
+
+  train = null;
+  trainSpawnTimer = 1.5;
+  travelAnim = null;
+  gameState = 'PLAYING';
+  document.getElementById('titleOverlay').classList.remove('open');
+  document.getElementById('endOverlay').classList.remove('open');
+  showBanner(`MISSION START IN ${CITY_MAP[currentCityId].name.toUpperCase()}! FUZZBOMB SPOTTED IN ${CITY_MAP[fuzzBombCityId].name.toUpperCase()}!`, 4.5);
+  pokey.trainWhistle();
+}
+
+function makeCitizen(fuzzed = false) {
+  const palette = ['#e88d67', '#67b8e8', '#e8d467', '#c87ae8', '#7be88a', '#f2a4c8'];
+  return {
+    x: 80 + Math.random() * 480,
+    y: FLOOR_Y + 32 + Math.random() * 170,
+    vx: (Math.random() - 0.5) * 60,
+    vy: (Math.random() - 0.5) * 45,
+    fuzzed,
+    crystals: 0,
+    color: palette[(Math.random() * palette.length) | 0],
+    walkPhase: Math.random() * 6,
+    changeTimer: 1 + Math.random() * 2.5
+  };
+}
+
+/* ============================================================================
+ * 5. TRAIN SCHEDULING, TICKET BOOTH & INFO BOOTH
+ * ============================================================================ */
+function getDestinations(cityId) {
+  const c = CITY_MAP[cityId];
+  const list = [];
+  c.local.forEach(id => {
+    const t = CITY_MAP[id];
+    list.push({ id, name: t.name, state: t.state, express: false, dir: t.mx >= c.mx ? 1 : -1 });
+  });
+  c.express.forEach(id => {
+    const t = CITY_MAP[id];
+    list.push({ id, name: t.name, state: t.state, express: true, dir: t.mx >= c.mx ? 1 : -1 });
+  });
+  return list;
+}
+
+function spawnNextTrain() {
+  const dests = getDestinations(currentCityId);
+  if (!dests.length) return;
+  let pick = null;
+  // Bias toward player's ticketed train so waiting is fun and snappy
+  if (player.ticket && Math.random() < 0.72) {
+    pick = dests.find(d => d.id === player.ticket.destId && d.express === player.ticket.express);
+  }
+  if (!pick) {
+    pick = dests[(Math.random() * dests.length) | 0];
+  }
+  train = {
+    destId: pick.id,
+    express: pick.express,
+    dir: pick.dir, // 1 = eastbound (L->R), -1 = westbound (R->L)
+    x: pick.dir === 1 ? -460 : 660,
+    state: 'ARRIVING',
+    timer: 7.5,
+    chugTimer: 0
+  };
+}
+
+function openTicketBooth() {
+  if (gameState !== 'PLAYING') return;
+  gameState = 'TICKET';
+  const c = CITY_MAP[currentCityId];
+  document.getElementById('ticketHeader').textContent = `${c.name.toUpperCase()}, ${c.state} — TICKET BOOTH`;
+  const input = document.getElementById('ticketInput');
+  input.value = '';
+  document.getElementById('ticketMsg').textContent = player.ticket
+    ? `CURRENT TICKET: ${CITY_MAP[player.ticket.destId].name.toUpperCase()} (${player.ticket.express ? 'EXPRESS' : 'LOCAL'})`
+    : 'ENTER DESTINATION CITY NAME';
+
+  const grid = document.getElementById('destGrid');
+  grid.innerHTML = '';
+  const dests = getDestinations(currentCityId);
+  dests.forEach(d => {
+    const btn = document.createElement('button');
+    btn.className = 'dest-btn' + (d.express ? ' express' : '');
+    const arrow = d.dir === 1 ? '→E' : '←W';
+    btn.innerHTML = `<span>${d.name}, ${d.state} <small style="color:#9bb4f0">${arrow}</small></span>
+      <span class="dest-tag ${d.express ? 'exp' : ''}">${d.express ? 'EXP' : 'LOC'}</span>`;
+    btn.onclick = () => {
+      if (!quickAssist) {
+        input.value = d.name;
+        input.focus();
+        pokey.keyClick();
+      } else {
+        issueTicket(d.id, d.express);
+      }
+    };
+    grid.appendChild(btn);
+  });
+
+  document.getElementById('ticketOverlay').classList.add('open');
+  setTimeout(() => input.focus(), 40);
+  pokey.keyClick();
+}
+
+function issueTicket(destId, express) {
+  player.ticket = { destId, express };
+  const dest = CITY_MAP[destId];
+  pokey.crystalPickup();
+  document.getElementById('ticketMsg').textContent = `TICKET ISSUED: ${dest.name.toUpperCase()} (${express ? 'EXPRESS' : 'LOCAL'})!`;
+  // If no train is currently boarding, hurry the next train
+  if (!train) trainSpawnTimer = Math.min(trainSpawnTimer, 1.0);
+  setTimeout(closeTicketBooth, 450);
+}
+
+function tryTypedTicket() {
+  const val = document.getElementById('ticketInput').value.trim().toLowerCase();
+  if (!val) return;
+  const dests = getDestinations(currentCityId);
+  // Prefer express if both exist and user typed exact name
+  const match = dests.find(d => d.name.toLowerCase() === val || d.id.toLowerCase() === val)
+             || dests.find(d => d.name.toLowerCase().startsWith(val) && val.length >= 3);
+  if (match) {
+    issueTicket(match.id, match.express);
+  } else {
+    pokey.errorBuzz();
+    document.getElementById('ticketMsg').textContent = `NO DIRECT RAIL SERVICE TO "${val.toUpperCase()}"!`;
+  }
+}
+
+function closeTicketBooth() {
+  document.getElementById('ticketOverlay').classList.remove('open');
+  if (gameState === 'TICKET') gameState = 'PLAYING';
+}
+
+function openInfoBooth() {
+  if (gameState !== 'PLAYING') return;
+  gameState = 'INFO';
+  const c = CITY_MAP[currentCityId];
+  const isCap = c.capital;
+  if (isCap) {
+    fuzzBombLastSeenId = fuzzBombCityId;
+  }
+  document.getElementById('infoTitle').textContent = isCap
+    ? `★ ${c.name.toUpperCase()} STATE CAPITAL — LIVE INTELLIGENCE`
+    : `PORTABLE RAIL MAP (VISIT A ★ CAPITAL FOR LIVE FUZZBOMB SCAN)`;
+
+  drawInfoMap(isCap);
+  document.getElementById('infoOverlay').classList.add('open');
+  pokey.keyClick();
+}
+
+function closeInfoBooth() {
+  document.getElementById('infoOverlay').classList.remove('open');
+  if (gameState === 'INFO') gameState = 'PLAYING';
+}
+
+function drawInfoMap(liveScan) {
+  const w = mapCanvas.width, h = mapCanvas.height;
+  mapCtx.fillStyle = '#071033';
+  mapCtx.fillRect(0, 0, w, h);
+
+  // Draw Time Zone Vertical Dividers
+  const tzX = [98, 222, 382];
+  const tzLabels = ['PACIFIC (PT)', 'MOUNTAIN (MT)', 'CENTRAL (CT)', 'EASTERN (ET)'];
+  const tzCenters = [49, 160, 302, 479];
+  mapCtx.strokeStyle = 'rgba(106, 146, 255, 0.28)';
+  mapCtx.setLineDash([4, 4]);
+  tzX.forEach(x => {
+    mapCtx.beginPath(); mapCtx.moveTo(x, 0); mapCtx.lineTo(x, h); mapCtx.stroke();
+  });
+  mapCtx.setLineDash([]);
+  mapCtx.fillStyle = '#5c82e8';
+  mapCtx.font = 'bold 10px monospace';
+  mapCtx.textAlign = 'center';
+  tzLabels.forEach((lbl, i) => mapCtx.fillText(lbl, tzCenters[i], 14));
+
+  // Draw Rail Lines (Local = blue, Express = gold)
+  CITIES.forEach(c => {
+    c.local.forEach(nid => {
+      const n = CITY_MAP[nid];
+      mapCtx.strokeStyle = '#2d4da8';
+      mapCtx.lineWidth = 1.5;
+      mapCtx.beginPath(); mapCtx.moveTo(c.mx, c.my); mapCtx.lineTo(n.mx, n.my); mapCtx.stroke();
+    });
+    c.express.forEach(nid => {
+      const n = CITY_MAP[nid];
+      mapCtx.strokeStyle = 'rgba(248, 168, 56, 0.5)';
+      mapCtx.lineWidth = 2;
+      mapCtx.beginPath(); mapCtx.moveTo(c.mx, c.my); mapCtx.lineTo(n.mx, n.my); mapCtx.stroke();
+    });
+  });
+
+  // Draw Cities
+  let fuzzedCount = 0;
+  CITIES.forEach(c => {
+    const st = cityState[c.id];
+    if (st.fuzzed) fuzzedCount++;
+    const isHere = (c.id === currentCityId);
+    const isBomb = liveScan ? (c.id === fuzzBombCityId) : (c.id === fuzzBombLastSeenId);
+
+    // City dot
+    mapCtx.fillStyle = st.fuzzed ? '#ff4d4d' : (c.hub ? '#7cff88' : '#78b7ff');
+    mapCtx.beginPath();
+    mapCtx.arc(c.mx, c.my, c.hub ? 5 : 3.5, 0, Math.PI * 2);
+    mapCtx.fill();
+
+    if (c.capital) {
+      mapCtx.fillStyle = '#f8d858';
+      mapCtx.font = 'bold 9px monospace';
+      mapCtx.fillText('★', c.mx, c.my - 6);
+    }
+
+    if (isHere) {
+      mapCtx.strokeStyle = '#ffffff';
+      mapCtx.lineWidth = 2;
+      mapCtx.strokeRect(c.mx - 8, c.my - 8, 16, 16);
+    }
+
+    if (isBomb) {
+      mapCtx.strokeStyle = '#ff3b30';
+      mapCtx.lineWidth = 2.5;
+      mapCtx.beginPath();
+      mapCtx.arc(c.mx, c.my, 11, 0, Math.PI * 2);
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#ff6b6b';
+      mapCtx.font = 'bold 9px monospace';
+      mapCtx.fillText(liveScan ? 'FUZZBOMB' : 'LAST SEEN', c.mx, c.my + 19);
+    }
+
+    // Label for hubs & current city
+    if (c.hub || isHere) {
+      mapCtx.fillStyle = isHere ? '#ffffff' : '#c9dcff';
+      mapCtx.font = 'bold 9px monospace';
+      mapCtx.fillText(c.id, c.mx, c.my + 12);
+    }
+  });
+
+  const bombName = CITY_MAP[liveScan ? fuzzBombCityId : fuzzBombLastSeenId].name.toUpperCase();
+  document.getElementById('infoStats').innerHTML = `
+    <span>YOU: <strong style="color:#fff">${CITY_MAP[currentCityId].name.toUpperCase()}</strong></span>
+    <span>FUZZED CITIES: <strong style="color:#ff6b6b">${fuzzedCount}/${CITIES.length}</strong></span>
+    <span>${liveScan ? 'FUZZBOMB AT' : 'LAST REPORT'}: <strong style="color:#f8d858">${bombName}</strong></span>
+  `;
+}
+
+/* ============================================================================
+ * 6. GAMEPLAY UPDATE LOOP (Crystals, Citizens, FuzzBodies, Trains, FuzzBomb AI)
+ * ============================================================================ */
+function dropCrystal() {
+  if (gameState !== 'PLAYING') return;
+  if (player.fuzzedTimer > 0) {
+    pokey.errorBuzz();
+    showBanner('YOU ARE FUZZED! WAIT FOR RECOVERY OR A CITIZEN CRYSTAL!', 2);
+    return;
+  }
+  if (player.crystals <= 0) {
+    pokey.errorBuzz();
+    return;
+  }
+  const room = cityState[currentCityId].rooms[currentRoom];
+  const col = Math.max(1, Math.min(GRID_COLS - 2, Math.floor(player.x / TILE)));
+  const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((player.y - FLOOR_Y) / TILE)));
+
+  // Check if crystal already at this tile
+  if (room.crystals.some(cr => cr.col === col && cr.row === row)) return;
+
+  player.crystals--;
+  room.crystals.push({
+    col, row,
+    growTimer: DIFF_CONFIG[difficulty].crystalGrowSec,
+    pickupDelay: 0.75 // Prevent instant re-pickup by player
+  });
+  pokey.crystalDrop();
+}
+
+function updateGame(dt) {
+  const cfg = DIFF_CONFIG[difficulty];
+
+  // Advance world clock (1 real sec = 3 in-game minutes)
+  worldTimeMinutes = (worldTimeMinutes + dt * 3) % 1440;
+
+  if (bannerTimer > 0) bannerTimer -= dt;
+
+  // Handle Travel Animation
+  if (gameState === 'TRAVELING' && travelAnim) {
+    travelAnim.progress += dt / travelAnim.duration;
+    if (Math.random() < dt * 7) pokey.trainChug(0.6);
+    if (travelAnim.progress >= 1) {
+      currentCityId = travelAnim.toId;
+      currentRoom = 0;
+      player.x = 320;
+      player.y = FLOOR_Y + 26;
+      player.ticket = null;
+      train = null;
+      trainSpawnTimer = 2.0;
+      travelAnim = null;
+      gameState = 'PLAYING';
+      const c = CITY_MAP[currentCityId];
+      showBanner(`ARRIVED IN ${c.name.toUpperCase()}, ${c.state} — ${getLocalTime(currentCityId).str}`, 3.5);
+      if (currentCityId === fuzzBombCityId) {
+        pokey.fuzzHit();
+        showBanner('ALERT! THE FUZZBOMB IS IN THIS STATION!', 4.5);
+      } else {
+        pokey.trainWhistle();
+      }
+    }
+    return;
+  }
+
+  if (gameState !== 'PLAYING') return;
+
+  // FuzzBomb Global AI Movement & Spread
+  fuzzMoveTimer -= dt;
+  if (fuzzMoveTimer <= 0) {
+    fuzzMoveTimer = cfg.fuzzMoveSec;
+    const curBombCity = CITY_MAP[fuzzBombCityId];
+    const nextOptions = [...curBombCity.local, ...curBombCity.express];
+    if (nextOptions.length) {
+      const nextId = nextOptions[(Math.random() * nextOptions.length) | 0];
+      fuzzBombCityId = nextId;
+      infectCity(nextId);
+      if (currentCityId === fuzzBombCityId) {
+        showBanner('WARNING! THE FUZZBOMB JUST ARRIVED AT THIS STATION!', 4);
+        pokey.fuzzHit();
+      }
+    }
+  }
+
+  fuzzSpreadTimer -= dt;
+  if (fuzzSpreadTimer <= 0) {
+    fuzzSpreadTimer = cfg.spreadSec;
+    const fuzzedIds = CITIES.filter(c => cityState[c.id].fuzzed).map(c => c.id);
+    if (fuzzedIds.length > 0 && fuzzedIds.length < CITIES.length) {
+      const src = CITY_MAP[fuzzedIds[(Math.random() * fuzzedIds.length) | 0]];
+      const candidates = src.local.filter(id => !cityState[id].fuzzed);
+      if (candidates.length) {
+        infectCity(candidates[(Math.random() * candidates.length) | 0]);
+      }
+    }
+    // Check if all 36 cities are fuzzed
+    if (CITIES.every(c => cityState[c.id].fuzzed)) {
+      triggerEnd(false);
+      return;
+    }
+  }
+
+  // Player Movement
+  if (player.invulnTimer > 0) player.invulnTimer -= dt;
+  if (player.fuzzedTimer > 0) {
+    player.fuzzedTimer -= dt;
+    if (player.fuzzedTimer <= 0) {
+      showBanner('STATIC CLEARED! YOU ARE BACK TO NORMAL.', 2.5);
+      pokey.cureFuzz();
+    }
+  }
+
+  let dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  let dy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+  if (player.fuzzedTimer > 0 && (dx !== 0 || dy !== 0)) {
+    // Erratic slowed movement while fuzzed
+    dx *= 0.55;
+    dy *= 0.55;
+  }
+  const speed = 155;
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.hypot(dx, dy);
+    player.x += (dx / len) * speed * dt;
+    player.y += (dy / len) * speed * dt;
+    if (dx !== 0) player.dir = dx > 0 ? 1 : -1;
+    player.walkPhase += dt * 12;
+  }
+
+  // Room Doorway Transitions (Left = West Waiting Room, Right = East Waiting Room for Hubs)
+  const curCity = CITY_MAP[currentCityId];
+  const inDoorY = (player.y > FLOOR_Y + 86 && player.y < FLOOR_Y + 150);
+  if (inDoorY && player.x < 14) {
+    if (currentRoom === 0) {
+      currentRoom = -1; player.x = 602;
+      showBanner('WEST WAITING ROOM — SAFE FOR CRYSTAL FARMING', 2.2);
+    } else if (currentRoom === 1) {
+      currentRoom = 0; player.x = 602;
+    }
+  } else if (inDoorY && player.x > 626) {
+    if (currentRoom === -1) {
+      currentRoom = 0; player.x = 38;
+    } else if (currentRoom === 0 && curCity.hub) {
+      currentRoom = 1; player.x = 38;
+      showBanner('EAST WAITING ROOM — SAFE FOR CRYSTAL FARMING', 2.2);
+    }
+  }
+
+  // Clamp player inside station floor
+  player.x = Math.max(16, Math.min(624, player.x));
+  player.y = Math.max(FLOOR_Y + 8, Math.min(FLOOR_Y + GRID_ROWS * TILE - 16, player.y));
+
+  // Booth Interactions in Main Concourse (Room 0)
+  if (currentRoom === 0) {
+    // Ticket Booth at bottom-left (x: 24..108, y: 386..428)
+    if (player.x > 24 && player.x < 108 && player.y > 384) {
+      player.y = 376;
+      openTicketBooth();
+      return;
+    }
+    // Info Booth at bottom-right in State Capitals (x: 532..616, y: 386..428)
+    if (curCity.capital && player.x > 532 && player.x < 616 && player.y > 384) {
+      player.y = 376;
+      openInfoBooth();
+      return;
+    }
+  }
+
+  // Update Train on Platform (Room 0)
+  if (!train) {
+    trainSpawnTimer -= dt;
+    if (trainSpawnTimer <= 0) spawnNextTrain();
+  } else {
+    train.chugTimer -= dt;
+    if (train.state === 'ARRIVING') {
+      const targetX = 110;
+      const move = train.dir * 260 * dt;
+      train.x += move;
+      if (train.chugTimer <= 0 && currentRoom === 0) {
+        pokey.trainChug(0.45);
+        train.chugTimer = 0.22;
+      }
+      if ((train.dir === 1 && train.x >= targetX) || (train.dir === -1 && train.x <= targetX)) {
+        train.x = targetX;
+        train.state = 'BOARDING';
+        if (currentRoom === 0) pokey.trainWhistle();
+      }
+    } else if (train.state === 'BOARDING') {
+      train.timer -= dt;
+      // Check if player walks into boarding door (x: 290..350, y <= FLOOR_Y + 14)
+      if (currentRoom === 0 && player.y <= FLOOR_Y + 14 && player.x > 286 && player.x < 354) {
+        const hasValidTicket = player.ticket && player.ticket.destId === train.destId && player.ticket.express === train.express;
+        const canHitchhike = !train.express && train.timer < 2.2;
+        if (hasValidTicket || canHitchhike) {
+          startTrainTravel(train.destId, train.express);
+          return;
+        } else {
+          player.y = FLOOR_Y + 22;
+          pokey.errorBuzz();
+          showBanner(`NEED TICKET FOR ${CITY_MAP[train.destId].name.toUpperCase()} (OR HITCHHIKE LOCAL AT <2s)!`, 2.8);
+        }
+      }
+      if (train.timer <= 0) {
+        train.state = 'DEPARTING';
+        if (currentRoom === 0) pokey.trainWhistle();
+      }
+    } else if (train.state === 'DEPARTING') {
+      train.x += train.dir * 290 * dt;
+      if (train.chugTimer <= 0 && currentRoom === 0) {
+        pokey.trainChug(0.5);
+        train.chugTimer = 0.18;
+      }
+      if (train.x > 720 || train.x < -520) {
+        train = null;
+        trainSpawnTimer = 2.2;
+      }
+    }
+  }
+
+  // Update Crystals in Current Room (Growth & Pickup)
+  const room = cityState[currentCityId].rooms[currentRoom];
+  for (let i = room.crystals.length - 1; i >= 0; i--) {
+    const cr = room.crystals[i];
+    if (cr.pickupDelay > 0) cr.pickupDelay -= dt;
+
+    // Crystal multiplication
+    cr.growTimer -= dt;
+    if (cr.growTimer <= 0) {
+      cr.growTimer = cfg.crystalGrowSec * (0.85 + Math.random() * 0.3);
+      if (room.crystals.length < 48) {
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        const d = dirs[(Math.random() * 4) | 0];
+        const nc = cr.col + d[0], nr = cr.row + d[1];
+        if (nc >= 1 && nc <= GRID_COLS - 2 && nr >= 0 && nr <= GRID_ROWS - 1) {
+          if (!room.crystals.some(o => o.col === nc && o.row === nr)) {
+            room.crystals.push({ col: nc, row: nr, growTimer: cfg.crystalGrowSec, pickupDelay: 0.2 });
+            pokey.crystalGrow();
+          }
+        }
+      }
+    }
+
+    // Player picks up crystal
+    const cx = cr.col * TILE + TILE / 2;
+    const cy = FLOOR_Y + cr.row * TILE + TILE / 2;
+    if (cr.pickupDelay <= 0 && Math.hypot(player.x - cx, player.y - cy) < 20) {
+      if (player.crystals < 100) {
+        player.crystals++;
+        room.crystals.splice(i, 1);
+        pokey.crystalPickup();
+        if (player.fuzzedTimer > 0) {
+          player.fuzzedTimer = 0;
+          showBanner('CRYSTAL CURED YOUR FUZZ!', 2.2);
+        }
+        if (player.crystals === 100) {
+          showBanner('100 CRYSTALS REACHED! FIND AND TOUCH THE FUZZBOMB!', 4.5);
+          pokey.cureFuzz();
+        }
+      }
+    }
+  }
+
+  // Update Citizens & FuzzBodies in Current Room
+  for (let i = room.citizens.length - 1; i >= 0; i--) {
+    const cit = room.citizens[i];
+    cit.walkPhase += dt * 7;
+    cit.changeTimer -= dt;
+
+    // Citizen AI: attracted to crystals if normal; chases player slightly if fuzzed
+    if (!cit.fuzzed && room.crystals.length > 0 && Math.random() < 0.08) {
+      const target = room.crystals[0];
+      const tx = target.col * TILE + TILE / 2;
+      const ty = FLOOR_Y + target.row * TILE + TILE / 2;
+      const ang = Math.atan2(ty - cit.y, tx - cit.x);
+      cit.vx = Math.cos(ang) * 52;
+      cit.vy = Math.sin(ang) * 52;
+    } else if (cit.fuzzed && Math.hypot(player.x - cit.x, player.y - cit.y) < 170) {
+      const ang = Math.atan2(player.y - cit.y, player.x - cit.x);
+      cit.vx = Math.cos(ang) * 62;
+      cit.vy = Math.sin(ang) * 62;
+    } else if (cit.changeTimer <= 0) {
+      cit.changeTimer = 1.2 + Math.random() * 2.5;
+      cit.vx = (Math.random() - 0.5) * 70;
+      cit.vy = (Math.random() - 0.5) * 55;
+    }
+
+    cit.x += cit.vx * dt;
+    cit.y += cit.vy * dt;
+
+    // Shove citizen onto boarding train!
+    if (currentRoom === 0 && train && train.state === 'BOARDING' && cit.y < FLOOR_Y + 14 && cit.x > 286 && cit.x < 354) {
+      room.citizens.splice(i, 1);
+      showBanner('CITIZEN SHOVED ONTO TRAIN!', 1.8);
+      pokey.keyClick();
+      continue;
+    }
+
+    // Bounce off room walls
+    if (cit.x < 24 || cit.x > 616) { cit.vx *= -1; cit.x = Math.max(24, Math.min(616, cit.x)); }
+    if (cit.y < FLOOR_Y + 16 || cit.y > FLOOR_Y + GRID_ROWS * TILE - 20) {
+      cit.vy *= -1;
+      cit.y = Math.max(FLOOR_Y + 16, Math.min(FLOOR_Y + GRID_ROWS * TILE - 20, cit.y));
+    }
+
+    // Citizen touches crystal: normal citizen steals it; FuzzBody gets CURED!
+    for (let j = room.crystals.length - 1; j >= 0; j--) {
+      const cr = room.crystals[j];
+      const cx = cr.col * TILE + TILE / 2;
+      const cy = FLOOR_Y + cr.row * TILE + TILE / 2;
+      if (Math.hypot(cit.x - cx, cit.y - cy) < 18) {
+        room.crystals.splice(j, 1);
+        if (cit.fuzzed) {
+          cit.fuzzed = false;
+          pokey.cureFuzz();
+          checkCityLiberation();
+        } else {
+          cit.crystals++;
+        }
+        break;
+      }
+    }
+
+    // Friendly citizen with crystal can drop one if player is fuzzed
+    if (!cit.fuzzed && cit.crystals > 0 && player.fuzzedTimer > 0 && Math.hypot(player.x - cit.x, player.y - cit.y) < 75) {
+      cit.crystals--;
+      const col = Math.max(1, Math.min(GRID_COLS - 2, Math.floor(cit.x / TILE)));
+      const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((cit.y - FLOOR_Y) / TILE)));
+      room.crystals.push({ col, row, growTimer: cfg.crystalGrowSec, pickupDelay: 0.1 });
+      pokey.crystalDrop();
+    }
+
+    // Player collision with Citizen / FuzzBody
+    const dist = Math.hypot(player.x - cit.x, player.y - cit.y);
+    if (dist < 22) {
+      if (cit.fuzzed) {
+        if (player.invulnTimer <= 0) {
+          pokey.fuzzHit();
+          player.invulnTimer = 1.4;
+          if (player.crystals > 0) {
+            const lost = Math.min(player.crystals, cfg.fuzzDamage);
+            player.crystals -= lost;
+            showBanner(`FUZZBODY HIT! LOST ${lost} CRYSTALS!`, 2.2);
+          } else {
+            player.fuzzedTimer = 5.5;
+            showBanner('YOU ARE FUZZED! TOUCH A CRYSTAL TO CURE!', 3.0);
+          }
+          // Knockback
+          const ang = Math.atan2(player.y - cit.y, player.x - cit.x);
+          player.x += Math.cos(ang) * 28;
+          player.y += Math.sin(ang) * 28;
+        }
+      } else {
+        // Push normal citizen smoothly out of the way!
+        const ang = Math.atan2(cit.y - player.y, cit.x - player.x);
+        cit.x += Math.cos(ang) * 6;
+        cit.y += Math.sin(ang) * 6;
+        cit.vx = Math.cos(ang) * 85;
+        cit.vy = Math.sin(ang) * 85;
+      }
+    }
+  }
+
+  // Update FuzzBomb Boss if in Main Concourse of FuzzBomb's city
+  if (currentCityId === fuzzBombCityId && currentRoom === 0) {
+    fuzzBombEntity.anim += dt * 8;
+    fuzzBombEntity.x += fuzzBombEntity.vx * dt;
+    fuzzBombEntity.y += fuzzBombEntity.vy * dt;
+    if (fuzzBombEntity.x < 50 || fuzzBombEntity.x > 590) fuzzBombEntity.vx *= -1;
+    if (fuzzBombEntity.y < FLOOR_Y + 34 || fuzzBombEntity.y > FLOOR_Y + 210) fuzzBombEntity.vy *= -1;
+
+    if (Math.hypot(player.x - fuzzBombEntity.x, player.y - fuzzBombEntity.y) < 34) {
+      if (player.crystals >= 100) {
+        triggerEnd(true);
+      } else if (player.invulnTimer <= 0) {
+        pokey.fuzzHit();
+        player.invulnTimer = 1.6;
+        player.crystals = Math.max(0, player.crystals - cfg.fuzzDamage * 2);
+        showBanner('NEED 100 CRYSTALS TO DESTROY THE FUZZBOMB!', 3.2);
+      }
+    }
+  }
+}
+
+function infectCity(cityId) {
+  const st = cityState[cityId];
+  st.fuzzed = true;
+  const mainCits = st.rooms[0].citizens;
+  let fuzzCount = mainCits.filter(c => c.fuzzed).length;
+  const target = DIFF_CONFIG[difficulty].fuzzBodiesPerCity;
+  for (let i = 0; i < mainCits.length && fuzzCount < target; i++) {
+    if (!mainCits[i].fuzzed) {
+      mainCits[i].fuzzed = true;
+      fuzzCount++;
+    }
+  }
+}
+
+function checkCityLiberation() {
+  if (currentCityId === fuzzBombCityId) return;
+  const st = cityState[currentCityId];
+  const anyFuzzed = Object.values(st.rooms).some(r => r.citizens.some(c => c.fuzzed));
+  if (!anyFuzzed && st.fuzzed) {
+    st.fuzzed = false;
+    showBanner(`${CITY_MAP[currentCityId].name.toUpperCase()} LIBERATED FROM FUZZ!`, 3.5);
+    pokey.victoryFanfare();
+  }
+}
+
+function startTrainTravel(toId, express) {
+  gameState = 'TRAVELING';
+  travelAnim = {
+    fromId: currentCityId,
+    toId,
+    express,
+    progress: 0,
+    duration: express ? 2.0 : 2.8
+  };
+  // Advance world clock for rail journey
+  worldTimeMinutes = (worldTimeMinutes + (express ? 75 : 135)) % 1440;
+  pokey.trainWhistle();
+}
+
+function triggerEnd(won) {
+  gameState = won ? 'VICTORY' : 'GAMEOVER';
+  const title = document.getElementById('endTitle');
+  const body = document.getElementById('endBody');
+  if (won) {
+    pokey.victoryFanfare();
+    title.textContent = '★ FUZZBOMB DESTROYED! ★';
+    title.style.color = '#7cff88';
+    const safeCount = CITIES.filter(c => !cityState[c.id].fuzzed).length;
+    body.innerHTML = `Outstanding work, Agent USA! You shattered the FuzzBomb in <strong>${CITY_MAP[currentCityId].name}</strong> with 100 pure crystals.<br>America's television waves are safe again! (${safeCount}/${CITIES.length} cities remained fuzz-free.)`;
+  } else {
+    pokey.fuzzHit();
+    title.textContent = 'AMERICA HAS BEEN FUZZED!';
+    title.style.color = '#ff6b6b';
+    body.innerHTML = `All 36 US cities have fallen to TV static. Reboot the Atari 800 XL and try again, Agent!`;
+  }
+  document.getElementById('endOverlay').classList.add('open');
+}
+
+/* ============================================================================
+ * 7. ATARI 800 XL GTIA/ANTIC RENDERING ENGINE
+ * ============================================================================ */
+function getSkyColors(h24) {
+  if (h24 >= 5 && h24 < 8)  return { sky: '#c45e38', horizon: '#f2a65a', bldg: '#261b2e', lit: true };  // Dawn
+  if (h24 >= 8 && h24 < 16) return { sky: '#2458b8', horizon: '#73b2f0', bldg: '#24324a', lit: false }; // Day
+  if (h24 >= 16 && h24 < 19) return { sky: '#6e3468', horizon: '#e87846', bldg: '#1f1629', lit: true }; // Sunset
+  return { sky: '#090e26', horizon: '#182452', bldg: '#101528', lit: true };                            // Night
+}
+
+function drawSkyline() {
+  const c = CITY_MAP[currentCityId];
+  const t = getLocalTime(currentCityId);
+  const pal = getSkyColors(t.h24);
+
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, 94);
+  grad.addColorStop(0, pal.sky);
+  grad.addColorStop(1, pal.horizon);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 640, 94);
+
+  // Stars or Sun
+  if (pal.lit && (t.h24 >= 20 || t.h24 < 5)) {
+    ctx.fillStyle = '#fff8c4';
+    for (let i = 0; i < 24; i++) {
+      ctx.fillRect((i * 73 + 17) % 630, (i * 29 + 7) % 55, 2, 2);
+    }
+  } else if (t.h24 >= 7 && t.h24 <= 18) {
+    const sunX = 60 + ((t.h24 - 7) / 11) * 520;
+    const sunY = 58 - Math.sin(((t.h24 - 7) / 11) * Math.PI) * 38;
+    ctx.fillStyle = '#ffe570';
+    ctx.beginPath(); ctx.arc(sunX, sunY, 12, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // City Landmark Silhouettes
+  ctx.fillStyle = pal.bldg;
+  // Base skyline blocks
+  for (let x = 0; x < 640; x += 32) {
+    const h = 24 + ((x * 13 + c.name.length * 19) % 36);
+    ctx.fillRect(x, 94 - h, 28, h);
+    if (pal.lit) {
+      ctx.fillStyle = '#f8d858';
+      for (let wy = 94 - h + 6; wy < 88; wy += 8) {
+        if ((x + wy) % 3 !== 0) ctx.fillRect(x + 5, wy, 4, 4);
+        if ((x + wy) % 2 === 0) ctx.fillRect(x + 15, wy, 4, 4);
+      }
+      ctx.fillStyle = pal.bldg;
+    }
+  }
+
+  // Famous Landmarks
+  ctx.fillStyle = pal.bldg;
+  if (c.skyline === 'nyc') {
+    // Empire State + Twin Towers
+    ctx.fillRect(280, 18, 22, 76); ctx.fillRect(289, 6, 4, 14);
+    ctx.fillRect(360, 22, 18, 72); ctx.fillRect(386, 22, 18, 72);
+  } else if (c.skyline === 'seattle') {
+    // Space Needle
+    ctx.fillRect(314, 34, 8, 60);
+    ctx.fillRect(294, 28, 48, 8);
+    ctx.fillRect(317, 12, 2, 18);
+  } else if (c.skyline === 'sf') {
+    // Golden Gate Bridge
+    ctx.fillStyle = '#b53a24';
+    ctx.fillRect(180, 24, 10, 70);
+    ctx.fillRect(420, 24, 10, 70);
+    ctx.fillRect(100, 68, 440, 6);
+  } else if (c.skyline === 'chicago') {
+    // Sears Tower
+    ctx.fillRect(300, 14, 28, 80);
+    ctx.fillRect(306, 4, 3, 12);
+    ctx.fillRect(318, 4, 3, 12);
+  } else if (c.skyline === 'dc') {
+    // Washington Monument & Capitol Dome
+    ctx.fillRect(240, 14, 10, 80);
+    ctx.beginPath(); ctx.arc(380, 56, 22, Math.PI, 0); ctx.fill();
+    ctx.fillRect(344, 56, 72, 38);
+  }
+
+  // Fuzz static overlay in sky if city is fuzzed
+  if (cityState[currentCityId].fuzzed) {
+    for (let i = 0; i < 45; i++) {
+      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.45)' : 'rgba(20,20,20,0.45)';
+      ctx.fillRect(Math.random() * 640, Math.random() * 92, 6, 2);
+    }
+  }
+}
+
+function drawTracksAndTrain() {
+  // Track bed
+  ctx.fillStyle = '#2d2624';
+  ctx.fillRect(0, 94, 640, 78);
+
+  // Ties & Rails
+  ctx.fillStyle = '#4f3b2e';
+  for (let x = 0; x < 640; x += 18) ctx.fillRect(x, 108, 6, 44);
+  ctx.fillStyle = '#a8b0be';
+  ctx.fillRect(0, 114, 640, 3);
+  ctx.fillRect(0, 144, 640, 3);
+
+  // Departure Signboard
+  ctx.fillStyle = '#111524';
+  ctx.fillRect(180, 96, 280, 16);
+  ctx.strokeStyle = '#6a92ff';
+  ctx.strokeRect(180, 96, 280, 16);
+  ctx.fillStyle = '#f8d858';
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  if (train) {
+    const dName = CITY_MAP[train.destId].name.toUpperCase();
+    const tag = train.express ? 'EXPRESS' : 'LOCAL';
+    const status = train.state === 'BOARDING' ? `BOARDING ${Math.ceil(train.timer)}s` : train.state;
+    ctx.fillText(`${tag} → ${dName} [${status}]`, 320, 108);
+  } else {
+    ctx.fillText('NEXT TRAIN APPROACHING...', 320, 108);
+  }
+
+  // Draw Train
+  if (train) {
+    const tx = Math.floor(train.x);
+    // 3 connected Atari railcars
+    for (let c = 0; c < 3; c++) {
+      const cx = tx + c * 142;
+      ctx.fillStyle = train.express ? '#c9521e' : '#2b549c';
+      ctx.fillRect(cx, 114, 136, 46);
+      ctx.fillStyle = '#e8e0cc';
+      ctx.fillRect(cx, 132, 136, 6); // Stripe
+      // Windows
+      ctx.fillStyle = '#f8e58c';
+      for (let w = 0; w < 4; w++) {
+        ctx.fillRect(cx + 12 + w * 28, 120, 18, 10);
+      }
+    }
+    // Boarding Door on middle car
+    if (train.state === 'BOARDING') {
+      ctx.fillStyle = '#7cff88';
+      ctx.fillRect(296, 142, 48, 28);
+      ctx.fillStyle = '#091138';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('BOARD', 320, 160);
+    }
+  }
+}
+
+function drawStationFloor() {
+  const c = CITY_MAP[currentCityId];
+  // Main floor background
+  ctx.fillStyle = currentRoom === 0 ? '#5e564c' : '#4a4a5e';
+  ctx.fillRect(0, FLOOR_Y, 640, GRID_ROWS * TILE);
+
+  // Subtle tile grid
+  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= GRID_COLS; x++) {
+    ctx.beginPath(); ctx.moveTo(x * TILE, FLOOR_Y); ctx.lineTo(x * TILE, FLOOR_Y + GRID_ROWS * TILE); ctx.stroke();
+  }
+  for (let y = 0; y <= GRID_ROWS; y++) {
+    ctx.beginPath(); ctx.moveTo(0, FLOOR_Y + y * TILE); ctx.lineTo(640, FLOOR_Y + y * TILE); ctx.stroke();
+  }
+
+  // Platform safety yellow strip in Room 0
+  if (currentRoom === 0) {
+    ctx.fillStyle = '#e8c454';
+    ctx.fillRect(0, FLOOR_Y, 640, 5);
+  } else {
+    // Waiting room header banner
+    ctx.fillStyle = '#1d2238';
+    ctx.fillRect(0, 0, 640, FLOOR_Y);
+    ctx.fillStyle = '#f8d858';
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(currentRoom === -1 ? 'WEST WAITING ROOM' : 'EAST WAITING ROOM', 320, 90);
+    ctx.fillStyle = '#9bb4f0';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText('DROP CRYSTALS HERE TO CULTIVATE YOUR CROP SAFELY!', 320, 118);
+  }
+
+  // Side Doorways
+  ctx.fillStyle = '#181412';
+  if (currentRoom === 0 || currentRoom === 1) {
+    ctx.fillRect(0, FLOOR_Y + 86, 12, 64);
+    ctx.fillStyle = '#7cff88';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('◀', 2, FLOOR_Y + 122);
+  }
+  if (currentRoom === -1 || (currentRoom === 0 && c.hub)) {
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(628, FLOOR_Y + 86, 12, 64);
+    ctx.fillStyle = '#7cff88';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('▶', 638, FLOOR_Y + 122);
+  }
+
+  // Booths in Room 0
+  if (currentRoom === 0) {
+    // Ticket Booth (Bottom-Left)
+    ctx.fillStyle = '#1c3a94';
+    ctx.fillRect(24, 386, 86, 40);
+    ctx.strokeStyle = '#f8d858';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 386, 86, 40);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('TICKETS', 67, 410);
+
+    // Info Booth (Bottom-Right in State Capitals)
+    if (c.capital) {
+      ctx.fillStyle = '#257a2e';
+      ctx.fillRect(530, 386, 86, 40);
+      ctx.strokeStyle = '#f8d858';
+      ctx.strokeRect(530, 386, 86, 40);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('★ INFO', 573, 410);
+    }
+  }
+}
+
+function drawEntities() {
+  const room = cityState[currentCityId].rooms[currentRoom];
+
+  // Draw Crystals
+  room.crystals.forEach(cr => {
+    const cx = cr.col * TILE + TILE / 2;
+    const cy = FLOOR_Y + cr.row * TILE + TILE / 2;
+    ctx.fillStyle = '#5effa8';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx + 8, cy);
+    ctx.lineTo(cx, cy + 10);
+    ctx.lineTo(cx - 8, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 2, cy - 4, 3, 3);
+  });
+
+  // Draw Citizens & FuzzBodies
+  room.citizens.forEach(cit => {
+    const x = Math.floor(cit.x), y = Math.floor(cit.y);
+    if (cit.fuzzed) {
+      // Walking TV static ball (FuzzBody)
+      for (let py = -12; py <= 10; py += 3) {
+        for (let px = -10; px <= 10; px += 3) {
+          if (px * px + py * py <= 130) {
+            ctx.fillStyle = Math.random() > 0.5 ? '#ffffff' : (Math.random() > 0.5 ? '#111111' : '#ff4d4d');
+            ctx.fillRect(x + px, y + py, 3, 3);
+          }
+        }
+      }
+    } else {
+      // Normal Citizen sprite
+      const bob = Math.sin(cit.walkPhase) * 2;
+      ctx.fillStyle = '#f2cfa0'; // Head
+      ctx.fillRect(x - 5, y - 14 + bob, 10, 9);
+      ctx.fillStyle = cit.color; // Shirt
+      ctx.fillRect(x - 7, y - 5 + bob, 14, 12);
+      ctx.fillStyle = '#222233'; // Legs
+      ctx.fillRect(x - 6, y + 7, 4, 7);
+      ctx.fillRect(x + 2, y + 7, 4, 7);
+    }
+  });
+
+  // Draw FuzzBomb Boss in Main Concourse
+  if (currentCityId === fuzzBombCityId && currentRoom === 0) {
+    const bx = Math.floor(fuzzBombEntity.x);
+    const by = Math.floor(fuzzBombEntity.y + Math.sin(fuzzBombEntity.anim) * 4);
+    // Bunny-ear antennas
+    ctx.strokeStyle = '#d9d0be';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx - 6, by - 22); ctx.lineTo(bx - 22, by - 40);
+    ctx.moveTo(bx + 6, by - 22); ctx.lineTo(bx + 22, by - 40);
+    ctx.stroke();
+    // Giant TV Cabinet
+    ctx.fillStyle = '#5c2c18';
+    ctx.fillRect(bx - 26, by - 22, 52, 40);
+    ctx.strokeStyle = '#ff4d4d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx - 26, by - 22, 52, 40);
+    // Static TV Screen
+    for (let sy = -16; sy < 12; sy += 4) {
+      for (let sx = -20; sx < 14; sx += 4) {
+        ctx.fillStyle = Math.random() > 0.45 ? '#ffffff' : '#181818';
+        ctx.fillRect(bx + sx, by + sy, 4, 4);
+      }
+    }
+    // Angry eyes
+    ctx.fillStyle = '#ff2a2a';
+    ctx.fillRect(bx - 12, by - 8, 6, 5);
+    ctx.fillRect(bx + 2, by - 8, 6, 5);
+    // Legs
+    ctx.fillStyle = '#111';
+    ctx.fillRect(bx - 14, by + 18, 6, 10);
+    ctx.fillRect(bx + 8, by + 18, 6, 10);
+  }
+
+  // Draw Agent USA (Iconic Fedora + Trenchcoat)
+  if (player.invulnTimer <= 0 || Math.floor(player.invulnTimer * 14) % 2 === 0) {
+    const px = Math.floor(player.x), py = Math.floor(player.y);
+    if (player.fuzzedTimer > 0) {
+      for (let sy = -14; sy <= 12; sy += 3) {
+        for (let sx = -10; sx <= 10; sx += 3) {
+          ctx.fillStyle = Math.random() > 0.5 ? '#ffffff' : '#222222';
+          ctx.fillRect(px + sx, py + sy, 3, 3);
+        }
+      }
+    } else {
+      const step = Math.sin(player.walkPhase) * 2.5;
+      // Trenchcoat
+      ctx.fillStyle = '#1e2738';
+      ctx.fillRect(px - 8, py - 4, 16, 16);
+      // Fedora Hat
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(px - 11, py - 12, 22, 4);
+      ctx.fillRect(px - 7, py - 18, 14, 7);
+      ctx.fillStyle = '#f8d858'; // Hat band
+      ctx.fillRect(px - 7, py - 13, 14, 2);
+      // Face
+      ctx.fillStyle = '#f2cfa0';
+      ctx.fillRect(px - 5, py - 8, 10, 5);
+      // Legs
+      ctx.fillStyle = '#0c0c14';
+      ctx.fillRect(px - 6, py + 12, 4, 6 + step * 0.5);
+      ctx.fillRect(px + 2, py + 12, 4, 6 - step * 0.5);
+    }
+  }
+}
+
+function drawHUD() {
+  const c = CITY_MAP[currentCityId];
+  const t = getLocalTime(currentCityId);
+
+  ctx.fillStyle = '#0e1742';
+  ctx.fillRect(0, 428, 640, 52);
+  ctx.fillStyle = '#6a92ff';
+  ctx.fillRect(0, 428, 640, 2);
+
+  ctx.font = 'bold 13px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8d858';
+  ctx.fillText(`${c.capital ? '★ ' : ''}${c.name.toUpperCase()}, ${c.state}`, 12, 448);
+
+  ctx.fillStyle = '#b8ceff';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText(t.str, 12, 468);
+
+  // Crystal Meter
+  ctx.fillStyle = '#7cff88';
+  ctx.fillText(`CRYSTALS: ${player.crystals}/100`, 220, 448);
+  ctx.fillStyle = '#070c24';
+  ctx.fillRect(220, 456, 150, 12);
+  ctx.fillStyle = player.crystals >= 100 ? '#f8d858' : '#42d86e';
+  ctx.fillRect(220, 456, Math.min(150, (player.crystals / 100) * 150), 12);
+  ctx.strokeStyle = '#6a92ff';
+  ctx.strokeRect(220, 456, 150, 12);
+
+  // Ticket & Fuzz Status
+  ctx.textAlign = 'right';
+  ctx.fillStyle = player.ticket ? '#ffd966' : '#8da2d6';
+  const tStr = player.ticket ? `TICKET: ${CITY_MAP[player.ticket.destId].name.toUpperCase()}` : 'TICKET: NONE';
+  ctx.fillText(tStr, 628, 448);
+
+  const fuzzedCount = CITIES.filter(x => cityState[x.id].fuzzed).length;
+  ctx.fillStyle = fuzzedCount > 18 ? '#ff6b6b' : '#b8ceff';
+  ctx.fillText(`FUZZED CITIES: ${fuzzedCount}/36`, 628, 468);
+
+  // Floating Banner Message
+  if (bannerTimer > 0 && bannerMsg) {
+    ctx.fillStyle = 'rgba(8, 14, 42, 0.9)';
+    ctx.fillRect(40, 178, 560, 26);
+    ctx.strokeStyle = '#f8d858';
+    ctx.strokeRect(40, 178, 560, 26);
+    ctx.fillStyle = '#f8d858';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(bannerMsg, 320, 195);
+  }
+}
+
+function drawTravelScreen() {
+  const from = CITY_MAP[travelAnim.fromId];
+  const to = CITY_MAP[travelAnim.toId];
+
+  ctx.fillStyle = '#071033';
+  ctx.fillRect(0, 0, 640, 480);
+
+  ctx.fillStyle = '#f8d858';
+  ctx.font = 'bold 18px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    `${travelAnim.express ? 'EXPRESS' : 'LOCAL'} TRAIN: ${from.name.toUpperCase()} → ${to.name.toUpperCase()}`,
+    320, 46
+  );
+
+  // Draw mini US rail network
+  ctx.save();
+  ctx.translate(32, 80);
+  CITIES.forEach(c => {
+    c.local.forEach(nid => {
+      const n = CITY_MAP[nid];
+      ctx.strokeStyle = '#254294';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(c.mx, c.my); ctx.lineTo(n.mx, n.my); ctx.stroke();
+    });
+  });
+
+  // Highlight active route
+  ctx.strokeStyle = travelAnim.express ? '#f8a838' : '#7cff88';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(from.mx, from.my); ctx.lineTo(to.mx, to.my); ctx.stroke();
+
+  // Cities
+  CITIES.forEach(c => {
+    ctx.fillStyle = cityState[c.id].fuzzed ? '#ff4d4d' : '#78b7ff';
+    ctx.beginPath(); ctx.arc(c.mx, c.my, 3, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Moving Train Marker
+  const tx = from.mx + (to.mx - from.mx) * travelAnim.progress;
+  const ty = from.my + (to.my - from.my) * travelAnim.progress;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(tx - 6, ty - 6, 12, 12);
+  ctx.restore();
+
+  ctx.fillStyle = '#b8ceff';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText(`DESTINATION LOCAL TIME: ${getLocalTime(to.id).str}`, 320, 430);
+}
+
+function render() {
+  if (gameState === 'TRAVELING' && travelAnim) {
+    drawTravelScreen();
+    return;
+  }
+  if (currentRoom === 0) {
+    drawSkyline();
+    drawTracksAndTrain();
+  }
+  drawStationFloor();
+  drawEntities();
+  drawHUD();
+
+  if (gameState === 'PAUSED') {
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(0, 0, 640, 480);
+    ctx.fillStyle = '#f8d858';
+    ctx.font = 'bold 28px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', 320, 240);
+  }
+}
+
+/* ============================================================================
+ * 8. INPUT HANDLERS, UI BINDINGS & MAIN LOOP
+ * ============================================================================ */
+window.addEventListener('keydown', e => {
+  if (gameState === 'TICKET') {
+    if (e.key === 'Escape') closeTicketBooth();
+    else if (e.key === 'Enter') tryTypedTicket();
+    else pokey.keyClick();
+    return;
+  }
+  if (gameState === 'INFO') {
+    if (e.key === 'Escape' || e.key.toLowerCase() === 'm') closeInfoBooth();
+    return;
+  }
+  if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') { keys.up = true; e.preventDefault(); }
+  if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') { keys.down = true; e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') { keys.left = true; e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') { keys.right = true; e.preventDefault(); }
+
+  if ((e.key === ' ' || e.key === 'Enter') && gameState === 'PLAYING') {
+    e.preventDefault();
+    dropCrystal();
+  }
+  if (e.key.toLowerCase() === 't' && gameState === 'PLAYING') openTicketBooth();
+  if (e.key.toLowerCase() === 'm' && gameState === 'PLAYING') openInfoBooth();
+  if (e.key.toLowerCase() === 'p' && (gameState === 'PLAYING' || gameState === 'PAUSED')) {
+    gameState = gameState === 'PLAYING' ? 'PAUSED' : 'PLAYING';
+  }
+});
+
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') keys.up = false;
+  if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') keys.down = false;
+  if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.left = false;
+  if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.right = false;
+});
+
+// Touch / Mouse D-Pad
+document.querySelectorAll('.dpad-btn').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const press = e => { e.preventDefault(); keys[dir] = true; btn.classList.add('pressed'); };
+  const release = e => { e.preventDefault(); keys[dir] = false; btn.classList.remove('pressed'); };
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+  btn.addEventListener('touchstart', press, { passive: false });
+  btn.addEventListener('touchend', release, { passive: false });
+});
+
+document.getElementById('btnDropCrystal').addEventListener('click', dropCrystal);
+document.getElementById('btnTouchTicket').addEventListener('click', openTicketBooth);
+document.getElementById('btnTouchMap').addEventListener('click', openInfoBooth);
+document.getElementById('btnIssueTicket').addEventListener('click', tryTypedTicket);
+document.getElementById('btnCloseTicket').addEventListener('click', closeTicketBooth);
+document.getElementById('btnCloseInfo').addEventListener('click', closeInfoBooth);
+
+document.getElementById('btnQuickAssist').addEventListener('click', e => {
+  quickAssist = !quickAssist;
+  e.target.textContent = quickAssist ? 'QUICK-SELECT: ON' : 'QUICK-SELECT: OFF';
+  e.target.classList.toggle('active', quickAssist);
+});
+
+document.querySelectorAll('[data-diff]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+    pokey.keyClick();
+  });
+});
+
+document.getElementById('btnStartGame').addEventListener('click', initNewGame);
+document.getElementById('btnPlayAgain').addEventListener('click', initNewGame);
+
+document.getElementById('btnCRT').addEventListener('click', e => {
+  const off = document.getElementById('crtOverlay').classList.toggle('off');
+  e.target.textContent = off ? 'CRT: OFF' : 'CRT: ON';
+  e.target.classList.toggle('active', !off);
+});
+
+document.getElementById('btnSound').addEventListener('click', e => {
+  pokey.enabled = !pokey.enabled;
+  e.target.textContent = pokey.enabled ? 'POKEY: ON' : 'POKEY: OFF';
+  e.target.classList.toggle('active', pokey.enabled);
+});
+
+document.getElementById('btnPause').addEventListener('click', () => {
+  if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+    gameState = gameState === 'PLAYING' ? 'PAUSED' : 'PLAYING';
+  }
+});
+
+document.getElementById('btnRestart').addEventListener('click', () => {
+  gameState = 'TITLE';
+  document.getElementById('ticketOverlay').classList.remove('open');
+  document.getElementById('infoOverlay').classList.remove('open');
+  document.getElementById('endOverlay').classList.remove('open');
+  document.getElementById('titleOverlay').classList.add('open');
+});
+
+// Self-Contained PWA Download Button
+document.getElementById('btnSavePWA').addEventListener('click', () => {
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'agent-usa-atari800xl-pwa.html';
+  a.click();
+});
+
+// Main Animation Loop
+let lastTime = performance.now();
+function gameLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  updateGame(dt);
+  render();
+  requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+  // Initialize background state for title screen preview
+  initNewGame();
+  gameState = 'TITLE';
+  document.getElementById('titleOverlay').classList.add('open');
+  requestAnimationFrame(gameLoop);
+};
+</script>
+
+</body></html>

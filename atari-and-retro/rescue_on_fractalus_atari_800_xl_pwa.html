@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Rescue on Fractalus! — Atari 800 XL PWA</title>
+  <style>
+    :root {
+      --bg-chassis: #171920;
+      --bg-panel: #1f222c;
+      --bg-bezel: #0a0c10;
+      --atari-silver: #b8bec9;
+      --atari-dark: #0e1015;
+      --amber: #f59e0b;
+      --amber-glow: #fbbf24;
+      --green: #22c55e;
+      --cyan: #38bdf8;
+      --red: #ef4444;
+      --text-main: #e5e7eb;
+      --text-dim: #9ca3af;
+      --font-mono: 'Courier New', Courier, ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 0%, #232733 0%, #0b0d12 80%);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Utility Bar */
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: linear-gradient(180deg, #252936 0%, #151820 100%);
+      border-bottom: 2px solid #353b4d;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      color: var(--amber-glow);
+      text-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
+      white-space: nowrap;
+    }
+
+    .atari-badge {
+      background: linear-gradient(180deg, #d1d5db, #9ca3af);
+      color: #111827;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+    }
+
+    .util-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .util-btn {
+      background: #2b3040;
+      color: var(--text-main);
+      border: 1px solid #4b5563;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .util-btn:hover {
+      background: #3b4257;
+      border-color: var(--amber);
+    }
+
+    .util-btn.active {
+      background: #78350f;
+      border-color: var(--amber-glow);
+      color: #fef3c7;
+    }
+
+    /* Main Cabinet Layout */
+    #cabinet {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 6px 8px 8px;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    /* Viewport / CRT Screen */
+    #viewport-wrap {
+      position: relative;
+      flex: 1.45;
+      min-height: 180px;
+      background: #000;
+      border: 4px solid #303545;
+      border-radius: 10px;
+      box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.9), 0 4px 18px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Optional CRT Scanlines Overlay */
+    #crtOverlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.24) 0px,
+          rgba(0, 0, 0, 0.24) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.52) 100%);
+      z-index: 5;
+      transition: opacity 0.2s;
+    }
+
+    #crtOverlay.off {
+      opacity: 0;
+    }
+
+    /* Title / Game Over / Mothership Overlays */
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 8, 16, 0.68);
+      backdrop-filter: blur(2px);
+      padding: 16px;
+      text-align: center;
+    }
+
+    .screen-overlay.hidden {
+      display: none;
+    }
+
+    .retro-title {
+      font-size: clamp(1.35rem, 4.2vw, 2.7rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--amber-glow);
+      text-shadow: 0 3px 0 #92400e, 0 0 18px rgba(245, 158, 11, 0.7);
+      margin-bottom: 4px;
+    }
+
+    .retro-sub {
+      font-size: clamp(0.7rem, 1.8vw, 0.92rem);
+      color: var(--cyan);
+      letter-spacing: 0.18em;
+      margin-bottom: 14px;
+    }
+
+    .sector-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .sector-btn {
+      background: #1e2433;
+      color: #cbd5e1;
+      border: 2px solid #475569;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .sector-btn.selected {
+      background: #92400e;
+      border-color: var(--amber-glow);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+    }
+
+    .launch-btn {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      color: #111827;
+      border: 2px solid #fde68a;
+      border-radius: 8px;
+      padding: 10px 26px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+      transition: transform 0.1s;
+    }
+
+    .launch-btn:hover {
+      transform: scale(1.04);
+    }
+
+    .launch-btn:active {
+      transform: scale(0.98);
+    }
+
+    .highscore-tag {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: #fde68a;
+      letter-spacing: 0.08em;
+    }
+
+    /* Mobile Touch Flight Pad Overlay */
+    #touchOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 10px;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #touchOverlay {
+        display: flex;
+      }
+    }
+
+    .touch-pad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(3, 42px);
+      gap: 4px;
+      opacity: 0.78;
+    }
+
+    .t-btn {
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(56, 189, 248, 0.6);
+      border-radius: 8px;
+      color: #e0f2fe;
+      font-weight: 900;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .t-btn:active {
+      background: rgba(56, 189, 248, 0.5);
+    }
+
+    .touch-right {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      opacity: 0.82;
+    }
+
+    /* Cockpit Dashboard Panel */
+    #dashboard {
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #222632 0%, #14171f 100%);
+      border: 3px solid #394054;
+      border-radius: 10px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: 148px 1fr 1.25fr;
+      gap: 8px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 780px) {
+      #dashboard {
+        grid-template-columns: 112px 1fr;
+        grid-template-rows: auto auto;
+        padding: 6px;
+        gap: 6px;
+      }
+      #switches-panel {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .dash-box {
+      background: #0c0e14;
+      border: 2px solid #333a4d;
+      border-radius: 6px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .dash-label {
+      font-size: 0.62rem;
+      color: var(--atari-silver);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Radar */
+    #radar-wrap {
+      align-items: center;
+      justify-content: center;
+    }
+
+    #radarCanvas {
+      width: 100%;
+      max-width: 126px;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: 2px solid #166534;
+      background: #031208;
+      box-shadow: inset 0 0 12px rgba(34, 197, 94, 0.35);
+      display: block;
+    }
+
+    /* Telemetry & Instruments */
+    .meters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: #1a1f2b;
+      border: 1px solid #374151;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 50%;
+      transition: width 0.08s linear;
+    }
+
+    .status-strip {
+      margin-top: 6px;
+      background: #041509;
+      border: 1px solid #15803d;
+      border-radius: 4px;
+      padding: 5px 7px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #4ade80;
+      text-shadow: 0 0 6px rgba(74, 222, 128, 0.45);
+      letter-spacing: 0.04em;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+    }
+
+    .status-strip.alert {
+      background: #2b0808;
+      border-color: #ef4444;
+      color: #fca5a5;
+      animation: blinkAlert 0.45s infinite alternate;
+    }
+
+    @keyframes blinkAlert {
+      from { opacity: 1; }
+      to { opacity: 0.65; }
+    }
+
+    .score-strip {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--amber-glow);
+    }
+
+    /* Interactive Switches */
+    #switches-panel {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      align-content: stretch;
+    }
+
+    .cockpit-sw {
+      position: relative;
+      background: linear-gradient(180deg, #2d3344 0%, #1a1e29 100%);
+      border: 2px solid #4b5563;
+      border-radius: 6px;
+      padding: 6px 4px;
+      color: #e5e7eb;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      text-align: center;
+      transition: all 0.1s;
+    }
+
+    .cockpit-sw:hover {
+      border-color: #9ca3af;
+    }
+
+    .cockpit-sw:active {
+      transform: translateY(1px);
+    }
+
+    .sw-led {
+      width: 24px;
+      height: 5px;
+      border-radius: 2px;
+      background: #374151;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+    }
+
+    .cockpit-sw.on .sw-led {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .cockpit-sw.warn .sw-led {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    .cockpit-sw.ready {
+      border-color: var(--amber-glow);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+    }
+
+    .cockpit-sw.ready .sw-led {
+      background: var(--amber-glow);
+      box-shadow: 0 0 8px var(--amber-glow);
+    }
+
+    .cockpit-sw.fire-sw {
+      background: linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%);
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+
+    .key-badge {
+      font-size: 0.58rem;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid #4b5563;
+      border-radius: 3px;
+      padding: 1px 4px;
+      color: #93c5fd;
+    }
+
+    /* Controls Help Modal */
+    #helpModal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #helpModal.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #141822;
+      border: 2px solid var(--amber);
+      border-radius: 10px;
+      max-width: 560px;
+      width: 100%;
+      padding: 18px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-card h2 {
+      color: var(--amber-glow);
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #374151;
+      padding-bottom: 6px;
+    }
+
+    .modal-card p, .modal-card li {
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #d1d5db;
+      margin-bottom: 6px;
+    }
+
+    .modal-card ul {
+      padding-left: 18px;
+      margin-bottom: 12px;
+    }
+
+    .kbd {
+      display: inline-block;
+      background: #272e3f;
+      border: 1px solid #64748b;
+      border-radius: 3px;
+      padding: 1px 5px;
+      color: #fef08a;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Utility Bar -->
+  <header id="topbar">
+    <div class="brand">
+      <span class="atari-badge">ATARI 800XL</span>
+      <span>RESCUE ON FRACTALUS!</span>
+    </div>
+    <div class="util-btns">
+      <button id="btnAudio" class="util-btn active" title="Toggle POKEY Audio">🔊 AUDIO ON</button>
+      <button id="btnCrt" class="util-btn active" title="Toggle CRT Scanlines">📺 CRT ON</button>
+      <button id="btnHelp" class="util-btn" title="Controls & Mission Briefing">❓ HELP</button>
+      <button id="btnDownload" class="util-btn" title="Download Self-Contained PWA">💾 DOWNLOAD PWA</button>
+    </div>
+  </header>
+
+  <!-- Main Atari Cabinet -->
+  <main id="cabinet">
+    <!-- 3D Fractal Viewport -->
+    <section id="viewport-wrap">
+      <canvas id="gameCanvas" width="320" height="180"></canvas>
+      <div id="crtOverlay"></div>
+
+      <!-- Title / Attract Overlay -->
+      <div id="titleOverlay" class="screen-overlay">
+        <div class="retro-title">RESCUE ON FRACTALUS!</div>
+        <div class="retro-sub">LUCASFILM GAMES • ATARI 800XL TRIBUTE</div>
+        <div class="sector-picker" id="sectorPicker">
+          <button class="sector-btn selected" data-sec="1">SECTOR 1 (2 PILOTS)</button>
+          <button class="sector-btn" data-sec="2">SECTOR 2 (3 PILOTS)</button>
+          <button class="sector-btn" data-sec="3">SECTOR 3 (4 PILOTS)</button>
+          <button class="sector-btn" data-sec="4">SECTOR 4 (5 PILOTS)</button>
+        </div>
+        <button id="btnLaunch" class="launch-btn">LAUNCH VALKYRIE</button>
+        <div class="highscore-tag" id="titleHighScore">HIGH SCORE: 00000</div>
+      </div>
+
+      <!-- Game Over / Mothership Overlay -->
+      <div id="endOverlay" class="screen-overlay hidden">
+        <div class="retro-title" id="endTitle">VALKYRIE DESTROYED</div>
+        <div class="retro-sub" id="endReason">CANOPY BREACHED BY JAGGI</div>
+        <div class="highscore-tag" id="endStats" style="margin-bottom:14px;">SCORE: 0 • PILOTS: 0</div>
+        <button id="btnRestart" class="launch-btn">RETURN TO LAUNCH</button>
+      </div>
+
+      <!-- Mobile Touch Overlay -->
+      <div id="touchOverlay">
+        <div class="touch-pad">
+          <div></div>
+          <button class="t-btn" data-key="ArrowUp">▲</button>
+          <div></div>
+          <button class="t-btn" data-key="ArrowLeft">◀</button>
+          <div></div>
+          <button class="t-btn" data-key="ArrowRight">▶</button>
+          <div></div>
+          <button class="t-btn" data-key="ArrowDown">▼</button>
+          <div></div>
+        </div>
+        <div class="touch-right">
+          <button class="t-btn" style="width:52px;height:38px;font-size:0.75rem;" data-key="KeyW">SPD+</button>
+          <button class="t-btn" style="width:52px;height:38px;font-size:0.75rem;" data-key="KeyS">SPD-</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Valkyrie Cockpit Dashboard -->
+    <section id="dashboard">
+      <!-- Long-Range Radar Scanner -->
+      <div class="dash-box" id="radar-wrap">
+        <div class="dash-label" style="width:100%;">
+          <span>RADAR</span>
+          <span id="radarPingLabel" style="color:#4ade80;">SCAN</span>
+        </div>
+        <canvas id="radarCanvas" width="128" height="128"></canvas>
+      </div>
+
+      <!-- Flight Instruments & Status -->
+      <div class="dash-box">
+        <div class="dash-label">
+          <span>VALKYRIE TELEMETRY</span>
+          <span id="horizonLabel" style="color:var(--cyan);">LVL 0°</span>
+        </div>
+        <div class="meters-grid">
+          <div class="meter-row">
+            <div class="meter-head"><span>ALTITUDE</span><span id="valAlt">120m</span></div>
+            <div class="bar-track"><div id="barAlt" class="bar-fill" style="background:var(--cyan);"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>THROTTLE</span><span id="valSpd">45%</span></div>
+            <div class="bar-track"><div id="barSpd" class="bar-fill" style="background:var(--amber);"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>SHIELDS</span><span id="valShd">100%</span></div>
+            <div class="bar-track"><div id="barShd" class="bar-fill" style="background:var(--green);"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-head"><span>HEADING</span><span id="valHdg">000°</span></div>
+            <div class="bar-track"><div id="barHdg" class="bar-fill" style="background:#a855f7;"></div></div>
+          </div>
+        </div>
+        <div id="statusStrip" class="status-strip">SCANNING FOR DISTRESS BEACONS...</div>
+        <div class="score-strip">
+          <span>SCORE: <strong id="valScore">00000</strong></span>
+          <span>SEC: <strong id="valSector">1</strong></span>
+          <span>PILOTS: <strong id="valPilots">0 / 2</strong></span>
+        </div>
+      </div>
+
+      <!-- Interactive Cockpit Switches -->
+      <div class="dash-box" id="switches-panel">
+        <button id="swSystems" class="cockpit-sw on">
+          <div class="sw-led"></div>
+          <span>SYSTEMS</span>
+          <span id="lblSystems" style="color:#4ade80;">ON</span>
+          <span class="key-badge">KEY [E] / [1]</span>
+        </button>
+
+        <button id="swAirlock" class="cockpit-sw">
+          <div class="sw-led"></div>
+          <span>AIRLOCK</span>
+          <span id="lblAirlock" style="color:#9ca3af;">CLOSED</span>
+          <span class="key-badge">KEY [O] / [2]</span>
+        </button>
+
+        <button id="swLand" class="cockpit-sw">
+          <div class="sw-led"></div>
+          <span id="lblLand">LAND</span>
+          <span id="lblLandSub" style="color:#9ca3af;">IN FLIGHT</span>
+          <span class="key-badge">KEY [L]</span>
+        </button>
+
+        <button id="swFire" class="cockpit-sw fire-sw">
+          <div class="sw-led"></div>
+          <span>FIRE LASERS</span>
+          <span style="font-size:0.62rem;">TWIN CANNON</span>
+          <span class="key-badge">SPACE / [F]</span>
+        </button>
+
+        <button id="swMother" class="cockpit-sw">
+          <div class="sw-led"></div>
+          <span>MOTHERSHIP</span>
+          <span id="lblMother" style="color:#9ca3af;">LOCKED</span>
+          <span class="key-badge">KEY [M]</span>
+        </button>
+
+        <button id="swPause" class="cockpit-sw">
+          <div class="sw-led"></div>
+          <span>PAUSE</span>
+          <span id="lblPause" style="color:#9ca3af;">ACTIVE</span>
+          <span class="key-badge">KEY [P]</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Controls & Mission Briefing Modal -->
+  <div id="helpModal">
+    <div class="modal-card">
+      <h2>RESCUE ON FRACTALUS! — PILOT BRIEFING</h2>
+      <p><strong>Mission:</strong> Pilot your Valkyrie fighter over the jagged fractal mountains of Fractalus, locate downed Ace Pilots via radar &amp; distress pings, land nearby, and bring them safely aboard.</p>
+      <ul>
+        <li><span class="kbd">←</span> <span class="kbd">→</span> <span class="kbd">↑</span> <span class="kbd">↓</span> — Steer Left/Right &amp; Pitch Up/Down</li>
+        <li><span class="kbd">W</span> / <span class="kbd">S</span> (or <span class="kbd">+</span> / <span class="kbd">-</span>) — Increase / Decrease Throttle</li>
+        <li><span class="kbd">SPACE</span> or <span class="kbd">F</span> — Fire Twin Lasers (destroy gun turrets &amp; Jaggi saucers)</li>
+        <li><span class="kbd">L</span> — Land (when low &amp; slow over a valley) / Take Off</li>
+        <li><span class="kbd">E</span> or <span class="kbd">1</span> — Toggle <strong>SYSTEMS</strong> (ON / OFF)</li>
+        <li><span class="kbd">O</span> or <span class="kbd">2</span> — Toggle <strong>AIRLOCK</strong> (CLOSED / OPEN)</li>
+        <li><span class="kbd">M</span> — Ascend to <strong>MOTHERSHIP</strong> once all sector pilots are rescued</li>
+      </ul>
+      <p><strong>How to Rescue a Pilot:</strong></p>
+      <ul>
+        <li>Follow the blinking green radar dot &amp; audio ping to a crashed ship.</li>
+        <li>Slow down, descend low over the valley, and press <span class="kbd">L</span> to Land.</li>
+        <li>Watch the pilot run toward your cockpit and knock 3 times.</li>
+        <li>Switch <strong>SYSTEMS OFF</strong> (<span class="kbd">E</span>), then <strong>OPEN AIRLOCK</strong> (<span class="kbd">O</span>) to let them board!</li>
+        <li><strong>WARNING — JAGGI IMPOSTORS:</strong> Some beacons are disguised green Jaggi aliens! If one leaps onto your windshield, DO NOT open the airlock — turn <strong>SYSTEMS ON</strong> (<span class="kbd">E</span>) immediately to electrocute it off the canopy, or fire lasers / take off!</li>
+      </ul>
+      <div style="text-align:right;margin-top:12px;">
+        <button id="btnCloseHelp" class="launch-btn" style="padding:7px 18px;font-size:0.85rem;">ROGER THAT</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. SELF-CONTAINED PWA BOOTSTRAP (INLINE MANIFEST + SERVICE WORKER)
+     ========================================================================= */
+  (function initPWA() {
+    try {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+        <rect width="256" height="256" rx="44" fill="#0b1026"/>
+        <polygon points="0,190 48,110 92,155 134,82 182,148 218,98 256,190 256,256 0,256" fill="#b45309"/>
+        <polygon points="0,205 64,138 118,178 168,116 256,205 256,256 0,256" fill="#f59e0b"/>
+        <path d="M24,256 L68,140 L188,140 L232,256" fill="none" stroke="#38bdf8" stroke-width="10"/>
+        <circle cx="128" cy="108" r="14" fill="none" stroke="#22c55e" stroke-width="5"/>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
+      const manifest = {
+        name: 'Rescue on Fractalus! — Atari 800XL PWA',
+        short_name: 'Fractalus',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0b0d14',
+        theme_color: '#0b0d14',
+        icons: [{ src: iconUrl, sizes: '256x256', type: 'image/svg+xml' }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(link);
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        const swCode = `
+          self.addEventListener('install', e => self.skipWaiting());
+          self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch', e => {
+            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    } catch (_) {
+      // Graceful fallback in sandboxed iframes
+    }
+  })();
+
+  /* =========================================================================
+     2. POKEY-INSPIRED WEB AUDIO API SYNTHESIZER
+     ========================================================================= */
+  const AudioEngine = {
+    ctx: null,
+    enabled: true,
+    engineOsc: null,
+    engineGain: null,
+    pingTimer: 0,
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+
+      // Continuous Valkyrie engine drone
+      this.engineOsc = this.ctx.createOscillator();
+      this.engineOsc.type = 'sawtooth';
+      this.engineOsc.frequency.value = 55;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 180;
+      this.engineGain = this.ctx.createGain();
+      this.engineGain.gain.value = 0;
+
+      this.engineOsc.connect(filter);
+      filter.connect(this.engineGain);
+      this.engineGain.connect(this.ctx.destination);
+      this.engineOsc.start();
+    },
+
+    setEngine(throttle, active) {
+      if (!this.ctx || !this.engineGain) return;
+      const now = this.ctx.currentTime;
+      if (!this.enabled || !active) {
+        this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+        return;
+      }
+      const freq = 42 + throttle * 78;
+      this.engineOsc.frequency.setTargetAtTime(freq, now, 0.06);
+      this.engineGain.gain.setTargetAtTime(0.035 + throttle * 0.035, now, 0.08);
+    },
+
+    tone(type, f1, f2, dur, vol = 0.12) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, now);
+      if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    },
+
+    noise(dur, vol = 0.18, highpass = 200) {
+      if (!this.enabled || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = highpass;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.ctx.destination);
+      src.start(now);
+    },
+
+    laser() { this.tone('square', 980, 140, 0.14, 0.11); },
+    enemyFire() { this.tone('sawtooth', 420, 190, 0.16, 0.08); },
+    explosion() {
+      this.noise(0.35, 0.24, 160);
+      this.tone('sawtooth', 120, 35, 0.3, 0.14);
+    },
+    shieldHit() {
+      this.noise(0.18, 0.22, 600);
+      this.tone('square', 180, 70, 0.18, 0.15);
+    },
+    beaconPing(closeness) {
+      const f = 520 + closeness * 520;
+      this.tone('square', f, f * 1.03, 0.07, 0.06);
+    },
+    footstep() { this.noise(0.04, 0.07, 320); },
+    knock() { this.tone('triangle', 150, 75, 0.09, 0.22); },
+    airlockHiss() { this.noise(0.4, 0.14, 1800); },
+    switchClick() { this.tone('square', 640, 420, 0.035, 0.06); },
+    rescueFanfare() {
+      const notes = [523, 659, 784, 1046];
+      notes.forEach((n, idx) => {
+        setTimeout(() => this.tone('square', n, n, 0.14, 0.11), idx * 95);
+      });
+    },
+    jaggiShriek() {
+      // Iconic harsh retro Atari Jaggi jumpscare shriek!
+      this.noise(0.55, 0.28, 1200);
+      for (let i = 0; i < 6; i++) {
+        setTimeout(() => {
+          this.tone('sawtooth', 880 - i * 85, 190 + (i % 2) * 400, 0.11, 0.18);
+        }, i * 65);
+      }
+    },
+    zapJaggi() {
+      this.tone('sawtooth', 1400, 110, 0.28, 0.18);
+      this.noise(0.25, 0.18, 2200);
+    }
+  };
+
+  /* =========================================================================
+     3. PROCEDURAL FRACTAL TERRAIN (WRAPAROUND DIAMOND-SQUARE)
+     ========================================================================= */
+  const MAP_SIZE = 64; // 64x64 toroidal grid
+  const WORLD_SCALE = 12; // World units per grid cell (total 768x768)
+  const WORLD_SIZE = MAP_SIZE * WORLD_SCALE;
+
+  const SECTOR_PALETTES = [
+    { // Sector 1: Classic Atari Amber/Ochre under starry deep-blue sky
+      name: 'SECTOR 1: FRACTALUS DAWN',
+      skyTop: '#070b24', skyBot: '#1d2d5c',
+      ridgeFar: '#3d2410', ridgeMid: '#8a4b14', ridgeNear: '#d97706', ridgeHi: '#fbbf24',
+      ground: '#4a2a0e', stars: '#e0f2fe'
+    },
+    { // Sector 2: Crimson / Purple Alien Twilight
+      name: 'SECTOR 2: CRIMSON TWILIGHT',
+      skyTop: '#16061f', skyBot: '#4c1130',
+      ridgeFar: '#3b0b28', ridgeMid: '#881337', ridgeNear: '#e11d48', ridgeHi: '#fda4af',
+      ground: '#330a1e', stars: '#fbcfe8'
+    },
+    { // Sector 3: Eerie Emerald / Teal Night
+      name: 'SECTOR 3: EMERALD NIGHT',
+      skyTop: '#021414', skyBot: '#0a3330',
+      ridgeFar: '#06332a', ridgeMid: '#0f766e', ridgeNear: '#14b8a6', ridgeHi: '#99f6e4',
+      ground: '#04241e', stars: '#ccfbf1'
+    },
+    { // Sector 4+: High-Contrast Volcanic Night
+      name: 'SECTOR 4: VOLCANIC NIGHT',
+      skyTop: '#080507', skyBot: '#290d0a',
+      ridgeFar: '#261412', ridgeMid: '#7c2d12', ridgeNear: '#ea580c', ridgeHi: '#fde047',
+      ground: '#1c0c0a', stars: '#fed7aa'
+    }
+  ];
+
+  // Deterministic PRNG (Mulberry32)
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let heightMap = new Float32Array(MAP_SIZE * MAP_SIZE);
+
+  function generateFractalTerrain(sector) {
+    const rand = mulberry32(1984 + sector * 7919);
+    const grid = new Float32Array(MAP_SIZE * MAP_SIZE);
+    const idx = (x, y) => ((y & (MAP_SIZE - 1)) * MAP_SIZE) + (x & (MAP_SIZE - 1));
+
+    grid[idx(0, 0)] = 0.5;
+    let step = MAP_SIZE;
+    let roughness = 0.85;
+
+    while (step > 1) {
+      const half = step >> 1;
+      // Diamond step
+      for (let y = 0; y < MAP_SIZE; y += step) {
+        for (let x = 0; x < MAP_SIZE; x += step) {
+          const avg = (
+            grid[idx(x, y)] +
+            grid[idx(x + step, y)] +
+            grid[idx(x, y + step)] +
+            grid[idx(x + step, y + step)]
+          ) * 0.25;
+          grid[idx(x + half, y + half)] = avg + (rand() - 0.5) * roughness;
+        }
+      }
+      // Square step
+      for (let y = 0; y < MAP_SIZE; y += half) {
+        for (let x = ((y + half) % step === 0) ? 0 : half; x < MAP_SIZE; x += step) {
+          const avg = (
+            grid[idx(x - half, y)] +
+            grid[idx(x + half, y)] +
+            grid[idx(x, y - half)] +
+            grid[idx(x, y + half)]
+          ) * 0.25;
+          grid[idx(x, y)] = avg + (rand() - 0.5) * roughness;
+        }
+      }
+      step = half;
+      roughness *= 0.56;
+    }
+
+    // Normalize and exaggerate dramatic fractal peaks + flat valleys
+    let minV = Infinity, maxV = -Infinity;
+    for (let i = 0; i < grid.length; i++) {
+      if (grid[i] < minV) minV = grid[i];
+      if (grid[i] > maxV) maxV = grid[i];
+    }
+    const span = Math.max(0.001, maxV - minV);
+    for (let i = 0; i < grid.length; i++) {
+      let n = (grid[i] - minV) / span;
+      // Create flat-ish valleys and dramatic jagged peaks
+      n = Math.pow(Math.max(0, n - 0.16) / 0.84, 1.45);
+      heightMap[i] = n * 95; // Max peak ~95m
+    }
+  }
+
+  function flattenValley(wx, wz, radiusCells = 3) {
+    const gx = Math.floor(wrapCoord(wx) / WORLD_SCALE);
+    const gz = Math.floor(wrapCoord(wz) / WORLD_SCALE);
+    for (let dy = -radiusCells; dy <= radiusCells; dy++) {
+      for (let dx = -radiusCells; dx <= radiusCells; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d <= radiusCells) {
+          const cx = (gx + dx + MAP_SIZE) & (MAP_SIZE - 1);
+          const cz = (gz + dy + MAP_SIZE) & (MAP_SIZE - 1);
+          const blend = Math.max(0, 1 - d / radiusCells);
+          heightMap[cz * MAP_SIZE + cx] *= (1 - blend * 0.92);
+        }
+      }
+    }
+  }
+
+  function wrapCoord(v) {
+    v = v % WORLD_SIZE;
+    return v < 0 ? v + WORLD_SIZE : v;
+  }
+
+  function wrapDelta(a, b) {
+    let d = b - a;
+    if (d > WORLD_SIZE * 0.5) d -= WORLD_SIZE;
+    if (d < -WORLD_SIZE * 0.5) d += WORLD_SIZE;
+    return d;
+  }
+
+  function sampleHeight(wx, wz) {
+    const fx = wrapCoord(wx) / WORLD_SCALE;
+    const fz = wrapCoord(wz) / WORLD_SCALE;
+    const x0 = Math.floor(fx) & (MAP_SIZE - 1);
+    const z0 = Math.floor(fz) & (MAP_SIZE - 1);
+    const x1 = (x0 + 1) & (MAP_SIZE - 1);
+    const z1 = (z0 + 1) & (MAP_SIZE - 1);
+    const tx = fx - Math.floor(fx);
+    const tz = fz - Math.floor(fz);
+
+    const h00 = heightMap[z0 * MAP_SIZE + x0];
+    const h10 = heightMap[z0 * MAP_SIZE + x1];
+    const h01 = heightMap[z1 * MAP_SIZE + x0];
+    const h11 = heightMap[z1 * MAP_SIZE + x1];
+
+    const hx0 = h00 + (h10 - h00) * tx;
+    const hx1 = h01 + (h11 - h01) * tx;
+    return hx0 + (hx1 - hx0) * tz;
+  }
+
+  /* =========================================================================
+     4. GAME STATE & ENTITIES
+     ========================================================================= */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const radarCanvas = document.getElementById('radarCanvas');
+  const rctx = radarCanvas.getContext('2d');
+
+  const W = 320, H = 180;
+  const MAX_ALT = 165;
+  const CEILING_MOTHERSHIP = 155;
+
+  const keys = {};
+  let highScore = Number(localStorage.getItem('fractalus_highscore') || 0);
+  document.getElementById('titleHighScore').textContent = `HIGH SCORE: ${String(highScore).padStart(5, '0')}`;
+
+  const state = {
+    mode: 'title', // 'title' | 'playing' | 'mothership' | 'gameover'
+    paused: false,
+    sector: 1,
+    score: 0,
+    pilotsRescued: 0,
+    pilotsRequired: 2,
+    time: 0,
+    statusMsg: 'SCANNING FOR DISTRESS BEACONS...',
+    statusAlert: false,
+
+    // Player Valkyrie
+    x: 100,
+    z: 100,
+    y: 72,
+    yaw: 0,
+    pitch: 0,
+    bank: 0,
+    throttle: 0.45,
+    shields: 100,
+    landed: false,
+    systemsOn: true,
+    airlockOpen: false,
+
+    // Combat & FX
+    laserFlash: 0,
+    shieldFlash: 0,
+    shake: 0,
+    canopyCracks: 0,
+    fireCooldown: 0,
+
+    // Rescue & Jaggi State
+    activeBeacon: null,
+    runner: null, // { active, x, z, dist, isJaggi, state: 'running'|'knocking'|'jaggi_attack', knockTimer, knocks, jaggiTimer }
+    mothershipTimer: 0,
+
+    // World Entities
+    beacons: [],
+    turrets: [],
+    saucers: [],
+    projectiles: [],
+    explosions: [],
+    stars: []
+  };
+
+  // Pre-generate starfield
+  for (let i = 0; i < 65; i++) {
+    state.stars.push({
+      angle: Math.random() * Math.PI * 2,
+      elev: 0.08 + Math.random() * 0.45,
+      bright: Math.random() > 0.5 ? 2 : 1
+    });
+  }
+
+  function setStatus(msg, alert = false) {
+    state.statusMsg = msg;
+    state.statusAlert = alert;
+    const el = document.getElementById('statusStrip');
+    el.textContent = msg;
+    el.classList.toggle('alert', alert);
+  }
+
+  function startSector(secNum, resetScore = false) {
+    state.sector = secNum;
+    if (resetScore) state.score = 0;
+    state.pilotsRescued = 0;
+    state.pilotsRequired = Math.min(5, secNum + 1);
+    state.x = WORLD_SIZE * 0.5;
+    state.z = WORLD_SIZE * 0.5;
+    state.y = 85;
+    state.yaw = 0;
+    state.pitch = 0;
+    state.bank = 0;
+    state.throttle = 0.45;
+    state.shields = 100;
+    state.landed = false;
+    state.systemsOn = true;
+    state.airlockOpen = false;
+    state.canopyCracks = 0;
+    state.runner = null;
+    state.activeBeacon = null;
+    state.projectiles = [];
+    state.explosions = [];
+
+    generateFractalTerrain(secNum);
+    const rand = mulberry32(4200 + secNum * 313);
+
+    // Spawn Beacons (required pilots + 1 extra Jaggi decoy in higher sectors)
+    state.beacons = [];
+    const totalBeacons = state.pilotsRequired + (secNum >= 2 ? 2 : 1);
+    for (let i = 0; i < totalBeacons; i++) {
+      const ang = (i / totalBeacons) * Math.PI * 2 + rand() * 0.5;
+      const dist = 140 + rand() * 210;
+      const bx = wrapCoord(state.x + Math.cos(ang) * dist);
+      const bz = wrapCoord(state.z + Math.sin(ang) * dist);
+      flattenValley(bx, bz, 3);
+      // Guarantee enough friendly pilots, plus Jaggi impostor chance
+      const isJaggi = i >= state.pilotsRequired;
+      state.beacons.push({
+        id: i,
+        x: bx,
+        z: bz,
+        y: sampleHeight(bx, bz),
+        isJaggi,
+        resolved: false
+      });
+    }
+
+    // Spawn Anti-Aircraft Gun Emplacements on ridges
+    state.turrets = [];
+    const turretCount = 4 + secNum * 2;
+    for (let i = 0; i < turretCount; i++) {
+      const tx = rand() * WORLD_SIZE;
+      const tz = rand() * WORLD_SIZE;
+      const ty = sampleHeight(tx, tz);
+      state.turrets.push({
+        x: tx, z: tz, y: ty,
+        alive: true,
+        cooldown: 1.5 + rand() * 2.5
+      });
+    }
+
+    // Spawn Enemy Jaggi Saucers
+    state.saucers = [];
+    const saucerCount = 2 + secNum;
+    for (let i = 0; i < saucerCount; i++) {
+      state.saucers.push({
+        x: rand() * WORLD_SIZE,
+        z: rand() * WORLD_SIZE,
+        y: 55 + rand() * 55,
+        vx: (rand() - 0.5) * 45,
+        vz: (rand() - 0.5) * 45,
+        alive: true,
+        cooldown: 2 + rand() * 2.5
+      });
+    }
+
+    state.mode = 'playing';
+    state.paused = false;
+    document.getElementById('titleOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    setStatus(`SECTOR ${secNum}: RESCUE ${state.pilotsRequired} ACE PILOTS`, false);
+    updateHUD();
+  }
+
+  function triggerGameOver(reason) {
+    state.mode = 'gameover';
+    AudioEngine.setEngine(0, false);
+    AudioEngine.explosion();
+    if (state.score > highScore) {
+      highScore = state.score;
+      localStorage.setItem('fractalus_highscore', String(highScore));
+    }
+    document.getElementById('endTitle').textContent = 'VALKYRIE DESTROYED';
+    document.getElementById('endReason').textContent = reason;
+    document.getElementById('endStats').textContent = `SCORE: ${state.score} • HIGH: ${highScore} • SECTOR: ${state.sector}`;
+    document.getElementById('endOverlay').classList.remove('hidden');
+    setStatus(reason, true);
+  }
+
+  /* =========================================================================
+     5. PLAYER ACTIONS (SWITCHES & CONTROLS)
+     ========================================================================= */
+  function toggleSystems() {
+    if (state.mode !== 'playing' || state.paused) return;
+    AudioEngine.switchClick();
+    state.systemsOn = !state.systemsOn;
+
+    if (state.systemsOn) {
+      if (state.airlockOpen) {
+        state.airlockOpen = false;
+      }
+      // If a Jaggi is attacking the canopy, turning Systems ON electrocutes/blasts it off!
+      if (state.runner && state.runner.state === 'jaggi_attack') {
+        AudioEngine.zapJaggi();
+        state.runner = null;
+        if (state.activeBeacon) state.activeBeacon.resolved = true;
+        state.score += 300;
+        state.shake = 0.35;
+        setStatus('JAGGI ELECTROCUTED! +300 PTS — TAKE OFF [L]!', false);
+      } else {
+        setStatus('SYSTEMS ONLINE — READY FOR FLIGHT', false);
+      }
+    } else {
+      if (!state.landed) {
+        // Auto-warn if turned off mid-air
+        setStatus('WARNING: SYSTEMS OFF IN FLIGHT! RESTORE [E]!', true);
+      } else {
+        setStatus('SYSTEMS OFFLINE — SAFE TO OPEN AIRLOCK [O]', false);
+      }
+    }
+    updateHUD();
+  }
+
+  function toggleAirlock() {
+    if (state.mode !== 'playing' || state.paused) return;
+    if (!state.landed) {
+      setStatus('CANNOT OPEN AIRLOCK IN FLIGHT!', true);
+      return;
+    }
+    if (state.systemsOn && !state.airlockOpen) {
+      setStatus('SHUT DOWN SYSTEMS [E] BEFORE OPENING AIRLOCK!', true);
+      AudioEngine.switchClick();
+      return;
+    }
+    state.airlockOpen = !state.airlockOpen;
+    AudioEngine.airlockHiss();
+
+    if (state.airlockOpen) {
+      // Check if Jaggi is on canopy -> Instant ship loss!
+      if (state.runner && state.runner.isJaggi) {
+        triggerGameOver('JAGGI ENTERED OPEN AIRLOCK!');
+        return;
+      }
+      // Check if friendly pilot is knocking -> Rescue!
+      if (state.runner && state.runner.state === 'knocking' && !state.runner.isJaggi) {
+        AudioEngine.rescueFanfare();
+        state.pilotsRescued++;
+        state.score += 500;
+        state.shields = Math.min(100, state.shields + 35);
+        state.runner = null;
+        if (state.activeBeacon) state.activeBeacon.resolved = true;
+        state.airlockOpen = false;
+        if (state.pilotsRescued >= state.pilotsRequired) {
+          setStatus('PILOT ABOARD! +500 — SYSTEMS [E], TAKE OFF [L], MOTHERSHIP [M]!', false);
+        } else {
+          setStatus(`PILOT ABOARD! (${state.pilotsRescued}/${state.pilotsRequired}) — SYSTEMS [E] & TAKE OFF [L]`, false);
+        }
+      } else {
+        setStatus('AIRLOCK OPEN — AWAITING PILOT', false);
+      }
+    } else {
+      setStatus('AIRLOCK SEALED', false);
+    }
+    updateHUD();
+  }
+
+  function toggleLandTakeoff() {
+    if (state.mode !== 'playing' || state.paused) return;
+    AudioEngine.switchClick();
+
+    if (!state.landed) {
+      const groundH = sampleHeight(state.x, state.z);
+      const agl = state.y - groundH;
+      if (agl > 36) {
+        setStatus('TOO HIGH TO LAND — DESCEND BELOW 35m!', true);
+        return;
+      }
+      if (state.throttle > 0.45) {
+        setStatus('TOO FAST TO LAND — REDUCE THROTTLE [S]!', true);
+        return;
+      }
+      // Land cleanly
+      state.landed = true;
+      state.y = groundH + 3;
+      state.pitch = 0;
+      state.bank = 0;
+      state.throttle = 0;
+      setStatus('TOUCHDOWN! CHECKING FOR NEARBY PILOT...', false);
+
+      // Check if near an unresolved beacon
+      let nearest = null, bestD = 95;
+      for (const b of state.beacons) {
+        if (b.resolved) continue;
+        const d = Math.hypot(wrapDelta(state.x, b.x), wrapDelta(state.z, b.z));
+        if (d < bestD) { bestD = d; nearest = b; }
+      }
+      if (nearest) {
+        state.activeBeacon = nearest;
+        // Turn player slightly toward beacon so they see the runner!
+        const dx = wrapDelta(state.x, nearest.x);
+        const dz = wrapDelta(state.z, nearest.z);
+        state.yaw = Math.atan2(dx, dz);
+        state.runner = {
+          active: true,
+          dist: Math.max(26, bestD),
+          isJaggi: nearest.isJaggi,
+          state: 'running',
+          knockTimer: 0,
+          knocks: 0,
+          jaggiTimer: 0,
+          stepTimer: 0
+        };
+        setStatus('PILOT SPOTTED RUNNING TOWARD VALKYRIE!', false);
+      } else {
+        setStatus('LANDED — NO BEACON IN RANGE. TAKE OFF [L]', false);
+      }
+    } else {
+      // Take off
+      if (!state.systemsOn) {
+        setStatus('TURN SYSTEMS ON [E] BEFORE TAKEOFF!', true);
+        return;
+      }
+      if (state.airlockOpen) {
+        setStatus('CLOSE AIRLOCK [O] BEFORE TAKEOFF!', true);
+        return;
+      }
+      // Taking off also blasts off a Jaggi if systems are ON
+      if (state.runner && state.runner.state === 'jaggi_attack') {
+        AudioEngine.zapJaggi();
+        state.runner = null;
+        if (state.activeBeacon) state.activeBeacon.resolved = true;
+        state.score += 250;
+      } else {
+        state.runner = null;
+      }
+      state.landed = false;
+      state.throttle = 0.42;
+      state.y += 14;
+      setStatus('LIFTOFF! SCANNING FOR BEACONS...', false);
+    }
+    updateHUD();
+  }
+
+  function fireLasers() {
+    if (state.mode !== 'playing' || state.paused) return;
+    if (!state.systemsOn) {
+      setStatus('SYSTEMS OFFLINE — LASERS DISABLED!', true);
+      return;
+    }
+    if (state.fireCooldown > 0) return;
+    state.fireCooldown = 0.22;
+    state.laserFlash = 0.14;
+    AudioEngine.laser();
+
+    // If Jaggi on canopy, firing lasers blasts it off!
+    if (state.runner && state.runner.state === 'jaggi_attack') {
+      AudioEngine.zapJaggi();
+      state.runner = null;
+      if (state.activeBeacon) state.activeBeacon.resolved = true;
+      state.score += 300;
+      setStatus('JAGGI BLASTED OFF CANOPY! +300 PTS', false);
+      return;
+    }
+
+    // Check hit against saucers & turrets near center reticle
+    const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
+    for (const s of state.saucers) {
+      if (!s.alive) continue;
+      const dx = wrapDelta(state.x, s.x);
+      const dz = wrapDelta(state.z, s.z);
+      const fwd = dx * sinY + dz * cosY;
+      const right = dx * cosY - dz * sinY;
+      if (fwd > 8 && fwd < 210 && Math.abs(right) < 16 + fwd * 0.08 && Math.abs(s.y - state.y) < 26) {
+        s.alive = false;
+        state.score += 250;
+        state.explosions.push({ x: s.x, z: s.z, y: s.y, t: 0.45 });
+        AudioEngine.explosion();
+        setStatus('JAGGI SAUCER DESTROYED! +250', false);
+        return;
+      }
+    }
+    for (const t of state.turrets) {
+      if (!t.alive) continue;
+      const dx = wrapDelta(state.x, t.x);
+      const dz = wrapDelta(state.z, t.z);
+      const fwd = dx * sinY + dz * cosY;
+      const right = dx * cosY - dz * sinY;
+      if (fwd > 8 && fwd < 190 && Math.abs(right) < 15 + fwd * 0.08) {
+        t.alive = false;
+        state.score += 150;
+        state.explosions.push({ x: t.x, z: t.z, y: t.y + 4, t: 0.45 });
+        AudioEngine.explosion();
+        setStatus('GUN EMPLACEMENT DESTROYED! +150', false);
+        return;
+      }
+    }
+  }
+
+  function ascendMothership() {
+    if (state.mode !== 'playing' || state.paused) return;
+    if (state.pilotsRescued < state.pilotsRequired) {
+      setStatus(`RESCUE ${state.pilotsRequired - state.pilotsRescued} MORE PILOT(S) FIRST!`, true);
+      return;
+    }
+    if (state.landed) {
+      setStatus('TAKE OFF [L] BEFORE ASCENDING TO MOTHERSHIP!', true);
+      return;
+    }
+    state.mode = 'mothership';
+    state.mothershipTimer = 2.6;
+    state.score += 1000 * state.sector;
+    AudioEngine.rescueFanfare();
+    setStatus(`DOCKING WITH MOTHERSHIP... SECTOR ${state.sector} COMPLETE!`, false);
+  }
+
+  /* =========================================================================
+     6. SIMULATION UPDATE (60 FPS)
+     ========================================================================= */
+  function update(dt) {
+    state.time += dt;
+
+    if (state.mode === 'title') {
+      // Attract mode: fly smoothly over Sector 1 fractal mountains
+      state.x = wrapCoord(state.x + Math.sin(state.yaw) * 28 * dt);
+      state.z = wrapCoord(state.z + Math.cos(state.yaw) * 28 * dt);
+      state.yaw += 0.12 * dt;
+      state.y = Math.max(sampleHeight(state.x, state.z) + 32, 65);
+      AudioEngine.setEngine(0, false);
+      return;
+    }
+
+    if (state.mode === 'mothership') {
+      state.y += 45 * dt;
+      state.mothershipTimer -= dt;
+      AudioEngine.setEngine(0.8, true);
+      if (state.mothershipTimer <= 0) {
+        startSector(state.sector + 1, false);
+      }
+      return;
+    }
+
+    if (state.mode !== 'playing' || state.paused) {
+      AudioEngine.setEngine(0, false);
+      return;
+    }
+
+    // Cooldowns & FX
+    if (state.fireCooldown > 0) state.fireCooldown -= dt;
+    if (state.laserFlash > 0) state.laserFlash -= dt;
+    if (state.shieldFlash > 0) state.shieldFlash -= dt;
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.5);
+
+    // Flight Controls
+    if (!state.landed) {
+      const turnInput = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+      const pitchInput = (keys['ArrowUp'] ? 1 : 0) - (keys['ArrowDown'] ? 1 : 0);
+      const thrInput = ((keys['KeyW'] || keys['Equal'] || keys['NumpadAdd']) ? 1 : 0) -
+                       ((keys['KeyS'] || keys['Minus'] || keys['NumpadSubtract']) ? 1 : 0);
+
+      state.yaw += turnInput * 1.55 * dt;
+      state.bank += (turnInput * 0.35 - state.bank) * Math.min(1, dt * 8);
+      state.pitch = Math.max(-0.55, Math.min(0.55, state.pitch + pitchInput * 1.15 * dt));
+      if (pitchInput === 0) state.pitch *= Math.pow(0.25, dt);
+
+      if (state.systemsOn) {
+        state.throttle = Math.max(0.05, Math.min(1.0, state.throttle + thrInput * 0.65 * dt));
+      } else {
+        // Lose altitude slowly if systems off mid-air
+        state.throttle = Math.max(0, state.throttle - 0.35 * dt);
+        state.y -= 18 * dt;
+      }
+
+      const speed = 18 + state.throttle * 76;
+      state.x = wrapCoord(state.x + Math.sin(state.yaw) * speed * dt);
+      state.z = wrapCoord(state.z + Math.cos(state.yaw) * speed * dt);
+      state.y += state.pitch * speed * 0.72 * dt;
+
+      // Auto-ascend if above ceiling with all pilots rescued
+      if (state.y >= CEILING_MOTHERSHIP && state.pilotsRescued >= state.pilotsRequired) {
+        ascendMothership();
+        return;
+      }
+      state.y = Math.min(MAX_ALT, state.y);
+
+      // Terrain collision (forgiving bounce + shield damage)
+      const groundH = sampleHeight(state.x, state.z);
+      if (state.y < groundH + 4) {
+        state.y = groundH + 8;
+        state.pitch = Math.max(0.15, state.pitch);
+        damageShields(14, 'TERRAIN IMPACT! PULL UP!');
+      }
+
+      AudioEngine.setEngine(state.throttle, state.systemsOn);
+    } else {
+      AudioEngine.setEngine(0.08, state.systemsOn);
+      if (state.systemsOn && state.shields < 100) {
+        state.shields = Math.min(100, state.shields + 3.5 * dt);
+      }
+    }
+
+    // Continuous fire if holding Space / F
+    if (keys['Space'] || keys['KeyF']) fireLasers();
+
+    // Update Runner / Jaggi Jumpscare Sequence
+    if (state.runner && state.runner.active) {
+      const r = state.runner;
+      if (r.state === 'running') {
+        r.dist -= 15 * dt;
+        r.stepTimer -= dt;
+        if (r.stepTimer <= 0) {
+          r.stepTimer = 0.28;
+          AudioEngine.footstep();
+        }
+        if (r.dist <= 4.5) {
+          if (r.isJaggi) {
+            r.state = 'jaggi_attack';
+            r.jaggiTimer = 0;
+            state.shake = 0.6;
+            state.canopyCracks = Math.min(3, state.canopyCracks + 1);
+            AudioEngine.jaggiShriek();
+            setStatus('WARNING: JAGGI ON CANOPY! SYSTEMS ON [E] OR FIRE [SPACE]!', true);
+          } else {
+            r.state = 'knocking';
+            r.knockTimer = 0.2;
+            r.knocks = 0;
+            setStatus('PILOT AT AIRLOCK! SYSTEMS OFF [E], THEN AIRLOCK [O]!', false);
+          }
+        }
+      } else if (r.state === 'knocking') {
+        r.knockTimer -= dt;
+        if (r.knockTimer <= 0 && r.knocks < 3) {
+          AudioEngine.knock();
+          r.knocks++;
+          r.knockTimer = 0.45;
+        }
+      } else if (r.state === 'jaggi_attack') {
+        r.jaggiTimer += dt;
+        if (Math.floor(r.jaggiTimer * 2.2) > Math.floor((r.jaggiTimer - dt) * 2.2)) {
+          state.shake = 0.35;
+          state.canopyCracks = Math.min(4, state.canopyCracks + 1);
+          AudioEngine.shieldHit();
+        }
+        if (r.jaggiTimer > 4.2) {
+          triggerGameOver('CANOPY SHATTERED BY JAGGI ALIEN!');
+          return;
+        }
+      }
+    }
+
+    // Radar Distress Beacon Ping
+    let closestBeaconDist = Infinity;
+    for (const b of state.beacons) {
+      if (b.resolved) continue;
+      const d = Math.hypot(wrapDelta(state.x, b.x), wrapDelta(state.z, b.z));
+      if (d < closestBeaconDist) closestBeaconDist = d;
+    }
+    if (closestBeaconDist < 320 && !state.landed) {
+      const closeness = Math.max(0, 1 - closestBeaconDist / 320);
+      AudioEngine.pingTimer -= dt;
+      if (AudioEngine.pingTimer <= 0) {
+        AudioEngine.beaconPing(closeness);
+        AudioEngine.pingTimer = 1.15 - closeness * 0.85;
+      }
+      if (closestBeaconDist < 65 && state.y - sampleHeight(state.x, state.z) < 42) {
+        if (!state.statusAlert) setStatus('BEACON LOCKED — SLOW DOWN & PRESS [L] TO LAND!', false);
+      }
+    }
+
+    // Update Saucers & Turrets
+    for (const s of state.saucers) {
+      if (!s.alive) continue;
+      s.x = wrapCoord(s.x + s.vx * dt);
+      s.z = wrapCoord(s.z + s.vz * dt);
+      const d = Math.hypot(wrapDelta(state.x, s.x), wrapDelta(state.z, s.z));
+      s.cooldown -= dt;
+      if (d < 175 && s.cooldown <= 0 && !state.landed) {
+        s.cooldown = 2.6 - Math.min(1.2, state.sector * 0.25);
+        spawnEnemyShot(s.x, s.y, s.z);
+      }
+    }
+
+    for (const t of state.turrets) {
+      if (!t.alive) continue;
+      const d = Math.hypot(wrapDelta(state.x, t.x), wrapDelta(state.z, t.z));
+      t.cooldown -= dt;
+      if (d < 155 && t.cooldown <= 0 && !state.landed) {
+        t.cooldown = 3.0 - Math.min(1.2, state.sector * 0.25);
+        spawnEnemyShot(t.x, t.y + 6, t.z);
+      }
+    }
+
+    // Update Enemy Projectiles
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const p = state.projectiles[i];
+      p.x = wrapCoord(p.x + p.vx * dt);
+      p.y += p.vy * dt;
+      p.z = wrapCoord(p.z + p.vz * dt);
+      p.life -= dt;
+      const d = Math.hypot(wrapDelta(state.x, p.x), wrapDelta(state.z, p.z), state.y - p.y);
+      if (d < 12) {
+        state.projectiles.splice(i, 1);
+        damageShields(12, 'SHIELDS HIT BY ENEMY FIRE!');
+        continue;
+      }
+      if (p.life <= 0) state.projectiles.splice(i, 1);
+    }
+
+    // Update Explosions
+    for (let i = state.explosions.length - 1; i >= 0; i--) {
+      state.explosions[i].t -= dt;
+      if (state.explosions[i].t <= 0) state.explosions.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  function spawnEnemyShot(x, y, z) {
+    const dx = wrapDelta(x, state.x);
+    const dz = wrapDelta(z, state.z);
+    const dy = state.y - y;
+    const len = Math.max(1, Math.hypot(dx, dy, dz));
+    const spd = 92;
+    state.projectiles.push({
+      x, y, z,
+      vx: (dx / len) * spd,
+      vy: (dy / len) * spd,
+      vz: (dz / len) * spd,
+      life: 2.5
+    });
+    AudioEngine.enemyFire();
+  }
+
+  function damageShields(amt, msg) {
+    state.shields = Math.max(0, state.shields - amt);
+    state.shieldFlash = 0.22;
+    state.shake = 0.3;
+    AudioEngine.shieldHit();
+    setStatus(msg, true);
+    if (state.shields <= 0) {
+      triggerGameOver('SHIELDS DEPLETED — HULL INTEGRITY FAILED');
+    }
+  }
+
+  /* =========================================================================
+     7. 3D FRACTAL TERRAIN & COCKPIT RENDERER (ATARI 800 XL STYLE)
+     ========================================================================= */
+  function lerpColor(hexA, hexB, t) {
+    const a = parseInt(hexA.slice(1), 16);
+    const b = parseInt(hexB.slice(1), 16);
+    const r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+    const g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+    const bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+    return `rgb(${r},${g},${bl})`;
+  }
+
+  function render() {
+    const pal = SECTOR_PALETTES[(state.sector - 1) % SECTOR_PALETTES.length];
+    const horizonY = Math.round(H * 0.46 + state.pitch * 68);
+    const shakeX = state.shake > 0 ? (Math.random() - 0.5) * 6 * state.shake : 0;
+    const shakeY = state.shake > 0 ? (Math.random() - 0.5) * 6 * state.shake : 0;
+
+    ctx.save();
+    ctx.translate(shakeX, shakeY);
+
+    // 1. Sky Gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizonY + 12));
+    skyGrad.addColorStop(0, pal.skyTop);
+    skyGrad.addColorStop(1, pal.skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Starfield
+    ctx.fillStyle = pal.stars;
+    for (const st of state.stars) {
+      let rel = st.angle - state.yaw;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      if (Math.abs(rel) < 0.72) {
+        const sx = Math.round(W * 0.5 + (rel / 0.72) * (W * 0.5));
+        const sy = Math.round(horizonY - st.elev * H * 1.15);
+        if (sy >= 0 && sy < horizonY) ctx.fillRect(sx, sy, st.bright, st.bright);
+      }
+    }
+
+    // Ground base fill below horizon
+    ctx.fillStyle = pal.ground;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // 3. Layered Fractal Mountain Ridges (Back-to-Front Painter's Algorithm)
+    const FOV = 1.15;
+    const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
+    const layers = 14;
+    const cols = 42;
+    const colW = W / (cols - 1);
+
+    for (let l = layers; l >= 1; l--) {
+      const dist = 12 + Math.pow(l / layers, 1.65) * 235;
+      const depthT = 1 - (l / layers); // 0 = far, 1 = near
+      const ridgeCol = depthT < 0.5
+        ? lerpColor(pal.ridgeFar, pal.ridgeMid, depthT * 2)
+        : lerpColor(pal.ridgeMid, pal.ridgeNear, (depthT - 0.5) * 2);
+
+      ctx.beginPath();
+      let firstX = 0;
+      for (let c = 0; c < cols; c++) {
+        const u = (c / (cols - 1)) - 0.5;
+        const rayAngle = state.yaw + u * FOV;
+        const wx = state.x + Math.sin(rayAngle) * dist;
+        const wz = state.z + Math.cos(rayAngle) * dist;
+        const h = sampleHeight(wx, wz);
+
+        const screenX = c * colW;
+        const bankOff = u * state.bank * 44;
+        const screenY = horizonY + bankOff - ((h - state.y) / dist) * 115;
+
+        if (c === 0) {
+          firstX = screenX;
+          ctx.moveTo(screenX, screenY);
+        } else {
+          ctx.lineTo(screenX, screenY);
+        }
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(firstX, H);
+      ctx.closePath();
+      ctx.fillStyle = ridgeCol;
+      ctx.fill();
+
+      // Crisp Atari ridge highlight line
+      ctx.strokeStyle = depthT > 0.65 ? pal.ridgeHi : pal.ridgeNear;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // 4. Project 3D World Objects (Beacons, Turrets, Saucers, Projectiles, Explosions)
+    const project3D = (wx, wy, wz) => {
+      const dx = wrapDelta(state.x, wx);
+      const dz = wrapDelta(state.z, wz);
+      const fwd = dx * sinY + dz * cosY;
+      if (fwd < 4 || fwd > 240) return null;
+      const right = dx * cosY - dz * sinY;
+      const u = right / (fwd * Math.tan(FOV * 0.5));
+      if (Math.abs(u) > 1.25) return null;
+      const sx = W * 0.5 + u * (W * 0.5);
+      const bankOff = u * 0.5 * state.bank * 44;
+      const sy = horizonY + bankOff - ((wy - state.y) / fwd) * 115;
+      return { sx, sy, fwd, scale: 115 / fwd };
+    };
+
+    // Crashed Ace Pilot Beacons
+    for (const b of state.beacons) {
+      if (b.resolved) continue;
+      const p = project3D(b.x, b.y, b.z);
+      if (!p) continue;
+      const s = Math.max(2, p.scale * 4.5);
+      // Wreckage hull
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(p.sx - s, p.sy - s * 0.4, s * 2, s * 0.5);
+      // Distress spire + blinking light
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(p.sx - 1, p.sy - s * 1.8, 2, s * 1.4);
+      if (Math.floor(state.time * 6) % 2 === 0) {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(p.sx - 2, p.sy - s * 2.1, 4, 4);
+      }
+    }
+
+    // Anti-Aircraft Turrets
+    for (const t of state.turrets) {
+      if (!t.alive) continue;
+      const p = project3D(t.x, t.y, t.z);
+      if (!p) continue;
+      const s = Math.max(2, p.scale * 4);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(p.sx - s * 0.7, p.sy - s, s * 1.4, s);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(p.sx - 1, p.sy - s * 1.4, 2, s * 0.5);
+    }
+
+    // Enemy Jaggi Saucers
+    for (const sc of state.saucers) {
+      if (!sc.alive) continue;
+      const p = project3D(sc.x, sc.y, sc.z);
+      if (!p) continue;
+      const s = Math.max(3, p.scale * 5.5);
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy, s * 1.5, s * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(p.sx - s * 0.5, p.sy - s * 0.55, s, s * 0.35);
+    }
+
+    // Enemy Plasma Projectiles
+    for (const pr of state.projectiles) {
+      const p = project3D(pr.x, pr.y, pr.z);
+      if (!p) continue;
+      const r = Math.max(2, p.scale * 1.8);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(p.sx - r, p.sy - r, r * 2, r * 2);
+    }
+
+    // Explosions
+    for (const ex of state.explosions) {
+      const p = project3D(ex.x, ex.y, ex.z);
+      if (!p) continue;
+      const r = (0.5 - ex.t) * 28 * (p.scale * 0.15 + 0.4);
+      ctx.fillStyle = ex.t > 0.22 ? '#fef08a' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, Math.max(3, r), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Running Pilot / Iconic Jaggi Canopy Jumpscare!
+    if (state.runner && state.runner.active) {
+      const r = state.runner;
+      if (r.state === 'running') {
+        const sc = Math.min(3.8, 38 / Math.max(4, r.dist));
+        const px = W * 0.5;
+        const py = H * 0.66 + (sc * 6);
+        const bob = Math.sin(state.time * 16) * 2 * sc;
+        // Spacesuit body (White/Cyan)
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(px - 3 * sc, py - 12 * sc + bob, 6 * sc, 8 * sc);
+        // Helmet
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(px - 2.5 * sc, py - 17 * sc + bob, 5 * sc, 5 * sc);
+        // Legs
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(px - 2.5 * sc, py - 4 * sc + bob, 2 * sc, 5 * sc);
+        ctx.fillRect(px + 0.5 * sc, py - 4 * sc - bob, 2 * sc, 5 * sc);
+      } else if (r.state === 'jaggi_attack') {
+        drawJaggiJumpscare(ctx, r.jaggiTimer);
+      }
+    }
+
+    // 6. Twin Laser Beams & Muzzle Flash
+    if (state.laserFlash > 0) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(26, H - 10);
+      ctx.lineTo(W * 0.5, H * 0.48);
+      ctx.moveTo(W - 26, H - 10);
+      ctx.lineTo(W * 0.5, H * 0.48);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // 7. Windshield Cracks
+    if (state.canopyCracks > 0) {
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.lineWidth = 1.5;
+      for (let c = 0; c < state.canopyCracks; c++) {
+        const cx = W * (0.3 + c * 0.14);
+        const cy = H * (0.35 + (c % 2) * 0.18);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(cx - 18, cy - 14);
+        ctx.moveTo(cx, cy); ctx.lineTo(cx + 22, cy - 8);
+        ctx.moveTo(cx, cy); ctx.lineTo(cx + 8, cy + 22);
+        ctx.moveTo(cx, cy); ctx.lineTo(cx - 12, cy + 16);
+        ctx.stroke();
+      }
+    }
+
+    // 8. Shield Hit Flash
+    if (state.shieldFlash > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${state.shieldFlash * 1.4})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 9. Atari Valkyrie Cockpit Struts & Targeting Reticle
+    drawCockpitFrame(ctx);
+
+    ctx.restore();
+
+    // 10. Render Long-Range Radar
+    renderRadar();
+  }
+
+  function drawJaggiJumpscare(ctx, t) {
+    // Snarling pixel-art green Jaggi alien smashing the windshield!
+    const bounce = Math.sin(t * 28) * 5;
+    const cx = W * 0.5;
+    const cy = H * 0.56 + bounce;
+
+    // Alien head & shoulders
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(cx - 56, cy - 42, 112, 95);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(cx - 46, cy - 52, 92, 76);
+
+    // Brow ridges
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(cx - 42, cy - 36, 32, 10);
+    ctx.fillRect(cx + 10, cy - 36, 32, 10);
+
+    // Glowing yellow-red eyes
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(cx - 34, cy - 24, 18, 12);
+    ctx.fillRect(cx + 16, cy - 24, 18, 12);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx - 26, cy - 21, 6, 6);
+    ctx.fillRect(cx + 20, cy - 21, 6, 6);
+
+    // Snarling fangs mouth
+    ctx.fillStyle = '#450a0a';
+    ctx.fillRect(cx - 32, cy + 2, 64, 24);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(cx - 28 + i * 10, cy + 2, 5, 7);
+      ctx.fillRect(cx - 25 + i * 10, cy + 19, 5, 7);
+    }
+
+    // Clawed hands slamming the glass
+    const clawY = cy - 10 + Math.cos(t * 24) * 12;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(cx - 88, clawY, 24, 34);
+    ctx.fillRect(cx + 64, clawY, 24, 34);
+    ctx.fillStyle = '#fef08a';
+    for (let c = 0; c < 3; c++) {
+      ctx.fillRect(cx - 86 + c * 8, clawY - 8, 4, 10);
+      ctx.fillRect(cx + 66 + c * 8, clawY - 8, 4, 10);
+    }
+  }
+
+  function drawCockpitFrame(ctx) {
+    // Angled Valkyrie Canopy Struts
+    ctx.fillStyle = '#1b1f2a';
+    // Left strut
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(38, 0); ctx.lineTo(14, H); ctx.lineTo(0, H);
+    ctx.closePath(); ctx.fill();
+    // Right strut
+    ctx.beginPath();
+    ctx.moveTo(W, 0); ctx.lineTo(W - 38, 0); ctx.lineTo(W - 14, H); ctx.lineTo(W, H);
+    ctx.closePath(); ctx.fill();
+    // Top visor bar
+    ctx.fillRect(0, 0, W, 10);
+    // Bottom dashboard lip
+    ctx.fillRect(0, H - 10, W, 10);
+
+    // Strut metallic edge highlights
+    ctx.strokeStyle = '#4b5563';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(38, 0); ctx.lineTo(14, H);
+    ctx.moveTo(W - 38, 0); ctx.lineTo(W - 14, H);
+    ctx.stroke();
+
+    // Targeting Reticle
+    if (state.mode === 'playing' && state.systemsOn) {
+      const rx = W * 0.5, ry = H * 0.48;
+      ctx.strokeStyle = state.laserFlash > 0 ? '#fef08a' : 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx - 9, ry - 7, 18, 14);
+      ctx.beginPath();
+      ctx.moveTo(rx - 14, ry); ctx.lineTo(rx - 5, ry);
+      ctx.moveTo(rx + 5, ry); ctx.lineTo(rx + 14, ry);
+      ctx.moveTo(rx, ry - 11); ctx.lineTo(rx, ry - 4);
+      ctx.moveTo(rx, ry + 4); ctx.lineTo(rx, ry + 11);
+      ctx.stroke();
+    }
+  }
+
+  function renderRadar() {
+    const rw = radarCanvas.width, rh = radarCanvas.height;
+    const cx = rw * 0.5, cy = rh * 0.5, rad = rw * 0.46;
+
+    rctx.fillStyle = '#031208';
+    rctx.fillRect(0, 0, rw, rh);
+
+    // Range rings & crosshairs
+    rctx.strokeStyle = 'rgba(34, 197, 94, 0.25)';
+    rctx.lineWidth = 1;
+    rctx.beginPath();
+    rctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    rctx.arc(cx, cy, rad * 0.55, 0, Math.PI * 2);
+    rctx.moveTo(cx - rad, cy); rctx.lineTo(cx + rad, cy);
+    rctx.moveTo(cx, cy - rad); rctx.lineTo(cx, cy + rad);
+    rctx.stroke();
+
+    if (!state.systemsOn && state.mode === 'playing') return;
+
+    // Radar sweep line
+    const sweepAng = (state.time * 2.4) % (Math.PI * 2);
+    rctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+    rctx.beginPath();
+    rctx.moveTo(cx, cy);
+    rctx.lineTo(cx + Math.cos(sweepAng) * rad, cy + Math.sin(sweepAng) * rad);
+    rctx.stroke();
+
+    const range = 300;
+    const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
+    const plotBlip = (wx, wz, color, size) => {
+      const dx = wrapDelta(state.x, wx);
+      const dz = wrapDelta(state.z, wz);
+      const fwd = dx * sinY + dz * cosY;
+      const right = dx * cosY - dz * sinY;
+      const px = cx + (right / range) * rad;
+      const py = cy - (fwd / range) * rad;
+      if (Math.hypot(px - cx, py - cy) < rad - 2) {
+        rctx.fillStyle = color;
+        rctx.fillRect(px - size * 0.5, py - size * 0.5, size, size);
+      }
+    };
+
+    // Plot Beacons (Blinking Green/Yellow)
+    const blink = Math.floor(state.time * 5) % 2 === 0;
+    for (const b of state.beacons) {
+      if (b.resolved) continue;
+      plotBlip(b.x, b.z, blink ? '#4ade80' : '#facc15', 5);
+    }
+    // Plot Enemies (Red)
+    for (const s of state.saucers) if (s.alive) plotBlip(s.x, s.z, '#ef4444', 4);
+    for (const t of state.turrets) if (t.alive) plotBlip(t.x, t.z, '#f97316', 3);
+
+    // Center Player Triangle
+    rctx.fillStyle = '#38bdf8';
+    rctx.beginPath();
+    rctx.moveTo(cx, cy - 4);
+    rctx.lineTo(cx - 3, cy + 3);
+    rctx.lineTo(cx + 3, cy + 3);
+    rctx.closePath();
+    rctx.fill();
+  }
+
+  /* =========================================================================
+     8. HUD & UI BINDINGS
+     ========================================================================= */
+  function updateHUD() {
+    const agl = Math.max(0, Math.round(state.y - sampleHeight(state.x, state.z)));
+    const hdg = ((Math.round((state.yaw * 180) / Math.PI) % 360) + 360) % 360;
+    document.getElementById('valAlt').textContent = `${agl}m`;
+    document.getElementById('barAlt').style.width = `${Math.min(100, (state.y / MAX_ALT) * 100)}%`;
+
+    document.getElementById('valSpd').textContent = `${Math.round(state.throttle * 100)}%`;
+    document.getElementById('barSpd').style.width = `${state.throttle * 100}%`;
+
+    document.getElementById('valShd').textContent = `${Math.round(state.shields)}%`;
+    const shdBar = document.getElementById('barShd');
+    shdBar.style.width = `${state.shields}%`;
+    shdBar.style.background = state.shields > 35 ? 'var(--green)' : 'var(--red)';
+
+    document.getElementById('valHdg').textContent = `${String(hdg).padStart(3, '0')}°`;
+    document.getElementById('barHdg').style.width = `${(hdg / 360) * 100}%`;
+
+    document.getElementById('horizonLabel').textContent = state.landed
+      ? 'LANDED'
+      : `PITCH ${Math.round(state.pitch * 90)}°`;
+
+    document.getElementById('valScore').textContent = String(state.score).padStart(5, '0');
+    document.getElementById('valSector').textContent = state.sector;
+    document.getElementById('valPilots').textContent = `${state.pilotsRescued} / ${state.pilotsRequired}`;
+
+    // Switches visual state
+    const swSys = document.getElementById('swSystems');
+    swSys.classList.toggle('on', state.systemsOn);
+    swSys.classList.toggle('warn', !state.systemsOn);
+    document.getElementById('lblSystems').textContent = state.systemsOn ? 'ON' : 'OFF';
+    document.getElementById('lblSystems').style.color = state.systemsOn ? '#4ade80' : '#fca5a5';
+
+    const swAir = document.getElementById('swAirlock');
+    swAir.classList.toggle('on', state.airlockOpen);
+    document.getElementById('lblAirlock').textContent = state.airlockOpen ? 'OPEN' : 'CLOSED';
+    document.getElementById('lblAirlock').style.color = state.airlockOpen ? '#fde047' : '#9ca3af';
+
+    const swLand = document.getElementById('swLand');
+    swLand.classList.toggle('on', state.landed);
+    document.getElementById('lblLand').textContent = state.landed ? 'TAKE OFF' : 'LAND';
+    document.getElementById('lblLandSub').textContent = state.landed ? 'GROUNDED' : 'IN FLIGHT';
+
+    const swMother = document.getElementById('swMother');
+    const motherReady = state.pilotsRescued >= state.pilotsRequired;
+    swMother.classList.toggle('ready', motherReady);
+    document.getElementById('lblMother').textContent = motherReady ? 'READY!' : 'LOCKED';
+    document.getElementById('lblMother').style.color = motherReady ? '#fde047' : '#9ca3af';
+
+    const swPause = document.getElementById('swPause');
+    swPause.classList.toggle('warn', state.paused);
+    document.getElementById('lblPause').textContent = state.paused ? 'PAUSED' : 'ACTIVE';
+  }
+
+  // Keyboard Listeners
+  window.addEventListener('keydown', e => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys[e.code] = true;
+    AudioEngine.init();
+
+    if (e.repeat) return;
+    if (e.code === 'KeyE' || e.code === 'Digit1') toggleSystems();
+    else if (e.code === 'KeyO' || e.code === 'Digit2') toggleAirlock();
+    else if (e.code === 'KeyL') toggleLandTakeoff();
+    else if (e.code === 'KeyM') ascendMothership();
+    else if (e.code === 'KeyP') {
+      if (state.mode === 'playing') {
+        state.paused = !state.paused;
+        setStatus(state.paused ? 'MISSION PAUSED — PRESS [P] TO RESUME' : 'MISSION RESUMED', false);
+        updateHUD();
+      }
+    } else if (e.code === 'Space' || e.code === 'KeyF') {
+      fireLasers();
+    }
+  });
+
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Cockpit Switch Clicks
+  document.getElementById('swSystems').addEventListener('click', () => { AudioEngine.init(); toggleSystems(); });
+  document.getElementById('swAirlock').addEventListener('click', () => { AudioEngine.init(); toggleAirlock(); });
+  document.getElementById('swLand').addEventListener('click', () => { AudioEngine.init(); toggleLandTakeoff(); });
+  document.getElementById('swFire').addEventListener('click', () => { AudioEngine.init(); fireLasers(); });
+  document.getElementById('swMother').addEventListener('click', () => { AudioEngine.init(); ascendMothership(); });
+  document.getElementById('swPause').addEventListener('click', () => {
+    if (state.mode === 'playing') {
+      state.paused = !state.paused;
+      updateHUD();
+    }
+  });
+
+  // Mobile Touch D-Pad & Throttle
+  document.querySelectorAll('.t-btn').forEach(btn => {
+    const code = btn.dataset.key;
+    const press = e => { e.preventDefault(); AudioEngine.init(); keys[code] = true; };
+    const release = e => { e.preventDefault(); keys[code] = false; };
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  });
+
+  // Sector Picker & Launch
+  let chosenSector = 1;
+  document.querySelectorAll('.sector-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sector-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      chosenSector = Number(btn.dataset.sec);
+    });
+  });
+
+  document.getElementById('btnLaunch').addEventListener('click', () => {
+    AudioEngine.init();
+    startSector(chosenSector, true);
+  });
+
+  document.getElementById('btnRestart').addEventListener('click', () => {
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('titleOverlay').classList.remove('hidden');
+    document.getElementById('titleHighScore').textContent = `HIGH SCORE: ${String(highScore).padStart(5, '0')}`;
+    state.mode = 'title';
+  });
+
+  // Top Utility Bar Controls
+  document.getElementById('btnAudio').addEventListener('click', e => {
+    AudioEngine.init();
+    AudioEngine.enabled = !AudioEngine.enabled;
+    e.target.textContent = AudioEngine.enabled ? '🔊 AUDIO ON' : '🔇 MUTED';
+    e.target.classList.toggle('active', AudioEngine.enabled);
+  });
+
+  document.getElementById('btnCrt').addEventListener('click', e => {
+    const crt = document.getElementById('crtOverlay');
+    const isOff = crt.classList.toggle('off');
+    e.target.textContent = isOff ? '📺 CRT OFF' : '📺 CRT ON';
+    e.target.classList.toggle('active', !isOff);
+  });
+
+  const helpModal = document.getElementById('helpModal');
+  document.getElementById('btnHelp').addEventListener('click', () => helpModal.classList.add('open'));
+  document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.remove('open'));
+  helpModal.addEventListener('click', e => { if (e.target === helpModal) helpModal.classList.remove('open'); });
+
+  // Download Self-Contained PWA (.html)
+  document.getElementById('btnDownload').addEventListener('click', () => {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rescue-on-fractalus-pwa.html';
+    a.click();
+  });
+
+  /* =========================================================================
+     9. MAIN LOOP
+     ========================================================================= */
+  let lastTime = performance.now();
+  function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = () => {
+    generateFractalTerrain(1);
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>

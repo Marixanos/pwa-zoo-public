@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#03060c" />
+  <meta name="description" content="MORPHOGENESIS 3D: TURING SCULPTURE — True 3D GPU-accelerated Gray-Scott Reaction-Diffusion sculpture rendered with WebGL2 isosurface raymarching, PBR, SSS, and HDR bloom." />
+  <title>MORPHOGENESIS 3D: TURING SCULPTURE</title>
+  <style>
+    /* =========================================================================
+       1. LUXURY OBSIDIAN & FROSTED-GLASS DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --obsidian: #03060c;
+      --glass-bg: rgba(7, 12, 22, 0.64);
+      --glass-strong: rgba(5, 9, 18, 0.88);
+      --glass-border: rgba(195, 225, 255, 0.14);
+      --glass-border-hover: rgba(232, 198, 132, 0.50);
+      --text-primary: #f4f7fc;
+      --text-secondary: #93acc4;
+      --text-muted: #58718a;
+      --gold: #e8c684;
+      --gold-glow: rgba(232, 198, 132, 0.28);
+      --cyan: #2ee8dc;
+      --cyan-glow: rgba(46, 232, 220, 0.25);
+      --crimson: #ff4d6d;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-luxury: 0 18px 50px rgba(0, 2, 8, 0.75);
+      --font-serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+    }
+
+    /* =========================================================================
+       2. FULLSCREEN WEBGL2 VIEWPORT
+       ========================================================================= */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #gl-canvas.sculpt-cursor { cursor: crosshair; }
+    #gl-canvas:active:not(.sculpt-cursor) { cursor: grabbing; }
+
+    /* =========================================================================
+       3. HUD LAYERS & CINEMA MODE
+       ========================================================================= */
+    .hud-layer {
+      transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.hud-hidden .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Top Floating Header & Telemetry */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .top-hud > * { pointer-events: auto; }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 12px var(--gold);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      font-weight: 400;
+      letter-spacing: 0.17em;
+      white-space: nowrap;
+    }
+
+    .telemetry-pill {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 7px 15px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      font-variant-numeric: tabular-nums;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .telemetry-pill::-webkit-scrollbar { display: none; }
+
+    .tele-item {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .tele-lbl {
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .tele-val {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .tele-val.gold { color: var(--gold); }
+    .tele-val.cyan { color: var(--cyan); }
+
+    .tele-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(195, 225, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* Bottom Floating Quick-Bar */
+    .bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-luxury);
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .bottom-dock::-webkit-scrollbar { display: none; }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(195, 225, 255, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .slicer-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px;
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .slicer-inline input[type="range"] {
+      width: 72px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text-primary);
+      border-color: var(--glass-border-hover);
+    }
+
+    .btn.active {
+      background: rgba(232, 198, 132, 0.18);
+      border-color: rgba(232, 198, 132, 0.55);
+      color: #fff4dd;
+      box-shadow: 0 0 12px var(--gold-glow);
+    }
+
+    .btn-gold {
+      background: rgba(232, 198, 132, 0.12);
+      border-color: rgba(232, 198, 132, 0.36);
+      color: #f6e7c8;
+    }
+
+    .btn-gold:hover {
+      background: rgba(232, 198, 132, 0.24);
+      border-color: var(--gold);
+    }
+
+    .btn-rect {
+      border-radius: var(--radius-sm);
+      border-color: var(--glass-border);
+      padding: 6px 9px;
+    }
+
+    .btn-icon {
+      width: 31px;
+      height: 31px;
+      padding: 0;
+    }
+
+    /* =========================================================================
+       4. COLLAPSIBLE STUDIO INSPECTOR DRAWER
+       ========================================================================= */
+    .studio-drawer {
+      position: fixed;
+      top: 68px;
+      right: 16px;
+      bottom: 76px;
+      width: 346px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      background: var(--glass-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-luxury);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .studio-drawer.collapsed {
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .drawer-head h2 {
+      font-family: var(--font-serif);
+      font-size: 0.86rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 13px 15px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(232, 198, 132, 0.25) transparent;
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(195, 225, 255, 0.08);
+    }
+
+    .section:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .section-title {
+      font-size: 0.63rem;
+      font-weight: 600;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    .palette-btn {
+      justify-content: space-between;
+      padding: 7px 10px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    /* Interactive 2D (F, k) Phase-Space Pad */
+    .phase-wrap {
+      position: relative;
+      width: 100%;
+      height: 138px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(195, 225, 255, 0.18);
+      background: #020812;
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #phase-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Sliders & Toggles */
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+    }
+
+    .slider-meta label { color: var(--text-secondary); }
+    .slider-meta span { font-family: var(--font-mono); color: var(--text-primary); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(195, 225, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid #03060c;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 19px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(195, 225, 255, 0.16);
+      border: 1px solid var(--glass-border);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .switch-track:before {
+      content: "";
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      left: 2px;
+      bottom: 2px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      transition: 0.2s;
+    }
+
+    input:checked + .switch-track {
+      background: rgba(232, 198, 132, 0.32);
+      border-color: var(--gold);
+    }
+
+    input:checked + .switch-track:before {
+      transform: translateX(17px);
+      background: var(--gold);
+    }
+
+    /* Toast & Error Overlay */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--gold);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      box-shadow: var(--shadow-luxury);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .cinema-hint {
+      position: fixed;
+      bottom: 14px;
+      right: 18px;
+      z-index: 15;
+      font-size: 0.64rem;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(3, 6, 12, 0.96);
+    }
+
+    .error-card {
+      max-width: 540px;
+      width: 100%;
+      background: #081322;
+      border: 1px solid rgba(255, 77, 109, 0.5);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .error-card h3 { color: var(--crimson); font-size: 1rem; }
+    .error-card pre {
+      background: #03060c;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #fda4af;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 900px) {
+      .tele-hide-sm, .cinema-hint, .slicer-inline { display: none; }
+      .brand-title { font-size: 0.78rem; letter-spacing: 0.11em; }
+      .top-hud { top: 10px; left: 10px; right: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas" aria-label="MORPHOGENESIS 3D: TURING SCULPTURE WebGL2 Canvas"></canvas>
+
+  <!-- Top Floating Brand & GPU Telemetry -->
+  <header class="top-hud hud-layer">
+    <div class="brand-pill">
+      <span class="brand-dot"></span>
+      <span class="brand-title">MORPHOGENESIS 3D: TURING SCULPTURE</span>
+    </div>
+
+    <div class="telemetry-pill">
+      <div class="tele-item"><span class="tele-lbl">FPS</span><span class="tele-val gold" id="t-fps">60</span></div>
+      <div class="tele-sep tele-hide-sm"></div>
+      <div class="tele-item tele-hide-sm"><span class="tele-lbl">Frame</span><span class="tele-val" id="t-ms">16.6ms</span></div>
+      <div class="tele-sep"></div>
+      <div class="tele-item"><span class="tele-lbl">Grid</span><span class="tele-val cyan" id="t-grid">64³</span></div>
+      <div class="tele-sep tele-hide-sm"></div>
+      <div class="tele-item tele-hide-sm"><span class="tele-lbl">Mass</span><span class="tele-val" id="t-mass">--%</span></div>
+    </div>
+  </header>
+
+  <!-- Collapsible Right Studio Inspector -->
+  <aside class="studio-drawer hud-layer" id="studio-drawer">
+    <div class="drawer-head">
+      <h2>Sculpture Studio</h2>
+      <button class="btn btn-icon" id="btn-close-studio" style="width:28px;height:28px;" title="Collapse Studio">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 6 Museum-Grade Material Palettes -->
+      <div class="section">
+        <div class="section-title"><span>Museum Material Shader</span></div>
+        <div class="grid-2">
+          <button class="btn btn-rect palette-btn active" data-palette="0">
+            <span>Porcelain &amp; Gold</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#fff8ec,#e2b44c,#2c2317);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="1">
+            <span>Abyssal Biolume</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#2ee8dc,#e83aa0,#0b1332);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="2">
+            <span>Imperial Jade</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#86efac,#059669,#04241b);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="3">
+            <span>Volcanic Magma</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#fef08a,#f97316,#151214);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="4">
+            <span>Iridescent Pearl</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#f8fafc,#a78bfa,#38bdf8);"></span>
+          </button>
+          <button class="btn btn-rect palette-btn" data-palette="5">
+            <span>Living Reef</span>
+            <span class="swatch" style="background:linear-gradient(135deg,#fda4af,#e11d48,#14b8a6);"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 6 Curated 3D Gray-Scott Presets -->
+      <div class="section">
+        <div class="section-title"><span>3D Gray-Scott Presets</span></div>
+        <div class="grid-2">
+          <button class="btn btn-rect active" data-preset="coral">3D Brain Coral</button>
+          <button class="btn btn-rect" data-preset="gyroid">Gyroid Sponge</button>
+          <button class="btn btn-rect" data-preset="tubule">Tubule Coral</button>
+          <button class="btn btn-rect" data-preset="mitosis">Mitosis Spores</button>
+          <button class="btn btn-rect" data-preset="soliton">Soliton Lattice</button>
+          <button class="btn btn-rect" data-preset="chaos">Abyssal Chaos</button>
+        </div>
+      </div>
+
+      <!-- Interactive 2D (F, k) Phase-Space Pad -->
+      <div class="section">
+        <div class="section-title">
+          <span>(F, k) Phase-Space Pad</span>
+          <span style="font-size:0.58rem;color:var(--text-secondary);">Drag to Morph</span>
+        </div>
+        <div class="phase-wrap">
+          <canvas id="phase-canvas"></canvas>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-f">Feed Rate (F)</label><span id="v-f">0.0545</span></div>
+          <input type="range" id="sl-f" min="0.014" max="0.072" step="0.0005" value="0.0545" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-k">Kill Rate (k)</label><span id="v-k">0.0620</span></div>
+          <input type="range" id="sl-k" min="0.045" max="0.068" step="0.0005" value="0.0620" />
+        </div>
+      </div>
+
+      <!-- 3D Domain Shape & Seed Generators -->
+      <div class="section">
+        <div class="section-title"><span>Sculptural Domain &amp; Seeds</span></div>
+        <div class="grid-4">
+          <button class="btn btn-rect active" data-domain="0">Sphere</button>
+          <button class="btn btn-rect" data-domain="1">Cube</button>
+          <button class="btn btn-rect" data-domain="2">Torus</button>
+          <button class="btn btn-rect" data-domain="3">Full</button>
+        </div>
+        <div class="grid-2" style="margin-top:2px;">
+          <button class="btn btn-rect" data-seed="0">Core Burst</button>
+          <button class="btn btn-rect" data-seed="1">Shell Ring</button>
+          <button class="btn btn-rect" data-seed="2">Multi-Spore</button>
+          <button class="btn btn-rect" data-seed="3">Twin Helix</button>
+        </div>
+      </div>
+
+      <!-- 3D Engine & Raymarcher Parameters -->
+      <div class="section">
+        <div class="section-title"><span>3D Compute &amp; Raymarcher</span></div>
+        <div class="grid-3">
+          <button class="btn btn-rect active" data-res="64">64³</button>
+          <button class="btn btn-rect" data-res="80">80³ Ultra</button>
+          <button class="btn btn-rect" data-res="96">96³ Max</button>
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-steps">Sub-Steps / Frame</label><span id="v-steps">3</span></div>
+          <input type="range" id="sl-steps" min="0" max="8" step="1" value="3" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-iso">Isosurface Threshold</label><span id="v-iso">0.24</span></div>
+          <input type="range" id="sl-iso" min="0.10" max="0.42" step="0.01" value="0.24" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-slice">Cross-Section Slice</label><span id="v-slice">+1.00</span></div>
+          <input type="range" id="sl-slice" min="-1.0" max="1.0" step="0.02" value="1.0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-sss">Subsurface Scattering</label><span id="v-sss">0.85</span></div>
+          <input type="range" id="sl-sss" min="0.0" max="1.6" step="0.05" value="0.85" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-meta"><label for="sl-bloom">HDR Bloom</label><span id="v-bloom">0.80</span></div>
+          <input type="range" id="sl-bloom" min="0.0" max="1.6" step="0.05" value="0.80" />
+        </div>
+        <div class="toggle-row">
+          <span>Core-to-Shell F/k Gradient</span>
+          <label class="switch"><input type="checkbox" id="chk-grad" /><span class="switch-track"></span></label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Quick-Bar -->
+  <nav class="bottom-dock hud-layer" aria-label="Camera, Sculpting and Studio Controls">
+    <button class="btn" data-cam="orbit">Orbit</button>
+    <button class="btn active" data-cam="cinema">Auto-Cinema</button>
+    <button class="btn" data-cam="macro">Macro</button>
+    <div class="dock-sep"></div>
+    <button class="btn active" data-tool="orbit">Look</button>
+    <button class="btn" data-tool="inject">Inject V</button>
+    <button class="btn" data-tool="carve">Carve U</button>
+    <div class="dock-sep"></div>
+    <div class="slicer-inline" title="Interactive Cross-Section Slice Plane">
+      <span>Slice</span>
+      <input type="range" id="sl-slice-quick" min="-1.0" max="1.0" step="0.02" value="1.0" />
+    </div>
+    <div class="dock-sep"></div>
+    <button class="btn btn-icon active" id="btn-play" title="Pause / Play (Space)">
+      <svg id="ico-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      <svg id="ico-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btn-audio" title="Toggle Crystal Harmonic Audio">
+      <svg id="ico-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      <svg id="ico-sound" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e8c684" stroke-width="2" stroke-linecap="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btn-hud" title="Pure Cinema Mode (H)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button class="btn" id="btn-snap" title="PNG Snapshot (S)">PNG</button>
+    <button class="btn" id="btn-studio">Studio</button>
+    <button class="btn btn-gold" id="btn-save">Save PWA</button>
+  </nav>
+
+  <div class="cinema-hint hud-layer">Drag Orbit • Shift+Drag 3D Sculpt • Space Pause • R Reseed • S PNG • H Cinema</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div id="error-overlay">
+    <div class="error-card">
+      <h3>WebGL2 Initialization Notice</h3>
+      <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.45;">MORPHOGENESIS 3D requires WebGL2 (GLSL ES 3.00 &amp; 3D Textures). Details:</p>
+      <pre id="error-log"></pre>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+         1. SELF-CONTAINED PWA MANIFEST & INLINE SERVICE WORKER
+         ========================================================================= */
+      function initPWA() {
+        try {
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs><radialGradient id="g" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="#fff4dd"/><stop offset="50%" stop-color="#d4a238"/><stop offset="100%" stop-color="#03060c"/></radialGradient></defs>
+            <rect width="512" height="512" rx="116" fill="#03060c"/>
+            <circle cx="256" cy="256" r="164" fill="url(#g)" opacity="0.92"/>
+            <path d="M150 250 C170 175, 240 165, 265 225 C290 285, 355 265, 362 205 M175 320 C225 365, 320 355, 345 290" fill="none" stroke="#03060c" stroke-width="24" stroke-linecap="round" opacity="0.65"/>
+          </svg>`;
+          const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+          const manifest = {
+            name: "MORPHOGENESIS 3D: TURING SCULPTURE",
+            short_name: "Turing 3D",
+            description: "True 3D GPU-accelerated Gray-Scott Reaction-Diffusion sculpture in WebGL2",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#03060c",
+            theme_color: "#03060c",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+          };
+          const link = document.createElement("link");
+          link.rel = "manifest";
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+          document.head.appendChild(link);
+
+          if ("serviceWorker" in navigator) {
+            const sw = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+            navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "application/javascript" }))).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         2. PROCEDURAL CRYSTAL HARMONIC WEB AUDIO SYNTHESIZER
+         ========================================================================= */
+      class CrystalAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.master = null;
+          this.filter = null;
+          this.lastChime = 0;
+        }
+
+        toggle() {
+          if (!this.ctx) {
+            try {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this._init();
+            } catch (_) { return false; }
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          this.enabled = !this.enabled;
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(this.enabled ? 0.24 : 0.0, now, 0.35);
+          return this.enabled;
+        }
+
+        _init() {
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0;
+          this.master.connect(this.ctx.destination);
+
+          this.filter = this.ctx.createBiquadFilter();
+          this.filter.type = "lowpass";
+          this.filter.frequency.value = 320;
+          this.filter.Q.value = 2.0;
+          this.filter.connect(this.master);
+
+          [110.0, 164.81, 220.0].forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = idx === 1 ? "triangle" : "sine";
+            osc.frequency.value = f;
+            const g = this.ctx.createGain();
+            g.gain.value = idx === 0 ? 0.22 : 0.09;
+            osc.connect(g);
+            g.connect(this.filter);
+            osc.start();
+          });
+        }
+
+        modulate(motion) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          this.filter.frequency.setTargetAtTime(240 + Math.min(1, motion) * 680, now, 0.2);
+        }
+
+        playSculptResonance(heightNorm) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastChime < 0.14) return;
+          this.lastChime = now;
+
+          const scale = [329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99];
+          const idx = Math.max(0, Math.min(scale.length - 1, Math.floor((heightNorm * 0.5 + 0.5) * scale.length)));
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(scale[idx], now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.055, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 1.15);
+        }
+      }
+
+      const audio = new CrystalAudio();
+
+      /* =========================================================================
+         3. MINIMAL 3D MATRIX MATH
+         ========================================================================= */
+      function mat4Perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5);
+        const nf = 1.0 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect; out[5] = f;
+        out[10] = (far + near) * nf; out[11] = -1;
+        out[14] = 2 * far * near * nf;
+        return out;
+      }
+
+      function mat4LookAt(out, ex, ey, ez, cx, cy, cz, ux, uy, uz) {
+        let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+        const zl = Math.hypot(zx, zy, zz) || 1;
+        zx /= zl; zy /= zl; zz /= zl;
+        let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx;
+        const xl = Math.hypot(xx, xy, xz) || 1;
+        xx /= xl; xy /= xl; xz /= xl;
+        const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * ex + xy * ey + xz * ez);
+        out[13] = -(yx * ex + yy * ey + yz * ez);
+        out[14] = -(zx * ex + zy * ey + zz * ez);
+        out[15] = 1;
+        return out;
+      }
+
+      function mat4Multiply(out, a, b) {
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+          out[col * 4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+          out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+          out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      /* =========================================================================
+         4. CONFIGURATION & CURATED 3D GRAY-SCOTT PRESETS
+         ========================================================================= */
+      const PRESETS = {
+        coral:   { name: "3D Brain Coral",  F: 0.0545, k: 0.0620, seed: 0, warmup: 220 },
+        gyroid:  { name: "Gyroid Sponge",   F: 0.0370, k: 0.0600, seed: 2, warmup: 210 },
+        tubule:  { name: "Tubule Coral",    F: 0.0460, k: 0.0630, seed: 1, warmup: 220 },
+        mitosis: { name: "Mitosis Spores",  F: 0.0290, k: 0.0570, seed: 2, warmup: 200 },
+        soliton: { name: "Soliton Lattice", F: 0.0220, k: 0.0590, seed: 1, warmup: 210 },
+        chaos:   { name: "Abyssal Chaos",   F: 0.0180, k: 0.0510, seed: 3, warmup: 190 }
+      };
+
+      const cfg = {
+        gridSize: 64,       // 64, 80, 96
+        F: 0.0545,
+        k: 0.0620,
+        subSteps: 3,
+        isoThreshold: 0.24,
+        slicePlane: 1.0,    // -1.0 .. +1.0
+        sssStrength: 0.85,
+        bloomStrength: 0.80,
+        domain: 0,          // 0: Sphere, 1: Rounded Cube, 2: Torus, 3: Full Box
+        coreGrad: false,
+        palette: 0,         // 0..5
+        camMode: "cinema",  // orbit | cinema | macro
+        tool: "orbit",      // orbit | inject | carve
+        paused: false
+      };
+
+      /* =========================================================================
+         5. GLSL ES 3.00 SHADERS
+         ========================================================================= */
+      // Fast single fullscreen triangle (no vertex buffer needed)
+      const VS_TRI = `#version 300 es
+      out vec2 vUv;
+      void main() {
+        vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+
+      // 3D Seed Generator Shader (renders slice z of TEXTURE_3D)
+      const FS_SEED_3D = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform float uZ;        // 0..1 slice coordinate
+      uniform int uSeedType;   // 0: Core Burst, 1: Shell Ring, 2: Multi-Spore, 3: Twin Helix
+      uniform float uRand;
+
+      float hash3(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
+      void main() {
+        vec3 p = vec3(vUv, uZ) * 2.0 - 1.0; // [-1, 1]^3
+        float r = length(p);
+        float u = 1.0;
+        float v = 0.0;
+
+        if (uSeedType == 0) {
+          // Core Burst: perturbed inner sphere + organic satellite pods
+          float n = sin(p.x * 9.0 + uRand * 6.0) * cos(p.y * 9.0) * sin(p.z * 9.0) * 0.12;
+          if (r < 0.36 + n) v = 0.9;
+          else if (abs(r - 0.56 + n * 0.7) < 0.055 && sin(atan(p.y, p.x) * 5.0) > 0.2) v = 0.85;
+        } else if (uSeedType == 1) {
+          // Shell Ring: hollow spherical shell + equatorial ring
+          float dShell = abs(r - 0.52);
+          float dTorus = length(vec2(length(p.xz) - 0.56, p.y));
+          if (dShell < 0.065 || dTorus < 0.09) v = 0.9;
+        } else if (uSeedType == 2) {
+          // Multi-Spore: distributed 3D seed spheres inside radius 0.72
+          vec3 cell = floor((p + 1.0) * 4.5);
+          vec3 f = fract((p + 1.0) * 4.5) - 0.5;
+          float h = hash3(cell + uRand * 19.0);
+          if (r < 0.74 && h > 0.62 && length(f) < 0.26) v = 0.9;
+        } else {
+          // Twin Helix: intertwined 3D DNA-like ribbons
+          float ang = p.y * 6.28318 * 1.4 + uRand * 6.28;
+          vec3 h1 = vec3(cos(ang) * 0.38, p.y, sin(ang) * 0.38);
+          vec3 h2 = vec3(-cos(ang) * 0.38, p.y, -sin(ang) * 0.38);
+          if (abs(p.y) < 0.76 && (length(p - h1) < 0.11 || length(p - h2) < 0.11)) v = 0.9;
+        }
+
+        if (v > 0.1) {
+          u = 0.50;
+          v = 0.26 + hash3(p * 37.0 + uRand) * 0.14;
+        }
+        fragColor = vec4(u, v, 0.0, 1.0);
+      }`;
+
+      // 3D Gray-Scott PDE Compute Shader (Normalized 19-point Isotropic 3D Laplacian)
+      const FS_PDE_3D = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler3D uVol;
+      uniform float uZ;
+      uniform float uInvDim;
+      uniform float uF;
+      uniform float uK;
+      uniform int uDomain;      // 0: Sphere, 1: Rounded Cube, 2: Torus, 3: Full Box
+      uniform float uCoreGrad;
+
+      float domainSdf(vec3 p, int dom) {
+        if (dom == 0) {
+          return length(p) - 0.86;
+        } else if (dom == 1) {
+          vec3 q = abs(p) - vec3(0.68);
+          return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - 0.14;
+        } else if (dom == 2) {
+          vec2 q = vec2(length(p.xz) - 0.56, p.y);
+          return length(q) - 0.30;
+        }
+        return -1.0; // Full Box
+      }
+
+      void main() {
+        vec3 uvw = vec3(vUv, uZ);
+        float d = uInvDim;
+
+        vec2 c = texture(uVol, uvw).rg;
+
+        // 6 Face neighbors (weight 1/12 = 0.0833333 each -> sum 0.5)
+        vec2 faces =
+          texture(uVol, uvw + vec3( d, 0.0, 0.0)).rg +
+          texture(uVol, uvw + vec3(-d, 0.0, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0,  d, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0, -d, 0.0)).rg +
+          texture(uVol, uvw + vec3(0.0, 0.0,  d)).rg +
+          texture(uVol, uvw + vec3(0.0, 0.0, -d)).rg;
+
+        // 12 Edge neighbors (weight 1/24 = 0.0416667 each -> sum 0.5)
+        vec2 edges =
+          texture(uVol, uvw + vec3( d,  d, 0.0)).rg +
+          texture(uVol, uvw + vec3( d, -d, 0.0)).rg +
+          texture(uVol, uvw + vec3(-d,  d, 0.0)).rg +
+          texture(uVol, uvw + vec3(-d, -d, 0.0)).rg +
+          texture(uVol, uvw + vec3( d, 0.0,  d)).rg +
+          texture(uVol, uvw + vec3( d, 0.0, -d)).rg +
+          texture(uVol, uvw + vec3(-d, 0.0,  d)).rg +
+          texture(uVol, uvw + vec3(-d, 0.0, -d)).rg +
+          texture(uVol, uvw + vec3(0.0,  d,  d)).rg +
+          texture(uVol, uvw + vec3(0.0,  d, -d)).rg +
+          texture(uVol, uvw + vec3(0.0, -d,  d)).rg +
+          texture(uVol, uvw + vec3(0.0, -d, -d)).rg;
+
+        vec2 lap = -c + faces * 0.08333333 + edges * 0.04166667;
+
+        vec3 p = uvw * 2.0 - 1.0;
+        float F = uF;
+        float k = uK;
+        if (uCoreGrad > 0.5) {
+          float rad = clamp(length(p), 0.0, 1.0);
+          F = clamp(uF + (rad - 0.5) * 0.014, 0.014, 0.075);
+        }
+
+        const float Du = 0.20;
+        const float Dv = 0.10;
+        float uvv = c.x * c.y * c.y;
+
+        float nextU = clamp(c.x + (Du * lap.x - uvv + F * (1.0 - c.x)), 0.0, 1.0);
+        float nextV = clamp(c.y + (Dv * lap.y + uvv - (F + k) * c.y), 0.0, 1.0);
+
+        // Sculptural 3D Domain Mask softly damps V outside boundary
+        float sdf = domainSdf(p, uDomain);
+        if (sdf > 0.0) {
+          float damp = exp(-sdf * 14.0);
+          nextV *= damp;
+          nextU = mix(1.0, nextU, damp);
+        }
+
+        fragColor = vec4(nextU, nextV, 0.0, 1.0);
+      }`;
+
+      // 3D GPU Sculpting Brush Shader (Inject V or Carve U)
+      const FS_SCULPT_3D = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler3D uVol;
+      uniform float uZ;
+      uniform vec3 uHitPos;   // in [-1, 1]^3
+      uniform float uRadius;
+      uniform int uMode;      // 1: Inject V, 2: Carve U
+
+      void main() {
+        vec3 uvw = vec3(vUv, uZ);
+        vec4 c = texture(uVol, uvw);
+        vec3 p = uvw * 2.0 - 1.0;
+        float dist = length(p - uHitPos);
+        if (dist < uRadius) {
+          float m = exp(-(dist * dist) / (uRadius * uRadius * 0.32));
+          if (uMode == 1) {
+            c.r = mix(c.r, 0.50, m * 0.85);
+            c.g = mix(c.g, 0.34, m * 0.85);
+          } else {
+            c.r = mix(c.r, 1.0, m * 0.92);
+            c.g = mix(c.g, 0.0, m * 0.92);
+          }
+        }
+        fragColor = c;
+      }`;
+
+      // EXTRAORDINARY 3D ISOSURFACE RAYMARCHER + VOLUMETRIC SSS + SOFT SHADOWS + 4-TAP AO + COOK-TORRANCE PBR
+      const FS_RAYMARCH = `#version 300 es
+      precision highp float;
+      precision highp sampler3D;
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform sampler3D uVol;
+      uniform vec3 uCamPos, uCamRight, uCamUp, uCamFwd;
+      uniform float uAspect, uTanHalfFov, uTime;
+      uniform float uInvDim;
+      uniform float uIso;
+      uniform float uSlice;
+      uniform float uSss;
+      uniform int uPalette;
+
+      float ign(vec2 p) {
+        return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+      }
+
+      float sampleV(vec3 p) {
+        if (abs(p.x) > 1.0 || abs(p.y) > 1.0 || abs(p.z) > 1.0 || p.z > uSlice) return 0.0;
+        return texture(uVol, p * 0.5 + 0.5).g;
+      }
+
+      vec3 calcNormal(vec3 p) {
+        float e = uInvDim * 1.15;
+        vec3 uvw = p * 0.5 + 0.5;
+        float gx = texture(uVol, uvw + vec3(e,0,0)).g - texture(uVol, uvw - vec3(e,0,0)).g;
+        float gy = texture(uVol, uvw + vec3(0,e,0)).g - texture(uVol, uvw - vec3(0,e,0)).g;
+        float gz = texture(uVol, uvw + vec3(0,0,e)).g - texture(uVol, uvw - vec3(0,0,e)).g;
+        return normalize(-vec3(gx, gy, gz) + vec3(1e-6));
+      }
+
+      float D_GGX(float NdotH, float rough) {
+        float a = rough * rough;
+        float a2 = a * a;
+        float d = (NdotH * NdotH) * (a2 - 1.0) + 1.0;
+        return a2 / (3.14159265 * d * d + 1e-5);
+      }
+
+      vec3 thinFilm(float cosTheta, float phase) {
+        return 0.5 + 0.5 * cos(6.28318 * (vec3(0.0, 0.33, 0.67) + cosTheta * 1.7 + phase));
+      }
+
+      // Procedural Atmospheric Studio / Deep Abyss Backdrop
+      vec3 backdrop(vec3 rd, int pal) {
+        vec3 topC, botC, shaftC;
+        if (pal == 0) { // Porcelain & Gold
+          topC = vec3(0.045, 0.055, 0.078); botC = vec3(0.008, 0.010, 0.016); shaftC = vec3(0.24, 0.19, 0.11);
+        } else if (pal == 1) { // Abyssal Biolume
+          topC = vec3(0.012, 0.042, 0.078); botC = vec3(0.004, 0.008, 0.022); shaftC = vec3(0.06, 0.25, 0.32);
+        } else if (pal == 2) { // Imperial Jade
+          topC = vec3(0.015, 0.055, 0.045); botC = vec3(0.004, 0.014, 0.012); shaftC = vec3(0.10, 0.28, 0.20);
+        } else if (pal == 3) { // Volcanic Magma
+          topC = vec3(0.055, 0.018, 0.015); botC = vec3(0.010, 0.006, 0.008); shaftC = vec3(0.32, 0.10, 0.03);
+        } else if (pal == 4) { // Iridescent Pearl
+          topC = vec3(0.035, 0.042, 0.075); botC = vec3(0.010, 0.010, 0.022); shaftC = vec3(0.18, 0.20, 0.34);
+        } else { // Living Reef
+          topC = vec3(0.018, 0.075, 0.095); botC = vec3(0.006, 0.018, 0.028); shaftC = vec3(0.08, 0.32, 0.36);
+        }
+
+        vec3 col = mix(botC, topC, smoothstep(-0.65, 0.75, rd.y));
+        // Subtle volumetric light shafts
+        float shaft = pow(max(0.0, sin(rd.x * 5.0 + uTime * 0.12) * 0.5 + 0.5), 4.0) * smoothstep(-0.2, 0.85, rd.y);
+        col += shaftC * shaft * 0.18;
+        return col;
+      }
+
+      // Procedural Analytic HDR Studio Environment Reflection
+      vec3 studioEnv(vec3 R, int pal) {
+        vec3 base = backdrop(R, pal) * 2.2;
+        float softbox1 = smoothstep(0.68, 0.96, dot(R, normalize(vec3(0.55, 0.75, 0.42))));
+        float softbox2 = smoothstep(0.72, 0.97, dot(R, normalize(vec3(-0.70, 0.35, -0.55))));
+        return base + vec3(1.0, 0.97, 0.92) * softbox1 * 1.45 + vec3(0.45, 0.72, 1.0) * softbox2 * 0.85;
+      }
+
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        vec3 rd = normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalfFov) + uCamUp * (ndc.y * uTanHalfFov));
+        vec3 ro = uCamPos;
+
+        vec3 bgCol = backdrop(rd, uPalette);
+
+        // Intersect bounding box [-1, 1]^2 x [-1, uSlice]
+        vec3 bMin = vec3(-1.0, -1.0, -1.0);
+        vec3 bMax = vec3( 1.0,  1.0, max(-0.98, uSlice));
+        vec3 invRd = 1.0 / (rd + vec3(1e-6));
+        vec3 t0 = (bMin - ro) * invRd;
+        vec3 t1 = (bMax - ro) * invRd;
+        vec3 tmin = min(t0, t1);
+        vec3 tmax = max(t0, t1);
+        float tNear = max(max(tmin.x, tmin.y), tmin.z);
+        float tFar  = min(min(tmax.x, tmax.y), tmax.z);
+
+        if (tFar <= max(tNear, 0.0)) {
+          fragColor = vec4(bgCol, 1.0);
+          return;
+        }
+
+        tNear = max(tNear, 0.0);
+        const int MAX_STEPS = 112;
+        float stepSize = (tFar - tNear) / float(MAX_STEPS);
+        float t = tNear + ign(gl_FragCoord.xy) * stepSize * 0.85;
+
+        bool hit = false;
+        bool onSliceCap = false;
+        float prevT = tNear;
+        vec3 hitP = ro + rd * tNear;
+
+        // Check if ray immediately enters solid on the Cross-Section Slice Plane
+        float vEntry = texture(uVol, (ro + rd * (tNear + 0.002)) * 0.5 + 0.5).g;
+        if (vEntry >= uIso && abs((ro + rd * tNear).z - uSlice) < 0.015) {
+          hit = true;
+          onSliceCap = true;
+          hitP = ro + rd * tNear;
+        } else {
+          for (int i = 0; i < MAX_STEPS; i++) {
+            vec3 p = ro + rd * t;
+            float v = texture(uVol, p * 0.5 + 0.5).g;
+            if (v >= uIso) {
+              // 5 iterations of binary search bisection for exact sub-voxel smooth surface
+              float a = prevT;
+              float b = t;
+              for (int k = 0; k < 5; k++) {
+                float m = 0.5 * (a + b);
+                if (texture(uVol, (ro + rd * m) * 0.5 + 0.5).g >= uIso) b = m;
+                else a = m;
+              }
+              hitP = ro + rd * (0.5 * (a + b));
+              hit = true;
+              break;
+            }
+            prevT = t;
+            t += stepSize;
+          }
+        }
+
+        if (!hit) {
+          fragColor = vec4(bgCol, 1.0);
+          return;
+        }
+
+        // Surface Normal
+        vec3 N = onSliceCap ? vec3(0.0, 0.0, 1.0) : calcNormal(hitP);
+        vec3 V = -rd;
+        vec3 L1 = normalize(vec3(0.62, 0.82, 0.52));  // Studio Key Light
+        vec3 L2 = normalize(vec3(-0.75, 0.32, -0.58)); // Contrasting Rim Light
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+
+        float NdotV = max(dot(N, V), 0.001);
+        float NdotL1 = max(dot(N, L1), 0.0);
+        float NdotL2 = max(dot(N, L2), 0.0);
+        float NdotH1 = max(dot(N, H1), 0.0);
+        float fresnel = pow(1.0 - NdotV, 3.5);
+
+        // 4-Tap Multi-Scale 3D Ambient Occlusion (AO)
+        float ao = 1.0;
+        if (!onSliceCap) {
+          float occ = 0.0;
+          occ += smoothstep(uIso * 0.4, uIso * 1.35, sampleV(hitP + N * 0.045)) * 0.42;
+          occ += smoothstep(uIso * 0.4, uIso * 1.35, sampleV(hitP + N * 0.095)) * 0.30;
+          occ += smoothstep(uIso * 0.4, uIso * 1.35, sampleV(hitP + N * 0.170)) * 0.20;
+          occ += smoothstep(uIso * 0.4, uIso * 1.35, sampleV(hitP + N * 0.280)) * 0.14;
+          ao = clamp(1.0 - occ * 0.92, 0.14, 1.0);
+        }
+
+        // 12-Step Soft Raymarched Self-Shadows toward Key Light
+        float shadow = 1.0;
+        if (!onSliceCap && NdotL1 > 0.01) {
+          float st = 0.04;
+          for (int i = 0; i < 12; i++) {
+            float sv = sampleV(hitP + L1 * st);
+            if (sv > uIso) {
+              shadow = min(shadow, smoothstep(uIso + 0.12, uIso - 0.02, sv));
+            }
+            st += 0.055;
+          }
+          shadow = mix(0.22, 1.0, shadow);
+        }
+
+        // 4-Tap True Volumetric Subsurface Scattering (SSS / Translucency)
+        float thickness = 0.0;
+        thickness += sampleV(hitP - N * 0.05 + L1 * 0.05);
+        thickness += sampleV(hitP - N * 0.11 + L1 * 0.10);
+        thickness += sampleV(hitP - N * 0.18 + L2 * 0.08);
+        thickness += sampleV(hitP - N * 0.26 + L2 * 0.14);
+        float sssFactor = exp(-thickness * 2.2) * uSss;
+
+        float vLocal = texture(uVol, hitP * 0.5 + 0.5).g;
+        float cavity = clamp(1.0 - ao, 0.0, 1.0);
+
+        // 6 Extraordinary Material Palettes
+        vec3 albedo, sssCol, emissive, keyCol, rimCol;
+        float metallic = 0.08, rough = 0.18, clearcoat = 0.95, irid = 0.0;
+
+        if (uPalette == 0) {
+          // 0: Porcelain & Gold
+          albedo = mix(vec3(0.95, 0.92, 0.86), vec3(0.94, 0.72, 0.24), smoothstep(0.28, 0.75, cavity));
+          metallic = smoothstep(0.32, 0.72, cavity) * 0.88;
+          rough = mix(0.14, 0.22, cavity);
+          sssCol = vec3(1.0, 0.78, 0.48);
+          emissive = vec3(0.96, 0.70, 0.22) * pow(cavity, 2.2) * 0.35;
+          keyCol = vec3(1.0, 0.97, 0.92);
+          rimCol = vec3(0.55, 0.75, 1.0);
+        } else if (uPalette == 1) {
+          // 1: Abyssal Biolume
+          albedo = vec3(0.05, 0.08, 0.22);
+          sssCol = vec3(0.10, 0.94, 0.96);
+          emissive = mix(vec3(0.10, 0.95, 0.92), vec3(0.96, 0.20, 0.68), smoothstep(0.22, 0.72, cavity)) * (0.28 + sssFactor * 0.85);
+          keyCol = vec3(0.78, 0.95, 1.0);
+          rimCol = vec3(1.0, 0.25, 0.72);
+          rough = 0.20; irid = 0.28;
+        } else if (uPalette == 2) {
+          // 2: Imperial Jade
+          albedo = mix(vec3(0.12, 0.62, 0.44), vec3(0.04, 0.24, 0.18), cavity);
+          sssCol = vec3(0.45, 1.0, 0.65);
+          emissive = vec3(0.16, 0.72, 0.46) * sssFactor * 0.32;
+          keyCol = vec3(1.0, 0.98, 0.90);
+          rimCol = vec3(0.98, 0.84, 0.44);
+          rough = 0.15; clearcoat = 1.15;
+        } else if (uPalette == 3) {
+          // 3: Volcanic Magma
+          albedo = vec3(0.08, 0.07, 0.08);
+          sssCol = vec3(1.0, 0.30, 0.04);
+          emissive = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.92, 0.58), smoothstep(0.35, 0.82, cavity)) * pow(cavity, 1.4) * 2.2;
+          keyCol = vec3(1.0, 0.82, 0.65);
+          rimCol = vec3(1.0, 0.35, 0.08);
+          rough = 0.44; clearcoat = 0.2;
+        } else if (uPalette == 4) {
+          // 4: Iridescent Pearl
+          albedo = vec3(0.88, 0.90, 0.95);
+          sssCol = vec3(0.75, 0.84, 1.0);
+          emissive = thinFilm(NdotV, vLocal * 2.5) * fresnel * 0.45;
+          keyCol = vec3(1.0, 0.98, 0.96);
+          rimCol = vec3(0.75, 0.88, 1.0);
+          metallic = 0.32; rough = 0.13; clearcoat = 1.25; irid = 0.85;
+        } else {
+          // 5: Living Reef Coral
+          albedo = mix(vec3(0.96, 0.42, 0.46), vec3(0.62, 0.10, 0.22), cavity);
+          sssCol = vec3(1.0, 0.55, 0.42);
+          emissive = vec3(0.12, 0.85, 0.82) * fresnel * 0.22;
+          keyCol = vec3(1.0, 0.95, 0.90);
+          rimCol = vec3(0.18, 0.92, 0.88);
+          rough = 0.28; clearcoat = 0.65;
+        }
+
+        // Cross-section glowing interior slice shading
+        if (onSliceCap) {
+          float depthBand = smoothstep(uIso, uIso + 0.22, vLocal);
+          vec3 sliceCol = mix(sssCol * 1.35, albedo * 0.7, depthBand);
+          fragColor = vec4(sliceCol * (0.75 + 0.35 * NdotL1), 1.0);
+          return;
+        }
+
+        // Cook-Torrance PBR + Clearcoat + Studio Environment Reflection + SSS
+        vec3 F0 = mix(vec3(0.04), albedo, metallic);
+        vec3 F = F0 + (1.0 - F0) * pow(1.0 - NdotV, 5.0);
+        float spec1 = D_GGX(NdotH1, rough) * 0.36;
+        float coat1 = D_GGX(NdotH1, 0.07) * 0.24 * clearcoat;
+        vec3 R = reflect(-V, N);
+        vec3 envRefl = studioEnv(R, uPalette);
+
+        vec3 kD = (1.0 - F) * (1.0 - metallic);
+        vec3 col = albedo * (0.14 * ao);
+        col += (kD * albedo * NdotL1 + F * spec1) * keyCol * shadow * ao * 1.25;
+        col += (kD * albedo * NdotL2) * rimCol * ao * 0.55;
+        col += envRefl * F * ao * (0.45 + clearcoat * 0.35);
+        col += vec3(1.0) * coat1 * keyCol * shadow;
+
+        // Volumetric Subsurface Scattering & Grazing Rim
+        col += sssCol * sssFactor * (0.35 + 0.65 * pow(max(0.0, dot(V, -L1)), 2.0)) * 0.55;
+        col += rimCol * fresnel * ao * 0.32;
+        if (irid > 0.01) col += thinFilm(NdotV, vLocal * 2.2 + uTime * 0.04) * fresnel * irid;
+        col += emissive;
+
+        fragColor = vec4(col, 1.0);
+      }`;
+
+      // 1,200 Orbiting Micro-Spores / Bokeh Dust Motes
+      const VS_SPORES = `#version 300 es
+      layout(location = 0) in vec4 aSeed; // x: angle, y: radius, z: yOffset, w: speed
+      uniform mat4 uViewProj;
+      uniform float uTime;
+      uniform float uScalePx;
+      out float vAlpha;
+      void main() {
+        float ang = aSeed.x + uTime * aSeed.w;
+        vec3 p = vec3(
+          cos(ang) * aSeed.y,
+          aSeed.z + sin(uTime * 0.5 + aSeed.x * 3.0) * 0.14,
+          sin(ang) * aSeed.y
+        );
+        vec4 clip = uViewProj * vec4(p, 1.0);
+        gl_Position = clip;
+        float dist = max(clip.w, 0.5);
+        gl_PointSize = clamp(uScalePx / dist, 1.5, 9.0);
+        vAlpha = 0.28 * exp(-dist * 0.18);
+      }`;
+
+      const FS_SPORES = `#version 300 es
+      precision highp float;
+      in float vAlpha;
+      out vec4 fragColor;
+      uniform vec3 uColor;
+      void main() {
+        vec2 c = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float soft = (1.0 - r2);
+        float a = soft * soft * vAlpha;
+        fragColor = vec4(uColor * a, a);
+      }`;
+
+      // Half-Res Separable Gaussian Bloom
+      const FS_BLUR = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uTex;
+      uniform vec2 uDir;
+      uniform float uExtract;
+      void main() {
+        float w[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+        vec3 res = vec3(0.0);
+        for (int i = -4; i <= 4; i++) {
+          vec3 s = texture(uTex, vUv + uDir * float(i) * 1.5).rgb;
+          if (uExtract > 0.5) {
+            float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+            s *= smoothstep(0.62, 1.25, lum);
+          }
+          res += s * w[abs(i)];
+        }
+        fragColor = vec4(res, 1.0);
+      }`;
+
+      // ACES Filmic Composite + Chromatic Aberration + Vignette + Film Grain
+      const FS_COMPOSITE = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
+      uniform sampler2D uScene;
+      uniform sampler2D uBloom;
+      uniform float uBloomStr;
+      uniform float uTime;
+
+      vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+
+      void main() {
+        vec2 off = (vUv - 0.5) * 0.0022;
+        vec3 sc = vec3(
+          texture(uScene, vUv + off).r,
+          texture(uScene, vUv).g,
+          texture(uScene, vUv - off).b
+        );
+        vec3 bl = texture(uBloom, vUv).rgb;
+        vec3 col = aces((sc + bl * uBloomStr) * 1.06);
+
+        float vig = 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.48;
+        col *= clamp(vig, 0.45, 1.0);
+
+        float grain = fract(sin(dot(vUv * 850.0 + uTime * 17.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+        col += grain * 0.012;
+
+        fragColor = vec4(pow(max(col, 0.0), vec3(1.0 / 2.2)), 1.0);
+      }`;
+
+      /* =========================================================================
+         6. WEBGL2 PIPELINE & 3D PING-PONG VOLUMES
+         ========================================================================= */
+      const canvas = document.getElementById("gl-canvas");
+      let gl = null;
+      let progSeed, progPde, progSculpt, progRay, progSpores, progBlur, progComp;
+      let vaoEmpty, vaoSpores;
+      let texVolA, texVolB, fboSlice;
+      let fboScene, fboBloomA, fboBloomB;
+      let volInternalFmt, volType;
+      let renderW = 1, renderH = 1;
+      const SPORE_COUNT = 1200;
+
+      const PALETTE_SPORE_COLOR = [
+        [1.00, 0.86, 0.55], // Porcelain & Gold
+        [0.25, 0.95, 0.96], // Abyssal Biolume
+        [0.55, 1.00, 0.72], // Imperial Jade
+        [1.00, 0.55, 0.22], // Volcanic Magma
+        [0.85, 0.88, 1.00], // Iridescent Pearl
+        [0.45, 0.96, 0.92]  // Living Reef
+      ];
+
+      function showError(msg) {
+        document.getElementById("error-log").textContent = msg;
+        document.getElementById("error-overlay").style.display = "flex";
+      }
+
+      function compile(type, src, label) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(`[${label}] ` + gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      }
+
+      function makeProg(vs, fs, label) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, label + " VS"));
+        gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, label + " FS"));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error(`[${label} Link] ` + gl.getProgramInfoLog(p));
+        }
+        return p;
+      }
+
+      function createVolumeTex(size, internalFmt, type) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_3D, tex);
+        gl.texImage3D(gl.TEXTURE_3D, 0, internalFmt, size, size, size, 0, gl.RGBA, type, null);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+        return tex;
+      }
+
+      function buildVolumes(size) {
+        if (texVolA) gl.deleteTexture(texVolA);
+        if (texVolB) gl.deleteTexture(texVolB);
+        texVolA = createVolumeTex(size, volInternalFmt, volType);
+        texVolB = createVolumeTex(size, volInternalFmt, volType);
+
+        // Verify framebuffer completeness on slice 0; fallback to RGBA8 if needed
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          volInternalFmt = gl.RGBA8;
+          volType = gl.UNSIGNED_BYTE;
+          gl.deleteTexture(texVolA); gl.deleteTexture(texVolB);
+          texVolA = createVolumeTex(size, volInternalFmt, volType);
+          texVolB = createVolumeTex(size, volInternalFmt, volType);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      function create2DFBO(w, h) {
+        const fbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { fbo, tex, w, h };
+      }
+
+      function destroy2DFBO(o) {
+        if (!o) return;
+        gl.deleteTexture(o.tex);
+        gl.deleteFramebuffer(o.fbo);
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+        if (!gl) {
+          showError("WebGL2 is not supported by this browser or GPU.");
+          return false;
+        }
+
+        const hasFloat = gl.getExtension("EXT_color_buffer_float");
+        const hasHalf = gl.getExtension("EXT_color_buffer_half_float");
+        if (hasFloat || hasHalf) {
+          volInternalFmt = gl.RGBA16F;
+          volType = gl.HALF_FLOAT;
+        } else {
+          volInternalFmt = gl.RGBA8;
+          volType = gl.UNSIGNED_BYTE;
+        }
+
+        try {
+          progSeed   = makeProg(VS_TRI, FS_SEED_3D, "Seed3D");
+          progPde    = makeProg(VS_TRI, FS_PDE_3D, "PDE3D");
+          progSculpt = makeProg(VS_TRI, FS_SCULPT_3D, "Sculpt3D");
+          progRay    = makeProg(VS_TRI, FS_RAYMARCH, "Raymarch3D");
+          progSpores = makeProg(VS_SPORES, FS_SPORES, "Spores");
+          progBlur   = makeProg(VS_TRI, FS_BLUR, "Blur");
+          progComp   = makeProg(VS_TRI, FS_COMPOSITE, "Composite");
+        } catch (err) {
+          showError(err.message);
+          return false;
+        }
+
+        vaoEmpty = gl.createVertexArray();
+        fboSlice = gl.createFramebuffer();
+
+        // Orbiting Micro-Spores VAO
+        const spData = new Float32Array(SPORE_COUNT * 4);
+        for (let i = 0; i < SPORE_COUNT; i++) {
+          spData[i * 4]     = Math.random() * Math.PI * 2;
+          spData[i * 4 + 1] = 1.25 + Math.random() * 2.4;
+          spData[i * 4 + 2] = (Math.random() - 0.5) * 2.8;
+          spData[i * 4 + 3] = (0.04 + Math.random() * 0.12) * (Math.random() < 0.5 ? 1 : -1);
+        }
+        vaoSpores = gl.createVertexArray();
+        gl.bindVertexArray(vaoSpores);
+        const sb = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, sb);
+        gl.bufferData(gl.ARRAY_BUFFER, spData, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        gl.bindVertexArray(null);
+
+        buildVolumes(cfg.gridSize);
+        resize();
+        return true;
+      }
+
+      function resize() {
+        if (!gl) return;
+        const dpr = Math.min(1.75, window.devicePixelRatio || 1);
+        renderW = Math.max(1, Math.floor(window.innerWidth * dpr));
+        renderH = Math.max(1, Math.floor(window.innerHeight * dpr));
+        canvas.width = renderW;
+        canvas.height = renderH;
+        destroy2DFBO(fboScene); destroy2DFBO(fboBloomA); destroy2DFBO(fboBloomB);
+        fboScene  = create2DFBO(renderW, renderH);
+        fboBloomA = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1));
+        fboBloomB = create2DFBO(Math.max(1, renderW >> 1), Math.max(1, renderH >> 1));
+        drawPhasePad();
+      }
+
+      /* =========================================================================
+         7. 3D GPU COMPUTE PASSES (SEED, PDE, SCULPT)
+         ========================================================================= */
+      function seedVolume(seedType, warmupSteps = 210) {
+        const N = cfg.gridSize;
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progSeed);
+        gl.uniform1i(gl.getUniformLocation(progSeed, "uSeedType"), seedType);
+        gl.uniform1f(gl.getUniformLocation(progSeed, "uRand"), Math.random());
+        const locZ = gl.getUniformLocation(progSeed, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+
+        for (let z = 0; z < N; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolA, 0, z);
+          gl.uniform1f(locZ, (z + 0.5) / N);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+        if (warmupSteps > 0) stepPDE3D(warmupSteps);
+      }
+
+      function stepPDE3D(steps) {
+        const N = cfg.gridSize;
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progPde);
+        gl.uniform1i(gl.getUniformLocation(progPde, "uVol"), 0);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uInvDim"), 1.0 / N);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uF"), cfg.F);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uK"), cfg.k);
+        gl.uniform1i(gl.getUniformLocation(progPde, "uDomain"), cfg.domain);
+        gl.uniform1f(gl.getUniformLocation(progPde, "uCoreGrad"), cfg.coreGrad ? 1.0 : 0.0);
+        const locZ = gl.getUniformLocation(progPde, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+
+        for (let s = 0; s < steps; s++) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_3D, texVolA);
+          for (let z = 0; z < N; z++) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolB, 0, z);
+            gl.uniform1f(locZ, (z + 0.5) / N);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          const tmp = texVolA; texVolA = texVolB; texVolB = tmp;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      function applySculpt3D(hitX, hitY, hitZ, mode) {
+        const N = cfg.gridSize;
+        const radius = 0.22;
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.viewport(0, 0, N, N);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboSlice);
+        gl.useProgram(progSculpt);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_3D, texVolA);
+        gl.uniform1i(gl.getUniformLocation(progSculpt, "uVol"), 0);
+        gl.uniform3f(gl.getUniformLocation(progSculpt, "uHitPos"), hitX, hitY, hitZ);
+        gl.uniform1f(gl.getUniformLocation(progSculpt, "uRadius"), radius);
+        gl.uniform1i(gl.getUniformLocation(progSculpt, "uMode"), mode);
+        const locZ = gl.getUniformLocation(progSculpt, "uZ");
+        gl.bindVertexArray(vaoEmpty);
+
+        for (let z = 0; z < N; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texVolB, 0, z);
+          gl.uniform1f(locZ, (z + 0.5) / N);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        const tmp = texVolA; texVolA = texVolB; texVolB = tmp;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      /* =========================================================================
+         8. CAMERA, 3D RAY-SPHERE SCULPTING & MULTI-PASS RENDERER
+         ========================================================================= */
+      const cam = {
+        yaw: 0.55, pitch: 0.28, dist: 3.15,
+        targetYaw: 0.55, targetPitch: 0.28, targetDist: 3.15,
+        eyeX: 0, eyeY: 0.8, eyeZ: 3.15,
+        fov: 45 * Math.PI / 180
+      };
+      const projMat = new Float32Array(16);
+      const viewMat = new Float32Array(16);
+      const viewProj = new Float32Array(16);
+      let lastBasis = null;
+
+      function updateCamera(dt, time) {
+        if (cfg.camMode === "cinema" && !isDragging) {
+          cam.targetYaw += dt * 0.18;
+          cam.targetPitch = 0.22 + Math.sin(time * 0.24) * 0.20;
+          cam.targetDist += (3.15 - cam.targetDist) * Math.min(1, dt * 1.5);
+        } else if (cfg.camMode === "macro" && !isDragging) {
+          cam.targetYaw += dt * 0.26;
+          cam.targetPitch = Math.sin(time * 0.35) * 0.35;
+          cam.targetDist += (2.05 - cam.targetDist) * Math.min(1, dt * 2.0);
+        }
+
+        const prevYaw = cam.yaw;
+        cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, dt * 6.5);
+        cam.pitch += (cam.targetPitch - cam.pitch) * Math.min(1, dt * 6.5);
+        cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 6.5);
+        audio.modulate(Math.abs(cam.yaw - prevYaw) * 18.0);
+
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        cam.eyeX = cam.dist * cp * Math.sin(cam.yaw);
+        cam.eyeY = cam.dist * sp;
+        cam.eyeZ = cam.dist * cp * Math.cos(cam.yaw);
+
+        const aspect = renderW / Math.max(1, renderH);
+        mat4Perspective(projMat, cam.fov, aspect, 0.05, 40.0);
+        mat4LookAt(viewMat, cam.eyeX, cam.eyeY, cam.eyeZ, 0, 0, 0, 0, 1, 0);
+        mat4Multiply(viewProj, projMat, viewMat);
+
+        let fx = -cam.eyeX, fy = -cam.eyeY, fz = -cam.eyeZ;
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+        let rx = -fz, ry = 0, rz = fx;
+        const rl = Math.hypot(rx, ry, rz) || 1;
+        rx /= rl; ry /= rl; rz /= rl;
+        const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+        lastBasis = { aspect, tanHalfFov: Math.tan(cam.fov * 0.5), fx, fy, fz, rx, ry, rz, ux, uy, uz };
+        return lastBasis;
+      }
+
+      function sculptAtScreen(clientX, clientY, mode) {
+        if (!lastBasis) return;
+        const rect = canvas.getBoundingClientRect();
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = 1 - ((clientY - rect.top) / rect.height) * 2;
+        const b = lastBasis;
+        let dx = b.fx + b.rx * (ndcX * b.aspect * b.tanHalfFov) + b.ux * (ndcY * b.tanHalfFov);
+        let dy = b.fy + b.ry * (ndcX * b.aspect * b.tanHalfFov) + b.uy * (ndcY * b.tanHalfFov);
+        let dz = b.fz + b.rz * (ndcX * b.aspect * b.tanHalfFov) + b.uz * (ndcY * b.tanHalfFov);
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        dx /= dl; dy /= dl; dz /= dl;
+
+        // Intersect with sculpture bounding sphere (R = 0.80)
+        const R = 0.80;
+        const ocX = cam.eyeX, ocY = cam.eyeY, ocZ = cam.eyeZ;
+        const B = ocX * dx + ocY * dy + ocZ * dz;
+        const C = ocX * ocX + ocY * ocY + ocZ * ocZ - R * R;
+        const disc = B * B - C;
+        if (disc < 0) return;
+        const t = Math.max(0.1, -B - Math.sqrt(disc));
+        const hx = ocX + dx * t;
+        const hy = ocY + dy * t;
+        const hz = ocZ + dz * t;
+        applySculpt3D(hx, hy, hz, mode);
+        audio.playSculptResonance(hy);
+      }
+
+      function renderFrame(time, basis) {
+        // PASS 1: 3D Isosurface Raymarcher -> fboScene
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+
+        gl.useProgram(progRay);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_3D, texVolA);
+        gl.uniform1i(gl.getUniformLocation(progRay, "uVol"), 0);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamPos"), cam.eyeX, cam.eyeY, cam.eyeZ);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamRight"), basis.rx, basis.ry, basis.rz);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamUp"), basis.ux, basis.uy, basis.uz);
+        gl.uniform3f(gl.getUniformLocation(progRay, "uCamFwd"), basis.fx, basis.fy, basis.fz);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uAspect"), basis.aspect);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTanHalfFov"), basis.tanHalfFov);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uInvDim"), 1.0 / cfg.gridSize);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uIso"), cfg.isoThreshold);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uSlice"), cfg.slicePlane);
+        gl.uniform1f(gl.getUniformLocation(progRay, "uSss"), cfg.sssStrength);
+        gl.uniform1i(gl.getUniformLocation(progRay, "uPalette"), cfg.palette);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 1B: Orbiting Micro-Spores / Bokeh Dust Motes
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(progSpores);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progSpores, "uViewProj"), false, viewProj);
+        gl.uniform1f(gl.getUniformLocation(progSpores, "uTime"), time);
+        gl.uniform1f(gl.getUniformLocation(progSpores, "uScalePx"), renderH * 0.012);
+        gl.uniform3fv(gl.getUniformLocation(progSpores, "uColor"), PALETTE_SPORE_COLOR[cfg.palette]);
+        gl.bindVertexArray(vaoSpores);
+        gl.drawArrays(gl.POINTS, 0, SPORE_COUNT);
+
+        // PASS 2 & 3: Half-Res Separable Gaussian Bloom
+        gl.disable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomA.fbo);
+        gl.viewport(0, 0, fboBloomA.w, fboBloomA.h);
+        gl.useProgram(progBlur);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progBlur, "uTex"), 0);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 1.0 / fboBloomA.w, 0.0);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 1.0);
+        gl.bindVertexArray(vaoEmpty);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fboBloomB.fbo);
+        gl.viewport(0, 0, fboBloomB.w, fboBloomB.h);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomA.tex);
+        gl.uniform2f(gl.getUniformLocation(progBlur, "uDir"), 0.0, 1.0 / fboBloomB.h);
+        gl.uniform1f(gl.getUniformLocation(progBlur, "uExtract"), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // PASS 4: ACES Filmic Composite
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, renderW, renderH);
+        gl.useProgram(progComp);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uScene"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, fboBloomB.tex);
+        gl.uniform1i(gl.getUniformLocation(progComp, "uBloom"), 1);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uBloomStr"), cfg.bloomStrength);
+        gl.uniform1f(gl.getUniformLocation(progComp, "uTime"), time);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      // Lightweight Active Mass % Sampler
+      const sampleBuf = new Uint8Array(16 * 16 * 4);
+      function sampleActiveMass() {
+        try {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fbo);
+          gl.readPixels(Math.max(0, (renderW >> 1) - 8), Math.max(0, (renderH >> 1) - 8), 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, sampleBuf);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          let sum = 0;
+          for (let i = 0; i < sampleBuf.length; i += 4) {
+            sum += (sampleBuf[i] + sampleBuf[i + 1] + sampleBuf[i + 2]) / 765;
+          }
+          document.getElementById("t-mass").textContent = Math.min(99, Math.round((sum / 256) * 140)) + "%";
+        } catch (_) {}
+      }
+
+      /* =========================================================================
+         9. INTERACTIVE 2D (F, k) PHASE-SPACE PAD
+         ========================================================================= */
+      const phaseCanvas = document.getElementById("phase-canvas");
+      const phaseCtx = phaseCanvas.getContext("2d");
+      const F_MIN = 0.014, F_MAX = 0.072;
+      const K_MIN = 0.045, K_MAX = 0.068;
+
+      function drawPhasePad() {
+        const r = phaseCanvas.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        phaseCanvas.width = Math.floor(r.width * dpr);
+        phaseCanvas.height = Math.floor(r.height * dpr);
+        phaseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = r.width, h = r.height;
+        const bg = phaseCtx.createLinearGradient(0, h, w, 0);
+        bg.addColorStop(0, "#040d1c");
+        bg.addColorStop(0.5, "#0a1e2e");
+        bg.addColorStop(1, "#1e1526");
+        phaseCtx.fillStyle = bg;
+        phaseCtx.fillRect(0, 0, w, h);
+
+        phaseCtx.strokeStyle = "rgba(195, 225, 255, 0.08)";
+        phaseCtx.lineWidth = 1;
+        for (let i = 1; i < 4; i++) {
+          phaseCtx.beginPath(); phaseCtx.moveTo((w / 4) * i, 0); phaseCtx.lineTo((w / 4) * i, h); phaseCtx.stroke();
+          phaseCtx.beginPath(); phaseCtx.moveTo(0, (h / 4) * i); phaseCtx.lineTo(w, (h / 4) * i); phaseCtx.stroke();
+        }
+
+        const xOf = (F) => ((F - F_MIN) / (F_MAX - F_MIN)) * w;
+        const yOf = (k) => h - ((k - K_MIN) / (K_MAX - K_MIN)) * h;
+
+        phaseCtx.font = "600 9px -apple-system, sans-serif";
+        Object.values(PRESETS).forEach((p) => {
+          const x = xOf(p.F), y = yOf(p.k);
+          phaseCtx.fillStyle = "rgba(232, 198, 132, 0.85)";
+          phaseCtx.beginPath(); phaseCtx.arc(x, y, 3, 0, Math.PI * 2); phaseCtx.fill();
+          phaseCtx.fillStyle = "rgba(215, 232, 250, 0.68)";
+          phaseCtx.fillText(p.name.split(" ")[0], Math.min(w - 42, x + 5), Math.max(11, y - 4));
+        });
+
+        const cx = xOf(cfg.F), cy = yOf(cfg.k);
+        phaseCtx.strokeStyle = "rgba(232, 198, 132, 0.45)";
+        phaseCtx.beginPath(); phaseCtx.moveTo(cx, 0); phaseCtx.lineTo(cx, h); phaseCtx.stroke();
+        phaseCtx.beginPath(); phaseCtx.moveTo(0, cy); phaseCtx.lineTo(w, cy); phaseCtx.stroke();
+
+        phaseCtx.fillStyle = "#e8c684";
+        phaseCtx.beginPath(); phaseCtx.arc(cx, cy, 5, 0, Math.PI * 2); phaseCtx.fill();
+        phaseCtx.strokeStyle = "#ffffff";
+        phaseCtx.lineWidth = 1.5;
+        phaseCtx.stroke();
+      }
+
+      function setFK(F, k) {
+        cfg.F = Math.max(F_MIN, Math.min(F_MAX, F));
+        cfg.k = Math.max(K_MIN, Math.min(K_MAX, k));
+        document.getElementById("sl-f").value = cfg.F.toFixed(4);
+        document.getElementById("v-f").textContent = cfg.F.toFixed(4);
+        document.getElementById("sl-k").value = cfg.k.toFixed(4);
+        document.getElementById("v-k").textContent = cfg.k.toFixed(4);
+        drawPhasePad();
+      }
+
+      /* =========================================================================
+         10. INTERACTION & UI BINDINGS
+         ========================================================================= */
+      let isDragging = false, isSculpting = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function setSlice(val) {
+        cfg.slicePlane = val;
+        document.getElementById("sl-slice").value = val.toFixed(2);
+        document.getElementById("sl-slice-quick").value = val.toFixed(2);
+        document.getElementById("v-slice").textContent = (val >= 0 ? "+" : "") + val.toFixed(2);
+      }
+
+      function bindUI() {
+        if (window.innerWidth < 1024) {
+          document.getElementById("studio-drawer").classList.add("collapsed");
+        }
+
+        // Mouse & Touch Orbit / 3D Sculpting
+        canvas.addEventListener("mousedown", (e) => {
+          if (e.shiftKey || cfg.tool !== "orbit") {
+            isSculpting = true;
+            const mode = cfg.tool === "carve" ? 2 : 1;
+            sculptAtScreen(e.clientX, e.clientY, mode);
+          } else {
+            isDragging = true; lastX = e.clientX; lastY = e.clientY;
+          }
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (isSculpting) {
+            const mode = cfg.tool === "carve" ? 2 : 1;
+            sculptAtScreen(e.clientX, e.clientY, mode);
+          } else if (isDragging) {
+            cam.targetYaw -= (e.clientX - lastX) * 0.007;
+            cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + (e.clientY - lastY) * 0.007));
+            lastX = e.clientX; lastY = e.clientY;
+          }
+        });
+        window.addEventListener("mouseup", () => { isDragging = false; isSculpting = false; });
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          cam.targetDist = Math.max(1.5, Math.min(6.2, cam.targetDist + e.deltaY * 0.003));
+        }, { passive: false });
+
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) {
+            const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+            if (cfg.tool !== "orbit") {
+              isSculpting = true;
+              sculptAtScreen(tx, ty, cfg.tool === "carve" ? 2 : 1);
+            } else {
+              isDragging = true; lastX = tx; lastY = ty;
+            }
+          } else if (e.touches.length === 2) {
+            isDragging = false; isSculpting = false;
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          }
+        }, { passive: true });
+        canvas.addEventListener("touchmove", (e) => {
+          e.preventDefault();
+          if (e.touches.length === 1) {
+            const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+            if (isSculpting) sculptAtScreen(tx, ty, cfg.tool === "carve" ? 2 : 1);
+            else if (isDragging) {
+              cam.targetYaw -= (tx - lastX) * 0.008;
+              cam.targetPitch = Math.max(-1.35, Math.min(1.35, cam.targetPitch + (ty - lastY) * 0.008));
+              lastX = tx; lastY = ty;
+            }
+          } else if (e.touches.length === 2) {
+            const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (pinchDist > 0) cam.targetDist = Math.max(1.5, Math.min(6.2, cam.targetDist - (d - pinchDist) * 0.008));
+            pinchDist = d;
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchend", () => { isDragging = false; isSculpting = false; pinchDist = 0; });
+
+        // Phase-Space Pad
+        let padDown = false;
+        const pickPhase = (e) => {
+          const r = phaseCanvas.getBoundingClientRect();
+          const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+          const ny = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+          setFK(F_MIN + nx * (F_MAX - F_MIN), K_MIN + ny * (K_MAX - K_MIN));
+        };
+        phaseCanvas.addEventListener("pointerdown", (e) => { padDown = true; phaseCanvas.setPointerCapture(e.pointerId); pickPhase(e); });
+        phaseCanvas.addEventListener("pointermove", (e) => { if (padDown) pickPhase(e); });
+        phaseCanvas.addEventListener("pointerup", () => { padDown = false; });
+
+        // Material Palettes
+        document.querySelectorAll("[data-palette]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-palette]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.palette = parseInt(btn.dataset.palette, 10);
+            showToast(`Material: ${btn.textContent.trim()}`);
+          });
+        });
+
+        // Presets
+        document.querySelectorAll("[data-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-preset]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            const p = PRESETS[btn.dataset.preset];
+            if (p) {
+              setFK(p.F, p.k);
+              seedVolume(p.seed, p.warmup);
+              showToast(`Preset: ${p.name}`);
+            }
+          });
+        });
+
+        // Domain Shapes
+        document.querySelectorAll("[data-domain]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-domain]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.domain = parseInt(btn.dataset.domain, 10);
+            showToast(`Domain: ${btn.textContent}`);
+          });
+        });
+
+        // Seed Generators
+        document.querySelectorAll("[data-seed]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            seedVolume(parseInt(btn.dataset.seed, 10), 190);
+            showToast(`Seeded: ${btn.textContent}`);
+          });
+        });
+
+        // Grid Resolutions
+        document.querySelectorAll("[data-res]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-res]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.gridSize = parseInt(btn.dataset.res, 10);
+            document.getElementById("t-grid").textContent = cfg.gridSize + "³";
+            buildVolumes(cfg.gridSize);
+            seedVolume(0, 180);
+            showToast(`3D Volume: ${cfg.gridSize}×${cfg.gridSize}×${cfg.gridSize}`);
+          });
+        });
+
+        // Camera & Sculpt Tools
+        document.querySelectorAll("[data-cam]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-cam]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.camMode = btn.dataset.cam;
+            showToast(`Camera: ${btn.textContent}`);
+          });
+        });
+        document.querySelectorAll("[data-tool]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("[data-tool]").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            cfg.tool = btn.dataset.tool;
+            canvas.classList.toggle("sculpt-cursor", cfg.tool !== "orbit");
+            showToast(`Tool: ${btn.textContent}`);
+          });
+        });
+
+        // Sliders & Toggles
+        document.getElementById("sl-f").addEventListener("input", (e) => setFK(parseFloat(e.target.value), cfg.k));
+        document.getElementById("sl-k").addEventListener("input", (e) => setFK(cfg.F, parseFloat(e.target.value)));
+        document.getElementById("sl-steps").addEventListener("input", (e) => {
+          cfg.subSteps = parseInt(e.target.value, 10);
+          document.getElementById("v-steps").textContent = cfg.subSteps;
+        });
+        document.getElementById("sl-iso").addEventListener("input", (e) => {
+          cfg.isoThreshold = parseFloat(e.target.value);
+          document.getElementById("v-iso").textContent = cfg.isoThreshold.toFixed(2);
+        });
+        document.getElementById("sl-slice").addEventListener("input", (e) => setSlice(parseFloat(e.target.value)));
+        document.getElementById("sl-slice-quick").addEventListener("input", (e) => setSlice(parseFloat(e.target.value)));
+        document.getElementById("sl-sss").addEventListener("input", (e) => {
+          cfg.sssStrength = parseFloat(e.target.value);
+          document.getElementById("v-sss").textContent = cfg.sssStrength.toFixed(2);
+        });
+        document.getElementById("sl-bloom").addEventListener("input", (e) => {
+          cfg.bloomStrength = parseFloat(e.target.value);
+          document.getElementById("v-bloom").textContent = cfg.bloomStrength.toFixed(2);
+        });
+        document.getElementById("chk-grad").addEventListener("change", (e) => {
+          cfg.coreGrad = e.target.checked;
+          showToast(cfg.coreGrad ? "Core-to-Shell F/k Gradient On" : "Uniform F/k Field");
+        });
+
+        // Play/Pause, Audio, Cinema Mode, Snapshot PNG, Drawer, Save PWA
+        const togglePlay = () => {
+          cfg.paused = !cfg.paused;
+          document.getElementById("ico-play").style.display = cfg.paused ? "block" : "none";
+          document.getElementById("ico-pause").style.display = cfg.paused ? "none" : "block";
+        };
+        const takeSnapshot = () => {
+          const url = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `morphogenesis-3d-${Date.now()}.png`;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          showToast("Saved High-Res PNG Snapshot");
+        };
+
+        document.getElementById("btn-play").addEventListener("click", togglePlay);
+        document.getElementById("btn-snap").addEventListener("click", takeSnapshot);
+        document.getElementById("btn-hud").addEventListener("click", () => document.body.classList.toggle("hud-hidden"));
+
+        window.addEventListener("keydown", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+          if (e.key === "h" || e.key === "H") document.body.classList.toggle("hud-hidden");
+          if (e.key === "r" || e.key === "R") { seedVolume(0, 200); showToast("Reseeded 3D Sculpture"); }
+          if (e.key === "s" || e.key === "S") takeSnapshot();
+        });
+
+        document.getElementById("btn-audio").addEventListener("click", () => {
+          const on = audio.toggle();
+          document.getElementById("ico-muted").style.display = on ? "none" : "block";
+          document.getElementById("ico-sound").style.display = on ? "block" : "none";
+          showToast(on ? "Crystal Harmonic Audio Active" : "Audio Muted");
+        });
+
+        const drawer = document.getElementById("studio-drawer");
+        document.getElementById("btn-studio").addEventListener("click", () => {
+          drawer.classList.toggle("collapsed");
+          if (!drawer.classList.contains("collapsed")) setTimeout(drawPhasePad, 40);
+        });
+        document.getElementById("btn-close-studio").addEventListener("click", () => drawer.classList.add("collapsed"));
+
+        document.getElementById("btn-save").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = "morphogenesis-turing-3d-pwa.html";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Saved morphogenesis-turing-3d-pwa.html");
+        });
+      }
+
+      /* =========================================================================
+         11. MAIN ANIMATION LOOP
+         ========================================================================= */
+      let lastTs = 0, fpsCount = 0, fpsAcc = 0, msSmooth = 16.6;
+
+      function animate(ts) {
+        if (!lastTs) lastTs = ts;
+        const rawMs = ts - lastTs;
+        const dt = Math.min(0.04, rawMs * 0.001);
+        lastTs = ts;
+        const time = ts * 0.001;
+
+        msSmooth = msSmooth * 0.9 + rawMs * 0.1;
+        fpsCount++;
+        fpsAcc += rawMs;
+        if (fpsAcc >= 450) {
+          document.getElementById("t-fps").textContent = Math.round((fpsCount * 1000) / fpsAcc);
+          document.getElementById("t-ms").textContent = msSmooth.toFixed(1) + "ms";
+          sampleActiveMass();
+          fpsCount = 0; fpsAcc = 0;
+        }
+
+        if (!cfg.paused && cfg.subSteps > 0) {
+          stepPDE3D(cfg.subSteps);
+        }
+        const basis = updateCamera(dt, time);
+        renderFrame(time, basis);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        initPWA();
+        if (!initWebGL()) return;
+        bindUI();
+        seedVolume(0, 220);
+        drawPhasePad();
+        window.addEventListener("resize", resize);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

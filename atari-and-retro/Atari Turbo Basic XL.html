@@ -1,0 +1,2305 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#163F7A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Self-contained Atari 800XL & Turbo-BASIC XL V1.5 (Happy Computer 12/1985) Emulator PWA" />
+  <title>Atari 800XL — Turbo-BASIC XL V1.5 (Happy Computer 12/85)</title>
+  <link id="pwa-manifest" rel="manifest" href="" />
+  <link id="pwa-icon" rel="icon" type="image/svg+xml" href="" />
+  <style>
+    /* ==========================================================================
+       ATARI 800XL & TURBO-BASIC XL V1.5 STYLING (ZERO EXTERNAL DEPENDENCIES)
+       ========================================================================== */
+    :root {
+      --atari-bg: #163F7A;
+      --atari-bg-dark: #0D274D;
+      --atari-border: #2B62B3;
+      --atari-fg: #9CC4E4;
+      --atari-fg-bright: #D6ECFF;
+      --atari-accent: #F4B41A;
+      --atari-danger: #E04F5F;
+      --atari-success: #4CD97B;
+      --bezel-case: #D8D1C0;
+      --bezel-trim: #5B5349;
+      --key-bg: #4A443D;
+      --key-fg: #F5F1E8;
+      --font-mono: "Atari Classic", "Courier New", Courier, "Lucida Console", monospace;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: #16181D;
+      color: var(--atari-fg-bright);
+      font-family: var(--font-ui);
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header Bar */
+    header.app-header {
+      background: linear-gradient(180deg, #252830 0%, #1B1E24 100%);
+      border-bottom: 2px solid #3A3F4B;
+      padding: 0.55rem 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      z-index: 20;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .rainbow-stripe {
+      display: flex;
+      height: 24px;
+      width: 16px;
+      border-radius: 3px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+    .rainbow-stripe span { flex: 1; }
+    .rb-1 { background: #E32636; }
+    .rb-2 { background: #F47A20; }
+    .rb-3 { background: #F5C71A; }
+    .rb-4 { background: #3BB143; }
+    .rb-5 { background: #1E73BE; }
+
+    .brand-title h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #F4F6F9;
+      line-height: 1.15;
+    }
+    .brand-title span {
+      font-size: 0.72rem;
+      color: #9AA5B4;
+      display: block;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.3rem 0.6rem;
+      border-radius: 999px;
+      background: #2A2F3A;
+      border: 1px solid #404756;
+      color: #D1D8E0;
+    }
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--atari-success);
+      box-shadow: 0 0 6px var(--atari-success);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid #464E5E;
+      background: #2E3440;
+      color: #ECEFF4;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: background 0.15s, transform 0.08s, border-color 0.15s;
+      user-select: none;
+    }
+    .btn:hover { background: #3B4252; border-color: #616E88; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: #1E56A0;
+      border-color: #3678D1;
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: #2667BD; }
+    .btn-accent {
+      background: #B87D0E;
+      border-color: #E09F1F;
+      color: #FFF;
+    }
+    .btn-accent:hover { background: #D19115; }
+    .btn-danger {
+      background: #A82835;
+      border-color: #D94150;
+      color: #FFF;
+    }
+    .btn-danger:hover { background: #C43140; }
+
+    select.preset-select {
+      background: #262B35;
+      color: #F0F4F8;
+      border: 1px solid #464E5E;
+      border-radius: 6px;
+      padding: 0.33rem 0.55rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Quick Keyword & Control Ribbon */
+    .control-ribbon {
+      background: #20242C;
+      border-bottom: 1px solid #333945;
+      padding: 0.4rem 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .keyword-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .key-btn {
+      background: var(--key-bg);
+      color: var(--key-fg);
+      border: 1px solid #6E665C;
+      border-bottom-width: 3px;
+      border-radius: 5px;
+      padding: 0.25rem 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.08s;
+    }
+    .key-btn:hover { background: #5D564E; }
+    .key-btn:active { transform: translateY(1px); border-bottom-width: 1px; }
+    .key-btn.key-break {
+      background: #9E2A2B;
+      border-color: #D9534F;
+      color: #FFF;
+    }
+    .key-btn.key-run {
+      background: #236B43;
+      border-color: #38A169;
+      color: #FFF;
+    }
+
+    .sim-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.75rem;
+      color: #CBD5E1;
+    }
+    .sim-controls label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+    }
+
+    /* Main Split Workspace */
+    main.workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      min-height: 0;
+      background: radial-gradient(circle at center, #222630 0%, #14161B 100%);
+    }
+
+    @media (max-width: 920px) {
+      main.workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(340px, 1fr) minmax(280px, 1fr);
+      }
+    }
+
+    main.workspace.view-terminal .panel-graphics { display: none; }
+    main.workspace.view-terminal { grid-template-columns: 1fr; }
+    main.workspace.view-graphics .panel-terminal { display: none; }
+    main.workspace.view-graphics { grid-template-columns: 1fr; }
+
+    /* Atari 800XL Monitor Bezel */
+    .monitor-frame {
+      background: var(--bezel-case);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow:
+        inset 0 2px 3px rgba(255,255,255,0.6),
+        inset 0 -3px 6px rgba(0,0,0,0.25),
+        0 8px 24px rgba(0,0,0,0.55);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border: 2px solid #A89F8D;
+    }
+
+    .monitor-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 6px 4px;
+      color: #3D3832;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .power-led {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .power-led::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #FF2E2E;
+      box-shadow: 0 0 6px #FF2E2E;
+      display: inline-block;
+    }
+
+    .crt-screen {
+      position: relative;
+      flex: 1;
+      background-color: var(--atari-bg);
+      border: 10px solid var(--atari-border);
+      border-radius: 10px;
+      box-shadow: inset 0 0 28px rgba(0, 12, 36, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* Optional CRT Scanlines Overlay */
+    .crt-scanlines::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Terminal Output & Prompt */
+    .terminal-output {
+      flex: 1;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.38;
+      color: var(--atari-fg);
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      text-shadow: 0 0 2px rgba(156, 196, 228, 0.35);
+      scrollbar-width: thin;
+      scrollbar-color: var(--atari-border) var(--atari-bg-dark);
+    }
+
+    .terminal-output .line-sys { color: var(--atari-fg-bright); font-weight: bold; }
+    .terminal-output .line-err { color: #FF8A95; font-weight: bold; }
+    .terminal-output .line-ok  { color: #8CE99A; }
+    .terminal-output .line-cmd { color: #FFE082; }
+
+    .terminal-input-row {
+      display: flex;
+      align-items: center;
+      background: rgba(10, 28, 58, 0.65);
+      border-top: 1px solid rgba(156, 196, 228, 0.25);
+      padding: 6px 10px;
+      gap: 6px;
+    }
+
+    .prompt-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 16px;
+      background: var(--atari-fg-bright);
+      animation: blink 0.9s steps(1) infinite;
+      flex-shrink: 0;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    #cli-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--atari-fg-bright);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      caret-color: var(--atari-accent);
+    }
+    #cli-input::placeholder {
+      color: rgba(156, 196, 228, 0.45);
+      font-weight: 400;
+    }
+
+    /* Graphics Canvas Container */
+    .graphics-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      position: relative;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    #atari-canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .graphics-hud {
+      position: absolute;
+      bottom: 6px;
+      right: 8px;
+      background: rgba(13, 39, 77, 0.82);
+      border: 1px solid rgba(156, 196, 228, 0.35);
+      color: var(--atari-fg-bright);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Toast Notification (Replaces alert) */
+    #toast-box {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid #38BDF8;
+      border-left: 4px solid #38BDF8;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast-box.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       HEADER & PWA CONTROLS
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="rainbow-stripe" aria-hidden="true">
+        <span class="rb-1"></span>
+        <span class="rb-2"></span>
+        <span class="rb-3"></span>
+        <span class="rb-4"></span>
+        <span class="rb-5"></span>
+      </div>
+      <div class="brand-title">
+        <h1>ATARI 800XL &bull; TURBO-BASIC XL V1.5</h1>
+        <span>Frank Ostrowski &bull; Happy Computer 12/1985 Edition</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <span id="pwa-status-badge" class="badge" title="Service Worker Offline Status">
+        <span class="dot"></span>
+        <span id="pwa-status-text">PWA Ready</span>
+      </span>
+
+      <select id="preset-selector" class="preset-select" aria-label="Load Preset Demo Program">
+        <option value="">-- Load Demo Program --</option>
+        <option value="mandala">1. Structured Mandala (PROC / REPEAT / CIRCLE)</option>
+        <option value="sierpinski">2. Graphics 8 Sierpinski &amp; Lissajous</option>
+        <option value="pokey">3. POKEY 4-Channel Sound &amp; Text Demo</option>
+        <option value="checksummer">4. Happy Computer 12/85 Checksummer</option>
+      </select>
+
+      <button id="btn-install-pwa" class="btn btn-primary" style="display:none;" title="Install App to Home Screen">
+        Install PWA
+      </button>
+
+      <button id="btn-download-html" class="btn btn-accent" title="Save standalone single-file HTML">
+        Download Standalone HTML
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       QUICK KEYWORD & EMULATOR CONTROLS
+       ======================================================================== -->
+  <div class="control-ribbon">
+    <div class="keyword-bar" role="toolbar" aria-label="Turbo-BASIC XL Quick Keys">
+      <button class="key-btn key-run" data-cmd="RUN" data-exec="true">RUN</button>
+      <button class="key-btn" data-cmd="LIST" data-exec="true">LIST</button>
+      <button class="key-btn" data-cmd="CLS" data-exec="true">CLS</button>
+      <button class="key-btn" data-cmd="NEW" data-exec="true">NEW</button>
+      <button class="key-btn" data-cmd="RENUM" data-exec="true">RENUM</button>
+      <button class="key-btn" data-cmd="DUMP" data-exec="true">DUMP</button>
+      <button class="key-btn" data-cmd="DIR" data-exec="true">DIR</button>
+      <button class="key-btn" data-cmd="GRAPHICS 8">GR.8</button>
+      <button class="key-btn" data-cmd="CIRCLE ">CIRCLE</button>
+      <button class="key-btn" data-cmd="PROC ">PROC</button>
+      <button class="key-btn" data-cmd="REPEAT ">REPEAT</button>
+      <button id="btn-break" class="key-btn key-break" title="Interrupt Execution (ESC / BREAK)">BREAK</button>
+    </div>
+
+    <div class="sim-controls">
+      <label title="Execution Speed">
+        Speed:
+        <select id="speed-select" class="preset-select">
+          <option value="turbo" selected>Turbo XL (Fast)</option>
+          <option value="authentic">1.79 MHz (Authentic)</option>
+        </select>
+      </label>
+
+      <label title="Toggle View Layout">
+        View:
+        <select id="view-select" class="preset-select">
+          <option value="split" selected>Split Screen</option>
+          <option value="terminal">Editor / Terminal</option>
+          <option value="graphics">GTIA Graphics</option>
+        </select>
+      </label>
+
+      <label>
+        <input type="checkbox" id="chk-scanlines" checked />
+        CRT Scanlines
+      </label>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MAIN DUAL-MONITOR WORKSPACE
+       ======================================================================== -->
+  <main id="workspace" class="workspace">
+    <!-- Left Monitor: Atari 800XL Direct Mode & Program Listing -->
+    <section class="monitor-frame panel-terminal" aria-label="Atari 800XL Terminal">
+      <div class="monitor-topbar">
+        <span class="power-led">ATARI 800XL &bull; 64KB RAM</span>
+        <span id="mem-free-label">34021 BYTES FREE</span>
+      </div>
+      <div id="crt-term" class="crt-screen crt-scanlines">
+        <div id="terminal-output" class="terminal-output" tabindex="0"></div>
+        <div class="terminal-input-row">
+          <span class="prompt-cursor" aria-hidden="true"></span>
+          <input
+            type="text"
+            id="cli-input"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="Type BASIC line (e.g. 10 PRINT &quot;HI&quot;) or command (RUN, LIST, HELP)..."
+          />
+          <button id="btn-enter" class="btn btn-primary" style="padding: 0.25rem 0.55rem;">RETURN</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Monitor: Atari ANTIC/GTIA Graphics Screen -->
+    <section class="monitor-frame panel-graphics" aria-label="Atari GTIA Graphics Screen">
+      <div class="monitor-topbar">
+        <span>ANTIC / GTIA VIDEO OUTPUT</span>
+        <span id="gr-mode-label">GRAPHICS 0 (40x24)</span>
+      </div>
+      <div id="crt-gfx" class="crt-screen crt-scanlines">
+        <div class="graphics-wrapper">
+          <canvas id="atari-canvas" width="320" height="192"></canvas>
+          <div id="graphics-hud" class="graphics-hud">GR.8 | 320x192 | COL:1</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-box" role="status" aria-live="polite"></div>
+
+  <!-- ========================================================================
+       SELF-CONTAINED PWA BOOTSTRAP + TURBO-BASIC XL V1.5 ENGINE
+       ======================================================================== -->
+  <script>
+    (() => {
+      "use strict";
+
+      /* ======================================================================
+         1. SELF-CONTAINED PWA MANIFEST, SVG ICON & BLOB SERVICE WORKER
+         ====================================================================== */
+      const SVG_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="96" fill="#163F7A"/>
+        <rect x="36" y="36" width="440" height="440" rx="68" fill="none" stroke="#9CC4E4" stroke-width="18"/>
+        <rect x="96" y="100" width="48" height="180" rx="8" fill="#E32636"/>
+        <rect x="156" y="100" width="48" height="180" rx="8" fill="#F47A20"/>
+        <rect x="216" y="100" width="48" height="180" rx="8" fill="#F5C71A"/>
+        <rect x="276" y="100" width="48" height="180" rx="8" fill="#3BB143"/>
+        <rect x="336" y="100" width="48" height="180" rx="8" fill="#3B82F6"/>
+        <text x="256" y="355" text-anchor="middle" fill="#D6ECFF" font-family="monospace" font-weight="bold" font-size="56">TURBO-XL</text>
+        <text x="256" y="410" text-anchor="middle" fill="#9CC4E4" font-family="monospace" font-size="32">ATARI 800XL</text>
+      </svg>`;
+
+      const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(SVG_ICON);
+      document.getElementById("pwa-icon").href = iconUrl;
+
+      const manifestObj = {
+        name: "Atari 800XL — Turbo-BASIC XL V1.5",
+        short_name: "TurboBASIC XL",
+        description: "Self-contained Atari 800XL & Frank Ostrowski Turbo-BASIC XL V1.5 Emulator",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#163F7A",
+        theme_color: "#163F7A",
+        icons: [
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+      document.getElementById("pwa-manifest").href = URL.createObjectURL(manifestBlob);
+
+      // Register inline Service Worker via Blob URL for offline caching
+      const pwaStatusText = document.getElementById("pwa-status-text");
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+        const swCode = `
+          const CACHE_NAME = "turbo-basic-xl-v1.5";
+          self.addEventListener("install", (e) => {
+            self.skipWaiting();
+            e.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(["./"]).catch(() => {}))
+            );
+          });
+          self.addEventListener("activate", (e) => {
+            e.waitUntil(self.clients.claim());
+          });
+          self.addEventListener("fetch", (e) => {
+            e.respondWith(
+              caches.match(e.request).then((cached) => cached || fetch(e.request).catch(() => cached))
+            );
+          });
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl)
+            .then(() => { pwaStatusText.textContent = "Offline SW Active"; })
+            .catch(() => { pwaStatusText.textContent = "Standalone Ready"; });
+        } catch (_) {
+          pwaStatusText.textContent = "Standalone Ready";
+        }
+      } else {
+        pwaStatusText.textContent = "Local File Ready";
+      }
+
+      // Handle beforeinstallprompt for Add-to-Home-Screen
+      let deferredPrompt = null;
+      const btnInstall = document.getElementById("btn-install-pwa");
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        btnInstall.style.display = "inline-flex";
+      });
+      btnInstall.addEventListener("click", async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        btnInstall.style.display = "none";
+      });
+
+      // Download Standalone Single-File HTML
+      document.getElementById("btn-download-html").addEventListener("click", () => {
+        const docHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([docHtml], { type: "text/html;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "atari-800xl-turbo-basic-xl.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast("Saved standalone file: atari-800xl-turbo-basic-xl.html");
+      });
+
+      function showToast(msg) {
+        const box = document.getElementById("toast-box");
+        box.textContent = msg;
+        box.classList.add("show");
+        clearTimeout(box._timer);
+        box._timer = setTimeout(() => box.classList.remove("show"), 3200);
+      }
+
+      /* ======================================================================
+         2. ATARI GTIA PALETTE & GRAPHICS SUBSYSTEM (GRAPHICS 0 - 8)
+         ====================================================================== */
+      // Authentic 16-hue x 8-luminance Atari GTIA palette (128 colors)
+      const ATARI_HUES = [
+        [0, 0, 0],       // 0: Grayscale
+        [185, 130, 0],   // 1: Gold / Rust
+        [210, 95, 15],   // 2: Orange
+        [215, 55, 45],   // 3: Red-Orange
+        [205, 40, 115],  // 4: Pink / Magenta
+        [165, 45, 185],  // 5: Purple
+        [105, 65, 220],  // 6: Purple-Blue
+        [45, 95, 230],   // 7: Blue
+        [25, 130, 215],  // 8: Medium Blue
+        [25, 165, 175],  // 9: Light Blue / Cyan
+        [35, 185, 125],  // 10: Turquoise
+        [55, 190, 65],   // 11: Green-Blue
+        [100, 185, 35],  // 12: Green
+        [150, 175, 20],  // 13: Yellow-Green
+        [190, 155, 15],  // 14: Orange-Green
+        [205, 115, 25]   // 15: Light Orange
+      ];
+
+      function gtiaColorToHex(hue, lum) {
+        hue = ((Math.floor(hue) % 16) + 16) % 16;
+        lum = Math.max(0, Math.min(14, Math.floor(lum)));
+        const factor = lum / 14;
+        if (hue === 0) {
+          const v = Math.round(16 + factor * 235);
+          return `rgb(${v},${v},${v})`;
+        }
+        const [br, bg, bb] = ATARI_HUES[hue];
+        const lumaBoost = (factor - 0.45) * 165;
+        const r = Math.max(0, Math.min(255, Math.round(br * (0.45 + factor * 0.75) + lumaBoost * 0.55)));
+        const g = Math.max(0, Math.min(255, Math.round(bg * (0.45 + factor * 0.75) + lumaBoost * 0.55)));
+        const b = Math.max(0, Math.min(255, Math.round(bb * (0.45 + factor * 0.75) + lumaBoost * 0.55)));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      const GRAPHICS_MODES = {
+        0:  { w: 320, h: 192, label: "GRAPHICS 0 (40x24 Text)" },
+        1:  { w: 160, h: 192, label: "GRAPHICS 1 (20x24 Text)" },
+        2:  { w: 160, h: 96,  label: "GRAPHICS 2 (20x12 Text)" },
+        3:  { w: 40,  h: 24,  label: "GRAPHICS 3 (40x24 4-Col)" },
+        4:  { w: 80,  h: 48,  label: "GRAPHICS 4 (80x48 2-Col)" },
+        5:  { w: 80,  h: 48,  label: "GRAPHICS 5 (80x48 4-Col)" },
+        6:  { w: 160, h: 96,  label: "GRAPHICS 6 (160x96 2-Col)" },
+        7:  { w: 160, h: 96,  label: "GRAPHICS 7 (160x96 4-Col)" },
+        8:  { w: 320, h: 192, label: "GRAPHICS 8 (320x192 HiRes)" },
+        9:  { w: 80,  h: 192, label: "GRAPHICS 9 (80x192 16-Shade)" },
+        15: { w: 160, h: 192, label: "GRAPHICS 15 (160x192 4-Col)" }
+      };
+
+      class AtariGraphics {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext("2d", { willReadFrequently: true });
+          this.mode = 8;
+          this.width = 320;
+          this.height = 192;
+          this.penColor = 1;
+          this.lastX = 0;
+          this.lastY = 0;
+          // Color registers: [0]=Playfield 0, [1]=Playfield 1, [2]=Playfield 2 (BG), [3]=Playfield 3, [4]=Border
+          this.registers = [
+            gtiaColorToHex(2, 8),   // 0: Orange
+            gtiaColorToHex(12, 10), // 1: Green/Gold
+            gtiaColorToHex(7, 4),   // 2: Classic Atari Deep Blue
+            gtiaColorToHex(4, 8),   // 3: Magenta
+            gtiaColorToHex(7, 4)    // 4: Border Blue
+          ];
+          this.setGraphics(0);
+        }
+
+        setGraphics(mode) {
+          const m = mode & 15;
+          const spec = GRAPHICS_MODES[m] || GRAPHICS_MODES[8];
+          this.mode = m;
+          this.width = spec.w;
+          this.height = spec.h;
+          this.canvas.width = this.width;
+          this.canvas.height = this.height;
+          this.penColor = 1;
+          this.lastX = 0;
+          this.lastY = 0;
+
+          // Default Atari palette setup per mode
+          if (m === 8) {
+            this.registers[1] = gtiaColorToHex(8, 14); // Bright ice blue
+            this.registers[2] = gtiaColorToHex(8, 2);  // Dark midnight blue
+          } else {
+            this.registers[0] = gtiaColorToHex(2, 8);
+            this.registers[1] = gtiaColorToHex(12, 10);
+            this.registers[2] = gtiaColorToHex(7, 4);
+            this.registers[3] = gtiaColorToHex(4, 10);
+          }
+
+          this.clear();
+          document.getElementById("gr-mode-label").textContent = spec.label;
+          this.updateHud();
+        }
+
+        clear() {
+          this.ctx.fillStyle = this.registers[2];
+          this.ctx.fillRect(0, 0, this.width, this.height);
+        }
+
+        setColor(reg, hue, lum) {
+          const idx = Math.max(0, Math.min(4, Math.floor(reg)));
+          this.registers[idx] = gtiaColorToHex(hue, lum);
+          if (idx === 2 && this.mode === 0) {
+            this.clear();
+          }
+        }
+
+        setPen(c) {
+          this.penColor = Math.max(0, Math.floor(c));
+          this.updateHud();
+        }
+
+        getActiveStrokeColor() {
+          if (this.penColor === 0) return this.registers[2];
+          if (this.mode === 8) return this.registers[1];
+          const idx = (this.penColor - 1) % 4;
+          return this.registers[idx] || "#9CC4E4";
+        }
+
+        plot(x, y) {
+          x = Math.round(x);
+          y = Math.round(y);
+          this.lastX = x;
+          this.lastY = y;
+          if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+          this.ctx.fillStyle = this.getActiveStrokeColor();
+          this.ctx.fillRect(x, y, 1, 1);
+        }
+
+        drawTo(x2, y2) {
+          let x1 = this.lastX;
+          let y1 = this.lastY;
+          x2 = Math.round(x2);
+          y2 = Math.round(y2);
+          this.lastX = x2;
+          this.lastY = y2;
+
+          // Bresenham pixel-exact line for crisp retro pixels
+          const dx = Math.abs(x2 - x1);
+          const dy = Math.abs(y2 - y1);
+          const sx = x1 < x2 ? 1 : -1;
+          const sy = y1 < y2 ? 1 : -1;
+          let err = dx - dy;
+
+          this.ctx.fillStyle = this.getActiveStrokeColor();
+          while (true) {
+            if (x1 >= 0 && y1 >= 0 && x1 < this.width && y1 < this.height) {
+              this.ctx.fillRect(x1, y1, 1, 1);
+            }
+            if (x1 === x2 && y1 === y2) break;
+            const e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x1 += sx; }
+            if (e2 < dx)  { err += dx; y1 += sy; }
+          }
+        }
+
+        circle(cx, cy, r) {
+          cx = Math.round(cx);
+          cy = Math.round(cy);
+          r = Math.max(0, Math.round(r));
+          this.lastX = cx;
+          this.lastY = cy;
+          this.ctx.fillStyle = this.getActiveStrokeColor();
+
+          // Midpoint circle algorithm for authentic 1px Atari outline
+          let x = r;
+          let y = 0;
+          let err = 0;
+          const setPx = (px, py) => {
+            if (px >= 0 && py >= 0 && px < this.width && py < this.height) {
+              this.ctx.fillRect(px, py, 1, 1);
+            }
+          };
+
+          while (x >= y) {
+            setPx(cx + x, cy + y);
+            setPx(cx + y, cy + x);
+            setPx(cx - y, cy + x);
+            setPx(cx - x, cy + y);
+            setPx(cx - x, cy - y);
+            setPx(cx - y, cy - x);
+            setPx(cx + y, cy - x);
+            setPx(cx + x, cy - y);
+            y += 1;
+            if (err <= 0) {
+              err += 2 * y + 1;
+            }
+            if (err > 0) {
+              x -= 1;
+              err -= 2 * x + 1;
+            }
+          }
+        }
+
+        paint(sx, sy) {
+          sx = Math.round(sx);
+          sy = Math.round(sy);
+          if (sx < 0 || sy < 0 || sx >= this.width || sy >= this.height) return;
+
+          const img = this.ctx.getImageData(0, 0, this.width, this.height);
+          const data = img.data;
+          const w = this.width;
+          const h = this.height;
+
+          // Resolve target fill RGBA using a temporary 1x1 fill
+          const tmp = document.createElement("canvas");
+          tmp.width = 1; tmp.height = 1;
+          const tctx = tmp.getContext("2d");
+          tctx.fillStyle = this.getActiveStrokeColor();
+          tctx.fillRect(0, 0, 1, 1);
+          const fillPx = tctx.getImageData(0, 0, 1, 1).data;
+
+          const startIdx = (sy * w + sx) * 4;
+          const tr = data[startIdx], tg = data[startIdx + 1], tb = data[startIdx + 2];
+
+          if (Math.abs(tr - fillPx[0]) < 3 && Math.abs(tg - fillPx[1]) < 3 && Math.abs(tb - fillPx[2]) < 3) {
+            return;
+          }
+
+          const stack = [[sx, sy]];
+          const visited = new Uint8Array(w * h);
+
+          while (stack.length > 0) {
+            const [x, y] = stack.pop();
+            const pos = y * w + x;
+            if (visited[pos]) continue;
+            visited[pos] = 1;
+
+            const idx = pos * 4;
+            if (
+              Math.abs(data[idx] - tr) <= 4 &&
+              Math.abs(data[idx + 1] - tg) <= 4 &&
+              Math.abs(data[idx + 2] - tb) <= 4
+            ) {
+              data[idx] = fillPx[0];
+              data[idx + 1] = fillPx[1];
+              data[idx + 2] = fillPx[2];
+              data[idx + 3] = 255;
+
+              if (x > 0) stack.push([x - 1, y]);
+              if (x < w - 1) stack.push([x + 1, y]);
+              if (y > 0) stack.push([x, y - 1]);
+              if (y < h - 1) stack.push([x, y + 1]);
+            }
+          }
+          this.ctx.putImageData(img, 0, 0);
+        }
+
+        drawText(x, y, str) {
+          this.ctx.fillStyle = this.getActiveStrokeColor();
+          const fontSize = this.width >= 320 ? 10 : 8;
+          this.ctx.font = `bold ${fontSize}px monospace`;
+          this.ctx.textBaseline = "top";
+          this.ctx.fillText(String(str), Math.round(x), Math.round(y));
+        }
+
+        locate(x, y) {
+          x = Math.round(x);
+          y = Math.round(y);
+          if (x < 0 || y < 0 || x >= this.width || y >= this.height) return 0;
+          const px = this.ctx.getImageData(x, y, 1, 1).data;
+          // Match closest register
+          for (let i = 0; i < 4; i++) {
+            const m = this.registers[i].match(/\d+/g);
+            if (m && Math.abs(px[0] - +m[0]) < 12 && Math.abs(px[1] - +m[1]) < 12 && Math.abs(px[2] - +m[2]) < 12) {
+              return i === 2 ? 0 : i + 1;
+            }
+          }
+          return 1;
+        }
+
+        updateHud() {
+          document.getElementById("graphics-hud").textContent =
+            `GR.${this.mode} | ${this.width}x${this.height} | COL:${this.penColor}`;
+        }
+      }
+
+      /* ======================================================================
+         3. ATARI POKEY 4-CHANNEL WEB AUDIO SYNTHESIZER (SOUND COMMAND)
+         ====================================================================== */
+      class PokeyAudio {
+        constructor() {
+          this.ctx = null;
+          this.channels = [null, null, null, null];
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        sound(voice, pitch, distortion, volume) {
+          this.ensureContext();
+          if (!this.ctx) return;
+          const ch = Math.max(0, Math.min(3, Math.floor(voice)));
+          pitch = Math.max(0, Math.min(255, Math.floor(pitch)));
+          volume = Math.max(0, Math.min(15, Math.floor(volume)));
+
+          if (this.channels[ch]) {
+            try {
+              this.channels[ch].osc.stop();
+              this.channels[ch].osc.disconnect();
+            } catch (_) {}
+            this.channels[ch] = null;
+          }
+
+          if (volume === 0) return;
+
+          // Atari POKEY 64kHz clock approximation: f = 63920 / (2 * (pitch + 1))
+          const freq = Math.max(30, Math.min(8000, 31960 / (pitch + 1)));
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = (distortion === 10 || distortion === 14) ? "square" : "sawtooth";
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          gain.gain.setValueAtTime((volume / 15) * 0.14, this.ctx.currentTime);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+
+          this.channels[ch] = { osc, gain };
+        }
+
+        silenceAll() {
+          for (let i = 0; i < 4; i++) {
+            if (this.channels[i]) {
+              try {
+                this.channels[i].osc.stop();
+                this.channels[i].osc.disconnect();
+              } catch (_) {}
+              this.channels[i] = null;
+            }
+          }
+        }
+      }
+
+      /* ======================================================================
+         4. TURBO-BASIC XL V1.5 INTERPRETER ENGINE
+         ====================================================================== */
+      class TurboBasicXL {
+        constructor(terminal, graphics, pokey) {
+          this.term = terminal;
+          this.gfx = graphics;
+          this.pokey = pokey;
+
+          this.program = new Map(); // lineNum -> source string
+          this.ram = new Uint8Array(65536); // Simulated 64KB Atari RAM
+          this.running = false;
+          this.breakRequested = false;
+          this.waitingForInput = null;
+          this.speedMode = "turbo";
+
+          this.resetRuntimeState();
+        }
+
+        resetRuntimeState() {
+          this.vars = Object.create(null);
+          this.strVars = Object.create(null);
+          this.arrays = Object.create(null);
+          this.forStack = [];
+          this.gosubStack = [];
+          this.repeatStack = [];
+          this.whileStack = [];
+          this.doStack = [];
+          this.procStack = [];
+          this.procs = Object.create(null);
+          this.dataItems = [];
+          this.dataPtr = 0;
+          this.currentLine = null;
+          this.errorTrapLine = null;
+        }
+
+        updateMemoryDisplay() {
+          let usedBytes = 0;
+          for (const [num, code] of this.program.entries()) {
+            usedBytes += 6 + code.length;
+          }
+          const free = Math.max(0, 34021 - usedBytes);
+          document.getElementById("mem-free-label").textContent = `${free} BYTES FREE`;
+        }
+
+        bootBanner() {
+          this.term.clear();
+          this.term.println("TURBO-BASIC XL V1.5", "line-sys");
+          this.term.println("(C) 1985 FRANK OSTROWSKI / HAPPY COMPUTER 12/85", "line-sys");
+          this.term.println("34021 BYTES FREE", "line-sys");
+          this.term.println("");
+          this.term.println("READY", "line-sys");
+          this.updateMemoryDisplay();
+        }
+
+        // Split statements by ':' outside string literals
+        splitStatements(lineText) {
+          const stmts = [];
+          let cur = "";
+          let inStr = false;
+          for (let i = 0; i < lineText.length; i++) {
+            const ch = lineText[i];
+            if (ch === '"') inStr = !inStr;
+            if (ch === ":" && !inStr) {
+              stmts.push(cur.trim());
+              cur = "";
+            } else {
+              cur += ch;
+            }
+          }
+          if (cur.trim().length > 0) stmts.push(cur.trim());
+          return stmts;
+        }
+
+        // Split top-level arguments by comma outside quotes and parentheses
+        splitArgs(argStr) {
+          const args = [];
+          let cur = "";
+          let inStr = false;
+          let depth = 0;
+          for (let i = 0; i < argStr.length; i++) {
+            const ch = argStr[i];
+            if (ch === '"') inStr = !inStr;
+            else if (!inStr) {
+              if (ch === "(") depth++;
+              else if (ch === ")") depth--;
+              else if (ch === "," && depth === 0) {
+                args.push(cur.trim());
+                cur = "";
+                continue;
+              }
+            }
+            cur += ch;
+          }
+          if (cur.trim().length > 0) args.push(cur.trim());
+          return args;
+        }
+
+        // Expression evaluator supporting BASIC operators, functions, strings, and arrays
+        evalExpr(expr) {
+          expr = expr.trim();
+          if (!expr) return 0;
+
+          // Tokenize expression cleanly so strings and identifiers are respected
+          let jsExpr = "";
+          let i = 0;
+          while (i < expr.length) {
+            const ch = expr[i];
+
+            // String literal
+            if (ch === '"') {
+              let end = i + 1;
+              while (end < expr.length && expr[end] !== '"') end++;
+              const lit = expr.slice(i, end + 1);
+              jsExpr += lit;
+              i = end + 1;
+              continue;
+            }
+
+            // Hexadecimal literal ($FF)
+            if (ch === "$") {
+              let end = i + 1;
+              while (end < expr.length && /[0-9A-Fa-f]/.test(expr[end])) end++;
+              const hexVal = parseInt(expr.slice(i + 1, end), 16) || 0;
+              jsExpr += String(hexVal);
+              i = end;
+              continue;
+            }
+
+            // Number literal
+            if (/[0-9.]/.test(ch)) {
+              let end = i;
+              while (end < expr.length && /[0-9.eE+-]/.test(expr[end])) {
+                if ((expr[end] === "+" || expr[end] === "-") && !/[eE]/.test(expr[end - 1])) break;
+                end++;
+              }
+              jsExpr += expr.slice(i, end);
+              i = end;
+              continue;
+            }
+
+            // Identifiers, Functions, Keywords
+            if (/[A-Za-z_]/.test(ch)) {
+              let end = i;
+              while (end < expr.length && /[A-Za-z0-9_$]/.test(expr[end])) end++;
+              const ident = expr.slice(i, end).toUpperCase();
+              i = end;
+
+              // Skip whitespace before '(' if function or array
+              let lookahead = i;
+              while (lookahead < expr.length && expr[lookahead] === " ") lookahead++;
+              const hasParen = expr[lookahead] === "(";
+
+              if (ident === "AND") { jsExpr += " && "; continue; }
+              if (ident === "OR")  { jsExpr += " || "; continue; }
+              if (ident === "NOT") { jsExpr += " !"; continue; }
+              if (ident === "MOD") { jsExpr += " % "; continue; }
+              if (ident === "DIV") { jsExpr += " / "; continue; }
+              if (ident === "RND" && !hasParen) { jsExpr += "Math.random()"; continue; }
+
+              if (hasParen) {
+                // Extract balanced parenthesized argument list
+                let depth = 0;
+                let pEnd = lookahead;
+                let inS = false;
+                for (; pEnd < expr.length; pEnd++) {
+                  if (expr[pEnd] === '"') inS = !inS;
+                  if (!inS) {
+                    if (expr[pEnd] === "(") depth++;
+                    else if (expr[pEnd] === ")") {
+                      depth--;
+                      if (depth === 0) break;
+                    }
+                  }
+                }
+                const inner = expr.slice(lookahead + 1, pEnd);
+                i = pEnd + 1;
+
+                // Built-in BASIC & Turbo-BASIC XL functions
+                const fnMap = {
+                  "SIN": "Math.sin",
+                  "COS": "Math.cos",
+                  "TAN": "Math.tan",
+                  "ATN": "Math.atan",
+                  "SQR": "Math.sqrt",
+                  "ABS": "Math.abs",
+                  "INT": "Math.floor",
+                  "SGN": "Math.sign",
+                  "LOG": "Math.log",
+                  "EXP": "Math.exp",
+                  "RND": "((x)=>Math.random())",
+                  "LEN": "((s)=>String(s).length)",
+                  "ASC": "((s)=>String(s).charCodeAt(0)||0)",
+                  "CHR$": "((n)=>String.fromCharCode(n))",
+                  "STR$": "((n)=>String(n))",
+                  "VAL": "((s)=>parseFloat(s)||0)",
+                  "HEX$": "((n)=>Math.floor(n).toString(16).toUpperCase())",
+                  "DEC": "((s)=>parseInt(String(s),16)||0)",
+                  "PEEK": "this._peek",
+                  "DPEEK": "this._dpeek",
+                  "LOCATE": "this._locate"
+                };
+
+                if (fnMap[ident]) {
+                  const subArgs = this.splitArgs(inner).map((a) => this.evalExpr(a));
+                  if (ident === "PEEK") jsExpr += String(this.ram[subArgs[0] & 0xFFFF] || 0);
+                  else if (ident === "DPEEK") {
+                    const addr = subArgs[0] & 0xFFFF;
+                    jsExpr += String((this.ram[addr] || 0) + ((this.ram[(addr + 1) & 0xFFFF] || 0) << 8));
+                  } else if (ident === "LOCATE") {
+                    jsExpr += String(this.gfx.locate(subArgs[0], subArgs[1]));
+                  } else {
+                    const res = eval(`${fnMap[ident]}(...${JSON.stringify(subArgs)})`);
+                    jsExpr += JSON.stringify(res);
+                  }
+                } else if (ident.endsWith("$")) {
+                  // Atari String Slicing: A$(start, end) (1-based inclusive)
+                  const sVal = String(this.strVars[ident] || "");
+                  const subArgs = this.splitArgs(inner).map((a) => Math.floor(Number(this.evalExpr(a))));
+                  const s1 = Math.max(1, subArgs[0] || 1) - 1;
+                  const s2 = subArgs[1] !== undefined ? subArgs[1] : sVal.length;
+                  jsExpr += JSON.stringify(sVal.slice(s1, s2));
+                } else {
+                  // Numeric Array Lookup
+                  const subArgs = this.splitArgs(inner).map((a) => Math.floor(Number(this.evalExpr(a))));
+                  const val = this._getArray(ident, subArgs);
+                  jsExpr += JSON.stringify(val);
+                }
+                continue;
+              }
+
+              // Scalar Variable
+              if (ident.endsWith("$")) {
+                jsExpr += JSON.stringify(this.strVars[ident] || "");
+              } else {
+                const v = this.vars[ident] !== undefined ? this.vars[ident] : 0;
+                jsExpr += JSON.stringify(v);
+              }
+              continue;
+            }
+
+            // Operators
+            if (ch === "^") { jsExpr += "**"; i++; continue; }
+            if (ch === "<" && expr[i + 1] === ">") { jsExpr += "!="; i += 2; continue; }
+            if (ch === "<" && expr[i + 1] === "=") { jsExpr += "<="; i += 2; continue; }
+            if (ch === ">" && expr[i + 1] === "=") { jsExpr += ">="; i += 2; continue; }
+            if (ch === "=") { jsExpr += "=="; i++; continue; }
+
+            jsExpr += ch;
+            i++;
+          }
+
+          try {
+            // Evaluate expression safely
+            const result = Function(`"use strict"; return (${jsExpr});`)();
+            if (typeof result === "boolean") return result ? 1 : 0;
+            return result;
+          } catch (err) {
+            throw new Error(`SYNTAX / EXPR ERROR: ${expr}`);
+          }
+        }
+
+        _getArray(name, indices) {
+          const arr = this.arrays[name];
+          if (!arr) return 0;
+          if (indices.length === 1) return arr.data[indices[0]] || 0;
+          if (indices.length === 2) return arr.data[indices[0] * arr.cols + indices[1]] || 0;
+          return 0;
+        }
+
+        _setArray(name, indices, val) {
+          if (!this.arrays[name]) {
+            this.arrays[name] = { rows: 101, cols: 101, data: new Float64Array(10201) };
+          }
+          const arr = this.arrays[name];
+          if (indices.length === 1) arr.data[indices[0]] = val;
+          else if (indices.length === 2) arr.data[indices[0] * arr.cols + indices[1]] = val;
+        }
+
+        // Handle interactive CLI line entry
+        async processInputLine(raw) {
+          const trimmed = raw.trim();
+          if (!trimmed) return;
+
+          // If answering an INPUT statement during program run
+          if (this.waitingForInput) {
+            this.term.println(`? ${raw}`, "line-cmd");
+            const resolve = this.waitingForInput;
+            this.waitingForInput = null;
+            resolve(raw);
+            return;
+          }
+
+          this.term.println(raw, "line-cmd");
+
+          // Check if starts with a line number -> Store or delete program line
+          const lineMatch = trimmed.match(/^(\d+)\s*(.*)$/);
+          if (lineMatch) {
+            const lineNum = parseInt(lineMatch[1], 10);
+            const body = lineMatch[2];
+            if (!body) {
+              this.program.delete(lineNum);
+            } else {
+              this.program.set(lineNum, body);
+            }
+            this.updateMemoryDisplay();
+            return;
+          }
+
+          // Otherwise execute in Direct Mode
+          try {
+            await this.executeDirectLine(trimmed);
+          } catch (err) {
+            this.term.println(`ERROR - ${err.message}`, "line-err");
+          }
+        }
+
+        async executeDirectLine(lineText) {
+          const stmts = this.splitStatements(lineText);
+          for (const stmt of stmts) {
+            const res = await this.executeStatement(stmt, null, 0);
+            if (res && res.type === "STOP") break;
+          }
+        }
+
+        // Pre-scan program for DATA statements and PROC definitions
+        preScanProgram(sortedLines) {
+          this.dataItems = [];
+          this.dataPtr = 0;
+          this.procs = Object.create(null);
+
+          for (let li = 0; li < sortedLines.length; li++) {
+            const [lineNum, text] = sortedLines[li];
+            const stmts = this.splitStatements(text);
+            for (let si = 0; si < stmts.length; si++) {
+              const s = stmts[si];
+              const upper = s.toUpperCase();
+              if (upper.startsWith("DATA ")) {
+                const items = this.splitArgs(s.slice(5));
+                for (const item of items) {
+                  if (item.startsWith('"') && item.endsWith('"')) {
+                    this.dataItems.push(item.slice(1, -1));
+                  } else if (!isNaN(Number(item))) {
+                    this.dataItems.push(Number(item));
+                  } else {
+                    this.dataItems.push(item);
+                  }
+                }
+              } else if (upper.startsWith("PROC ")) {
+                const procName = s.slice(5).trim().toUpperCase();
+                this.procs[procName] = { lineIdx: li, stmtIdx: si };
+              }
+            }
+          }
+        }
+
+        // Main Async Program Runner
+        async runProgram(startLineNum = null) {
+          if (this.running) return;
+          const sortedLines = Array.from(this.program.entries()).sort((a, b) => a[0] - b[0]);
+          if (sortedLines.length === 0) {
+            this.term.println("READY", "line-sys");
+            return;
+          }
+
+          this.resetRuntimeState();
+          this.preScanProgram(sortedLines);
+          this.running = true;
+          this.breakRequested = false;
+
+          let lineIdx = 0;
+          if (startLineNum !== null) {
+            lineIdx = sortedLines.findIndex(([n]) => n >= startLineNum);
+            if (lineIdx < 0) lineIdx = 0;
+          }
+          let stmtIdx = 0;
+          let opsSinceYield = 0;
+
+          try {
+            while (lineIdx < sortedLines.length && !this.breakRequested) {
+              const [lineNum, text] = sortedLines[lineIdx];
+              this.currentLine = lineNum;
+              const stmts = this.splitStatements(text);
+
+              let jumped = false;
+              while (stmtIdx < stmts.length && !this.breakRequested) {
+                const stmt = stmts[stmtIdx];
+                const action = await this.executeStatement(stmt, sortedLines, lineIdx, stmtIdx);
+
+                opsSinceYield++;
+                const yieldThreshold = this.speedMode === "authentic" ? 12 : 250;
+                if (opsSinceYield >= yieldThreshold) {
+                  opsSinceYield = 0;
+                  await new Promise((r) => setTimeout(r, this.speedMode === "authentic" ? 14 : 0));
+                }
+
+                if (!action || action.type === "NEXT_STMT") {
+                  stmtIdx++;
+                } else if (action.type === "GOTO_LINE") {
+                  const targetIdx = sortedLines.findIndex(([n]) => n >= action.line);
+                  if (targetIdx === -1) throw new Error(`LINE ${action.line} NOT FOUND AT ${lineNum}`);
+                  lineIdx = targetIdx;
+                  stmtIdx = 0;
+                  jumped = true;
+                  break;
+                } else if (action.type === "JUMP_POS") {
+                  lineIdx = action.lineIdx;
+                  stmtIdx = action.stmtIdx;
+                  jumped = true;
+                  break;
+                } else if (action.type === "SKIP_LINE") {
+                  lineIdx++;
+                  stmtIdx = 0;
+                  jumped = true;
+                  break;
+                } else if (action.type === "STOP") {
+                  this.running = false;
+                  this.pokey.silenceAll();
+                  this.term.println(action.msg || "READY", "line-sys");
+                  return;
+                }
+              }
+
+              if (!jumped) {
+                lineIdx++;
+                stmtIdx = 0;
+              }
+            }
+
+            if (this.breakRequested) {
+              this.term.println(`STOPPED AT LINE ${this.currentLine}`, "line-err");
+            }
+            this.term.println("READY", "line-sys");
+          } catch (err) {
+            this.term.println(`ERROR - ${err.message} AT LINE ${this.currentLine}`, "line-err");
+          } finally {
+            this.running = false;
+            this.breakRequested = false;
+            this.pokey.silenceAll();
+          }
+        }
+
+        // Helper to scan forward for matching control structure keywords
+        findMatchingBlockEnd(sortedLines, startLineIdx, startStmtIdx, openKw, closeKw, midKw = null) {
+          let depth = 0;
+          for (let li = startLineIdx; li < sortedLines.length; li++) {
+            const stmts = this.splitStatements(sortedLines[li][1]);
+            const sStart = li === startLineIdx ? startStmtIdx + 1 : 0;
+            for (let si = sStart; si < stmts.length; si++) {
+              const firstWord = stmts[si].split(/\s+/)[0].toUpperCase();
+              if (firstWord === openKw) depth++;
+              else if (midKw && firstWord === midKw && depth === 0) {
+                return { lineIdx: li, stmtIdx: si, found: midKw };
+              } else if (firstWord === closeKw) {
+                if (depth === 0) return { lineIdx: li, stmtIdx: si, found: closeKw };
+                depth--;
+              }
+            }
+          }
+          throw new Error(`MISSING ${closeKw}`);
+        }
+
+        // Execute a single statement
+        async executeStatement(stmt, sortedLines, lineIdx, stmtIdx = 0) {
+          if (!stmt) return { type: "NEXT_STMT" };
+          const upper = stmt.toUpperCase();
+
+          // Comments
+          if (upper.startsWith("REM") || upper.startsWith("'") || upper.startsWith("--")) {
+            return { type: "SKIP_LINE" };
+          }
+
+          // Shorthand '?' -> PRINT
+          if (stmt.startsWith("?")) {
+            stmt = "PRINT " + stmt.slice(1);
+          }
+
+          const spaceIdx = stmt.search(/\s/);
+          const cmd = (spaceIdx === -1 ? stmt : stmt.slice(0, spaceIdx)).toUpperCase();
+          const rest = spaceIdx === -1 ? "" : stmt.slice(spaceIdx + 1).trim();
+
+          /* --- SYSTEM & EDITOR COMMANDS --- */
+          if (cmd === "NEW") {
+            this.program.clear();
+            this.resetRuntimeState();
+            this.updateMemoryDisplay();
+            this.term.println("READY", "line-sys");
+            return { type: "STOP" };
+          }
+
+          if (cmd === "CLS") {
+            this.term.clear();
+            if (this.gfx.mode === 0) this.gfx.clear();
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "LIST") {
+            const sorted = Array.from(this.program.entries()).sort((a, b) => a[0] - b[0]);
+            let minL = 0, maxL = Infinity;
+            if (rest) {
+              const parts = rest.split(",");
+              minL = parseInt(parts[0], 10) || 0;
+              maxL = parts.length > 1 ? (parseInt(parts[1], 10) || Infinity) : minL;
+            }
+            for (const [num, code] of sorted) {
+              if (num >= minL && num <= maxL) {
+                this.term.println(`${num} ${code}`);
+              }
+            }
+            this.term.println("READY", "line-sys");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "RUN") {
+            const startAt = rest ? parseInt(rest, 10) : null;
+            await this.runProgram(startAt);
+            return { type: "STOP" };
+          }
+
+          if (cmd === "RENUM") {
+            const parts = this.splitArgs(rest);
+            let newNum = parts[0] ? parseInt(this.evalExpr(parts[0]), 10) : 10;
+            const step = parts[1] ? parseInt(this.evalExpr(parts[1]), 10) : 10;
+            const sorted = Array.from(this.program.entries()).sort((a, b) => a[0] - b[0]);
+            const mapOldToNew = new Map();
+            for (const [oldN] of sorted) {
+              mapOldToNew.set(oldN, newNum);
+              newNum += step;
+            }
+            const nextProg = new Map();
+            for (const [oldN, code] of sorted) {
+              const updatedCode = code.replace(/\b(GOTO|GOSUB|THEN|RESTORE|TRAP)\s+(\d+)/gi, (m, kw, target) => {
+                const mapped = mapOldToNew.get(parseInt(target, 10));
+                return mapped !== undefined ? `${kw} ${mapped}` : m;
+              });
+              nextProg.set(mapOldToNew.get(oldN), updatedCode);
+            }
+            this.program = nextProg;
+            this.updateMemoryDisplay();
+            this.term.println("RENUMBERED. READY", "line-ok");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "DUMP") {
+            this.term.println("--- NUMERIC VARIABLES ---", "line-sys");
+            for (const [k, v] of Object.entries(this.vars)) this.term.println(`${k} = ${v}`);
+            this.term.println("--- STRING VARIABLES ---", "line-sys");
+            for (const [k, v] of Object.entries(this.strVars)) this.term.println(`${k} = "${v}"`);
+            this.term.println("--- PROCEDURES ---", "line-sys");
+            for (const k of Object.keys(this.procs)) this.term.println(`PROC ${k}`);
+            this.term.println("READY", "line-sys");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "SAVE") {
+            const slot = rest.replace(/["']/g, "").replace(/^D:/i, "") || "AUTORUN";
+            const entries = Array.from(this.program.entries());
+            localStorage.setItem("TBXL_DISK_" + slot.toUpperCase(), JSON.stringify(entries));
+            this.term.println(`SAVED "D:${slot.toUpperCase()}"`, "line-ok");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "LOAD") {
+            const slot = rest.replace(/["']/g, "").replace(/^D:/i, "") || "AUTORUN";
+            const raw = localStorage.getItem("TBXL_DISK_" + slot.toUpperCase());
+            if (!raw) throw new Error(`FILE NOT FOUND: D:${slot.toUpperCase()}`);
+            this.program = new Map(JSON.parse(raw));
+            this.updateMemoryDisplay();
+            this.term.println(`LOADED "D:${slot.toUpperCase()}"`, "line-ok");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "DIR") {
+            this.term.println("DIRECTORY D1:", "line-sys");
+            let count = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith("TBXL_DISK_")) {
+                this.term.println(`  ${k.slice(10).padEnd(14)} .TBX`);
+                count++;
+              }
+            }
+            if (count === 0) this.term.println("  (NO SAVED FILES - USE SAVE \"D:NAME\")");
+            this.term.println("READY", "line-sys");
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "HELP") {
+            this.term.println("TURBO-BASIC XL V1.5 COMMANDS:", "line-sys");
+            this.term.println("SYSTEM: RUN, LIST, NEW, CLS, RENUM, DUMP, SAVE, LOAD, DIR");
+            this.term.println("FLOW  : IF..ELSE..ENDIF, REPEAT..UNTIL, WHILE..WEND, DO..LOOP, EXIT");
+            this.term.println("PROCS : PROC <NAME> ... ENDPROC, EXEC <NAME>");
+            this.term.println("GFX   : GRAPHICS 0-8, SETCOLOR, COLOR, PLOT, DRAWTO, CIRCLE, PAINT, TEXT");
+            this.term.println("SOUND : SOUND voice(0-3), pitch(0-255), dist(10), vol(0-15)");
+            return { type: "NEXT_STMT" };
+          }
+
+          /* --- OUTPUT & INPUT --- */
+          if (cmd === "PRINT") {
+            if (!rest) {
+              this.term.println("");
+              return { type: "NEXT_STMT" };
+            }
+            let out = "";
+            let trailingSep = false;
+            let cur = "";
+            let inStr = false;
+            let depth = 0;
+
+            const flushItem = (sep) => {
+              const item = cur.trim();
+              if (item.length > 0) {
+                const val = this.evalExpr(item);
+                out += String(val);
+              }
+              if (sep === ",") {
+                const pad = 10 - (out.length % 10);
+                out += " ".repeat(pad);
+                trailingSep = true;
+              } else if (sep === ";") {
+                trailingSep = true;
+              } else {
+                trailingSep = false;
+              }
+              cur = "";
+            };
+
+            for (let i = 0; i < rest.length; i++) {
+              const ch = rest[i];
+              if (ch === '"') inStr = !inStr;
+              else if (!inStr) {
+                if (ch === "(") depth++;
+                else if (ch === ")") depth--;
+                else if ((ch === ";" || ch === ",") && depth === 0) {
+                  flushItem(ch);
+                  continue;
+                }
+              }
+              cur += ch;
+            }
+            if (cur.trim().length > 0) flushItem(null);
+
+            if (trailingSep) this.term.print(out);
+            else this.term.println(out);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "INPUT") {
+            let promptText = "";
+            let varListStr = rest;
+            if (rest.startsWith('"')) {
+              const endQ = rest.indexOf('"', 1);
+              if (endQ !== -1) {
+                promptText = rest.slice(1, endQ);
+                varListStr = rest.slice(endQ + 1).replace(/^[;,]\s*/, "");
+              }
+            }
+            if (promptText) this.term.print(promptText);
+            const targetVars = this.splitArgs(varListStr);
+            const userReply = await new Promise((resolve) => {
+              this.waitingForInput = resolve;
+              document.getElementById("cli-input").focus();
+            });
+            const replies = userReply.split(",");
+            targetVars.forEach((vName, idx) => {
+              const rawVal = (replies[idx] !== undefined ? replies[idx] : "").trim();
+              const cleanName = vName.toUpperCase();
+              if (cleanName.endsWith("$")) {
+                this.strVars[cleanName] = rawVal.replace(/^"|"$/g, "");
+              } else {
+                this.vars[cleanName] = parseFloat(rawVal) || 0;
+              }
+            });
+            return { type: "NEXT_STMT" };
+          }
+
+          /* --- CONTROL FLOW (CLASSIC & TURBO-BASIC XL STRUCTURED) --- */
+          if (cmd === "GOTO") {
+            const target = Math.floor(Number(this.evalExpr(rest)));
+            return { type: "GOTO_LINE", line: target };
+          }
+
+          if (cmd === "GOSUB") {
+            const target = Math.floor(Number(this.evalExpr(rest)));
+            this.gosubStack.push({ lineIdx, stmtIdx: stmtIdx + 1 });
+            return { type: "GOTO_LINE", line: target };
+          }
+
+          if (cmd === "RETURN") {
+            const ret = this.gosubStack.pop();
+            if (!ret) throw new Error("RETURN WITHOUT GOSUB");
+            return { type: "JUMP_POS", lineIdx: ret.lineIdx, stmtIdx: ret.stmtIdx };
+          }
+
+          if (cmd === "IF") {
+            // Find THEN outside quotes
+            let thenIdx = -1;
+            let inStr = false;
+            for (let i = 0; i < rest.length - 3; i++) {
+              if (rest[i] === '"') inStr = !inStr;
+              if (!inStr && rest.slice(i, i + 4).toUpperCase() === "THEN" && (i === 0 || /\s/.test(rest[i - 1]))) {
+                thenIdx = i;
+                break;
+              }
+            }
+
+            // Turbo-BASIC XL multi-line IF <cond> (without THEN) ... ELSE ... ENDIF
+            if (thenIdx === -1) {
+              const condVal = Boolean(this.evalExpr(rest));
+              if (condVal) {
+                return { type: "NEXT_STMT" };
+              } else {
+                const target = this.findMatchingBlockEnd(sortedLines, lineIdx, stmtIdx, "IF", "ENDIF", "ELSE");
+                return { type: "JUMP_POS", lineIdx: target.lineIdx, stmtIdx: target.stmtIdx + 1 };
+              }
+            }
+
+            // Single-line IF <cond> THEN <action> [ELSE <elseAction>]
+            const condExpr = rest.slice(0, thenIdx).trim();
+            const afterThen = rest.slice(thenIdx + 4).trim();
+            const condVal = Boolean(this.evalExpr(condExpr));
+
+            // Check for inline ELSE
+            let elseIdx = -1;
+            inStr = false;
+            for (let i = 0; i < afterThen.length - 3; i++) {
+              if (afterThen[i] === '"') inStr = !inStr;
+              if (!inStr && afterThen.slice(i, i + 4).toUpperCase() === "ELSE" && /\s/.test(afterThen[i - 1])) {
+                elseIdx = i;
+                break;
+              }
+            }
+
+            const chosenBranch = condVal
+              ? (elseIdx !== -1 ? afterThen.slice(0, elseIdx).trim() : afterThen)
+              : (elseIdx !== -1 ? afterThen.slice(elseIdx + 4).trim() : "");
+
+            if (!chosenBranch) return { type: "SKIP_LINE" };
+            if (/^\d+$/.test(chosenBranch)) {
+              return { type: "GOTO_LINE", line: parseInt(chosenBranch, 10) };
+            }
+            return await this.executeStatement(chosenBranch, sortedLines, lineIdx, stmtIdx);
+          }
+
+          if (cmd === "ELSE") {
+            // Reached ELSE after executing true branch of multi-line IF -> skip to ENDIF
+            const endTarget = this.findMatchingBlockEnd(sortedLines, lineIdx, stmtIdx, "IF", "ENDIF");
+            return { type: "JUMP_POS", lineIdx: endTarget.lineIdx, stmtIdx: endTarget.stmtIdx + 1 };
+          }
+
+          if (cmd === "ENDIF") {
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "FOR") {
+            const eqIdx = rest.indexOf("=");
+            const varName = rest.slice(0, eqIdx).trim().toUpperCase();
+            const rhs = rest.slice(eqIdx + 1);
+            const toMatch = rhs.match(/\bTO\b/i);
+            const startExpr = rhs.slice(0, toMatch.index).trim();
+            const afterTo = rhs.slice(toMatch.index + 2).trim();
+            const stepMatch = afterTo.match(/\bSTEP\b/i);
+            const endExpr = stepMatch ? afterTo.slice(0, stepMatch.index).trim() : afterTo;
+            const stepExpr = stepMatch ? afterTo.slice(stepMatch.index + 4).trim() : "1";
+
+            this.vars[varName] = Number(this.evalExpr(startExpr));
+            const limit = Number(this.evalExpr(endExpr));
+            const step = Number(this.evalExpr(stepExpr));
+
+            this.forStack.push({
+              varName,
+              limit,
+              step,
+              loopLineIdx: lineIdx,
+              loopStmtIdx: stmtIdx + 1
+            });
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "NEXT") {
+            if (this.forStack.length === 0) throw new Error("NEXT WITHOUT FOR");
+            const top = this.forStack[this.forStack.length - 1];
+            this.vars[top.varName] += top.step;
+            const done = top.step >= 0 ? this.vars[top.varName] > top.limit : this.vars[top.varName] < top.limit;
+            if (!done) {
+              return { type: "JUMP_POS", lineIdx: top.loopLineIdx, stmtIdx: top.loopStmtIdx };
+            }
+            this.forStack.pop();
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "REPEAT") {
+            this.repeatStack.push({ loopLineIdx: lineIdx, loopStmtIdx: stmtIdx + 1 });
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "UNTIL") {
+            if (this.repeatStack.length === 0) throw new Error("UNTIL WITHOUT REPEAT");
+            const top = this.repeatStack[this.repeatStack.length - 1];
+            const cond = Boolean(this.evalExpr(rest));
+            if (!cond) {
+              return { type: "JUMP_POS", lineIdx: top.loopLineIdx, stmtIdx: top.loopStmtIdx };
+            }
+            this.repeatStack.pop();
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "WHILE") {
+            const cond = Boolean(this.evalExpr(rest));
+            if (cond) {
+              this.whileStack.push({ whileLineIdx: lineIdx, whileStmtIdx: stmtIdx });
+              return { type: "NEXT_STMT" };
+            } else {
+              const wendTarget = this.findMatchingBlockEnd(sortedLines, lineIdx, stmtIdx, "WHILE", "WEND");
+              return { type: "JUMP_POS", lineIdx: wendTarget.lineIdx, stmtIdx: wendTarget.stmtIdx + 1 };
+            }
+          }
+
+          if (cmd === "WEND") {
+            if (this.whileStack.length === 0) throw new Error("WEND WITHOUT WHILE");
+            const top = this.whileStack.pop();
+            return { type: "JUMP_POS", lineIdx: top.whileLineIdx, stmtIdx: top.whileStmtIdx };
+          }
+
+          if (cmd === "DO") {
+            this.doStack.push({ doLineIdx: lineIdx, doStmtIdx: stmtIdx + 1 });
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "LOOP") {
+            if (this.doStack.length === 0) throw new Error("LOOP WITHOUT DO");
+            const top = this.doStack[this.doStack.length - 1];
+            return { type: "JUMP_POS", lineIdx: top.doLineIdx, stmtIdx: top.doStmtIdx };
+          }
+
+          if (cmd === "EXIT") {
+            if (this.doStack.length > 0) {
+              this.doStack.pop();
+              const loopEnd = this.findMatchingBlockEnd(sortedLines, lineIdx, stmtIdx, "DO", "LOOP");
+              return { type: "JUMP_POS", lineIdx: loopEnd.lineIdx, stmtIdx: loopEnd.stmtIdx + 1 };
+            }
+            throw new Error("EXIT OUTSIDE LOOP");
+          }
+
+          /* --- TURBO-BASIC XL PROCEDURES (PROC / EXEC / ENDPROC) --- */
+          if (cmd === "PROC") {
+            // Skip over procedure definition during normal sequential flow
+            const endProc = this.findMatchingBlockEnd(sortedLines, lineIdx, stmtIdx, "PROC", "ENDPROC");
+            return { type: "JUMP_POS", lineIdx: endProc.lineIdx, stmtIdx: endProc.stmtIdx + 1 };
+          }
+
+          if (cmd === "EXEC") {
+            const procName = rest.toUpperCase();
+            const target = this.procs[procName];
+            if (!target) throw new Error(`PROC NOT FOUND: ${procName}`);
+            this.procStack.push({ lineIdx, stmtIdx: stmtIdx + 1 });
+            return { type: "JUMP_POS", lineIdx: target.lineIdx, stmtIdx: target.stmtIdx + 1 };
+          }
+
+          if (cmd === "ENDPROC") {
+            const ret = this.procStack.pop();
+            if (!ret) throw new Error("ENDPROC WITHOUT EXEC");
+            return { type: "JUMP_POS", lineIdx: ret.lineIdx, stmtIdx: ret.stmtIdx };
+          }
+
+          /* --- DATA / READ / RESTORE --- */
+          if (cmd === "DATA") {
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "READ") {
+            const vars = this.splitArgs(rest);
+            for (const v of vars) {
+              if (this.dataPtr >= this.dataItems.length) throw new Error("OUT OF DATA");
+              const val = this.dataItems[this.dataPtr++];
+              const clean = v.toUpperCase();
+              if (clean.endsWith("$")) this.strVars[clean] = String(val);
+              else this.vars[clean] = Number(val) || 0;
+            }
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "RESTORE") {
+            this.dataPtr = 0;
+            return { type: "NEXT_STMT" };
+          }
+
+          /* --- GRAPHICS & SOUND COMMANDS --- */
+          if (cmd === "GRAPHICS" || cmd === "GR.") {
+            const m = Math.floor(Number(this.evalExpr(rest)));
+            this.gfx.setGraphics(m);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "SETCOLOR") {
+            const [reg, hue, lum] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.gfx.setColor(reg, hue, lum);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "COLOR") {
+            const c = Number(this.evalExpr(rest));
+            this.gfx.setPen(c);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "PLOT") {
+            const [x, y] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.gfx.plot(x, y);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "DRAWTO") {
+            const [x, y] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.gfx.drawTo(x, y);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "CIRCLE") {
+            const [x, y, r] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.gfx.circle(x, y, r);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "PAINT") {
+            const [x, y] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.gfx.paint(x, y);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "TEXT") {
+            const args = this.splitArgs(rest);
+            const x = Number(this.evalExpr(args[0]));
+            const y = Number(this.evalExpr(args[1]));
+            const str = this.evalExpr(args[2]);
+            this.gfx.drawText(x, y, str);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "SOUND") {
+            const [v, p, d, vol] = this.splitArgs(rest).map((a) => Number(this.evalExpr(a)));
+            this.pokey.sound(v, p, d, vol);
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "PAUSE") {
+            const jiffies = Math.max(0, Number(this.evalExpr(rest)));
+            // 1 jiffy = 20ms (PAL 50Hz Atari vertical blank)
+            await new Promise((r) => setTimeout(r, jiffies * 20));
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "POKE") {
+            const [addr, val] = this.splitArgs(rest).map((a) => Math.floor(Number(this.evalExpr(a))));
+            this.ram[addr & 0xFFFF] = val & 0xFF;
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "DPOKE") {
+            const [addr, val] = this.splitArgs(rest).map((a) => Math.floor(Number(this.evalExpr(a))));
+            this.ram[addr & 0xFFFF] = val & 0xFF;
+            this.ram[(addr + 1) & 0xFFFF] = (val >> 8) & 0xFF;
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "DIM") {
+            const decls = this.splitArgs(rest);
+            for (const d of decls) {
+              const m = d.match(/^([A-Za-z0-9_$]+)\(([^)]+)\)$/);
+              if (m) {
+                const name = m[1].toUpperCase();
+                const dims = this.splitArgs(m[2]).map((x) => Math.floor(Number(this.evalExpr(x))) + 1);
+                if (name.endsWith("$")) {
+                  this.strVars[name] = "";
+                } else if (dims.length === 1) {
+                  this.arrays[name] = { rows: dims[0], cols: 1, data: new Float64Array(dims[0]) };
+                } else if (dims.length === 2) {
+                  this.arrays[name] = { rows: dims[0], cols: dims[1], data: new Float64Array(dims[0] * dims[1]) };
+                }
+              }
+            }
+            return { type: "NEXT_STMT" };
+          }
+
+          if (cmd === "END" || cmd === "STOP") {
+            return { type: "STOP", msg: cmd === "STOP" ? `STOPPED AT LINE ${this.currentLine}` : "READY" };
+          }
+
+          /* --- IMPLICIT OR EXPLICIT LET ASSIGNMENT --- */
+          const assignStmt = cmd === "LET" ? rest : stmt;
+          const eqPos = assignStmt.indexOf("=");
+          if (eqPos !== -1) {
+            const lhs = assignStmt.slice(0, eqPos).trim().toUpperCase();
+            const rhs = assignStmt.slice(eqPos + 1).trim();
+            const val = this.evalExpr(rhs);
+
+            const arrMatch = lhs.match(/^([A-Za-z0-9_$]+)\(([^)]+)\)$/);
+            if (arrMatch) {
+              const name = arrMatch[1];
+              const indices = this.splitArgs(arrMatch[2]).map((x) => Math.floor(Number(this.evalExpr(x))));
+              if (name.endsWith("$")) {
+                // String slice assignment
+                const cur = String(this.strVars[name] || "");
+                const start = Math.max(1, indices[0]) - 1;
+                this.strVars[name] = cur.slice(0, start) + String(val);
+              } else {
+                this._setArray(name, indices, Number(val) || 0);
+              }
+            } else if (lhs.endsWith("$")) {
+              this.strVars[lhs] = String(val);
+            } else {
+              this.vars[lhs] = Number(val) || 0;
+            }
+            return { type: "NEXT_STMT" };
+          }
+
+          throw new Error(`UNKNOWN COMMAND: ${cmd}`);
+        }
+      }
+
+      /* ======================================================================
+         5. TERMINAL UI CONTROLLER & PRESET HAPPY COMPUTER 12/85 PROGRAMS
+         ====================================================================== */
+      class TerminalUI {
+        constructor(outputEl) {
+          this.el = outputEl;
+        }
+        clear() {
+          this.el.innerHTML = "";
+        }
+        println(text, className = "") {
+          const div = document.createElement("div");
+          if (className) div.className = className;
+          div.textContent = text === "" ? "\u00A0" : text;
+          this.el.appendChild(div);
+          this.el.scrollTop = this.el.scrollHeight;
+        }
+        print(text) {
+          let last = this.el.lastElementChild;
+          if (!last || last.dataset.complete === "1") {
+            last = document.createElement("div");
+            this.el.appendChild(last);
+          }
+          last.textContent += text;
+          this.el.scrollTop = this.el.scrollHeight;
+        }
+      }
+
+      const PRESET_PROGRAMS = {
+        mandala: [
+          '10 REM *** TURBO-BASIC XL MANDALA ***',
+          '20 REM HAPPY COMPUTER 12/1985 DEMO',
+          '30 GRAPHICS 7:SETCOLOR 2,8,2',
+          '40 SETCOLOR 0,2,10:SETCOLOR 1,12,12:SETCOLOR 3,4,10',
+          '50 R=44:C=1',
+          '60 REPEAT',
+          '70   COLOR C:EXEC DRAW_RING',
+          '80   R=R-6:C=C+1',
+          '90   IF C>3 THEN C=1',
+          '100 UNTIL R<8',
+          '110 COLOR 2:PAINT 80,48',
+          '120 COLOR 1:TEXT 16,4,"TURBO-BASIC XL 1.5"',
+          '130 END',
+          '200 PROC DRAW_RING',
+          '210   CIRCLE 80,48,R',
+          '220   A=0',
+          '230   WHILE A<6.28',
+          '240     PX=80+COS(A)*R:PY=48+SIN(A)*R',
+          '250     CIRCLE PX,PY,4',
+          '260     A=A+0.785',
+          '270   WEND',
+          '280 ENDPROC'
+        ],
+        sierpinski: [
+          '10 REM *** GRAPHICS 8 FRACTAL & LISSAJOUS ***',
+          '20 GRAPHICS 8:SETCOLOR 2,7,2:SETCOLOR 1,9,14',
+          '30 COLOR 1:TEXT 48,6,"ATARI 800XL HI-RES 320X192"',
+          '40 X=160:Y=30',
+          '50 FOR I=1 TO 1800',
+          '60   V=INT(RND*3)',
+          '70   IF V=0',
+          '80     X=(X+160)/2:Y=(Y+24)/2',
+          '90   ELSE',
+          '100    IF V=1 THEN X=(X+50)/2:Y=(Y+175)/2',
+          '110    IF V=2 THEN X=(X+270)/2:Y=(Y+175)/2',
+          '120  ENDIF',
+          '130  PLOT X,Y',
+          '140 NEXT I',
+          '150 TEXT 76,180,"HAPPY COMPUTER 12/85"',
+          '160 END'
+        ],
+        pokey: [
+          '10 REM *** ATARI POKEY 4-VOICE SYNTH ***',
+          '20 GRAPHICS 8:SETCOLOR 2,0,2:SETCOLOR 1,14,12',
+          '30 COLOR 1:TEXT 56,20,"POKEY 4-CHANNEL AUDIO DEMO"',
+          '40 CIRCLE 160,96,55:CIRCLE 160,96,35',
+          '50 FOR N=1 TO 12',
+          '60   READ P1,P2',
+          '70   SOUND 0,P1,10,10',
+          '80   SOUND 1,P2,10,8',
+          '90   TEXT 92,92,"NOTE: "+STR$(N)+"  "',
+          '100  PAUSE 8',
+          '110 NEXT N',
+          '120 SOUND 0,0,0,0:SOUND 1,0,0,0',
+          '130 TEXT 96,162,"SEQUENCE COMPLETE"',
+          '140 END',
+          '200 DATA 121,243,108,217,96,193,91,182',
+          '210 DATA 81,162,72,144,64,128,60,121',
+          '220 DATA 72,144,81,162,96,193,121,243'
+        ],
+        checksummer: [
+          '10 REM *** HAPPY COMPUTER 12/85 CHECKSUMMER ***',
+          '20 CLS:PRINT "HAPPY COMPUTER HEX CHECKSUMMER"',
+          '30 PRINT "--------------------------------"',
+          '40 FOR ROW=0 TO 3',
+          '50   ADDR=8192+ROW*16',
+          '60   CHK=(ADDR MOD 256)',
+          '70   LINE$=HEX$(ADDR)+": "',
+          '80   FOR B=1 TO 8',
+          '90     READ BYTE',
+          '100    CHK=(CHK+BYTE+B) MOD 256',
+          '110    H$=HEX$(BYTE)',
+          '120    IF LEN(H$)<2 THEN H$="0"+H$',
+          '130    LINE$=LINE$+H$+" "',
+          '140  NEXT B',
+          '150  PRINT LINE$;": ";CHK',
+          '160 NEXT ROW',
+          '170 END',
+          '200 DATA 76,32,16,169,0,141,0,212',
+          '210 DATA 162,16,189,0,32,157,0,48',
+          '220 DATA 202,208,247,96,32,69,18,165',
+          '230 DATA 128,201,13,240,8,32,136,17'
+        ]
+      };
+
+      /* ======================================================================
+         6. BOOTSTRAP & EVENT WIRING
+         ====================================================================== */
+      const termUI = new TerminalUI(document.getElementById("terminal-output"));
+      const atariGfx = new AtariGraphics(document.getElementById("atari-canvas"));
+      const pokeyAudio = new PokeyAudio();
+      const interpreter = new TurboBasicXL(termUI, atariGfx, pokeyAudio);
+
+      const cliInput = document.getElementById("cli-input");
+      const cmdHistory = [];
+      let historyIdx = -1;
+
+      interpreter.bootBanner();
+
+      async function submitCommand() {
+        const val = cliInput.value;
+        cliInput.value = "";
+        if (val.trim()) {
+          cmdHistory.push(val);
+          historyIdx = cmdHistory.length;
+        }
+        await interpreter.processInputLine(val);
+      }
+
+      document.getElementById("btn-enter").addEventListener("click", submitCommand);
+
+      cliInput.addEventListener("keydown", async (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          await submitCommand();
+        } else if (e.key === "Escape") {
+          interpreter.breakRequested = true;
+        } else if (e.key === "ArrowUp") {
+          if (historyIdx > 0) {
+            historyIdx--;
+            cliInput.value = cmdHistory[historyIdx];
+          }
+        } else if (e.key === "ArrowDown") {
+          if (historyIdx < cmdHistory.length - 1) {
+            historyIdx++;
+            cliInput.value = cmdHistory[historyIdx];
+          } else {
+            historyIdx = cmdHistory.length;
+            cliInput.value = "";
+          }
+        }
+      });
+
+      // Global Escape key triggers Atari BREAK
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && interpreter.running) {
+          interpreter.breakRequested = true;
+        }
+      });
+
+      document.getElementById("btn-break").addEventListener("click", () => {
+        if (interpreter.running) {
+          interpreter.breakRequested = true;
+          showToast("BREAK signal sent to Turbo-BASIC XL");
+        } else {
+          termUI.println("BREAK", "line-err");
+          termUI.println("READY", "line-sys");
+        }
+      });
+
+      // Quick Keyword Toolbar Buttons
+      document.querySelectorAll(".key-btn[data-cmd]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const cmd = btn.getAttribute("data-cmd");
+          const autoExec = btn.getAttribute("data-exec") === "true";
+          if (autoExec) {
+            if (interpreter.running) interpreter.breakRequested = true;
+            cliInput.value = cmd;
+            await submitCommand();
+          } else {
+            cliInput.value += cmd;
+            cliInput.focus();
+          }
+        });
+      });
+
+      // Preset Demo Loader
+      document.getElementById("preset-selector").addEventListener("change", async (e) => {
+        const key = e.target.value;
+        if (!key || !PRESET_PROGRAMS[key]) return;
+        e.target.value = "";
+
+        if (interpreter.running) {
+          interpreter.breakRequested = true;
+          await new Promise((r) => setTimeout(r, 30));
+        }
+
+        interpreter.program.clear();
+        for (const line of PRESET_PROGRAMS[key]) {
+          const m = line.match(/^(\d+)\s+(.*)$/);
+          if (m) interpreter.program.set(parseInt(m[1], 10), m[2]);
+        }
+        interpreter.updateMemoryDisplay();
+        termUI.clear();
+        termUI.println(`LOADED DEMO: ${key.toUpperCase()}`, "line-ok");
+        await interpreter.executeDirectLine("LIST");
+        await interpreter.runProgram();
+      });
+
+      // Speed, View Mode & CRT Scanlines Toggles
+      document.getElementById("speed-select").addEventListener("change", (e) => {
+        interpreter.speedMode = e.target.value;
+      });
+
+      document.getElementById("view-select").addEventListener("change", (e) => {
+        const ws = document.getElementById("workspace");
+        ws.classList.remove("view-terminal", "view-graphics");
+        if (e.target.value === "terminal") ws.classList.add("view-terminal");
+        if (e.target.value === "graphics") ws.classList.add("view-graphics");
+      });
+
+      document.getElementById("chk-scanlines").addEventListener("change", (e) => {
+        document.getElementById("crt-term").classList.toggle("crt-scanlines", e.target.checked);
+        document.getElementById("crt-gfx").classList.toggle("crt-scanlines", e.target.checked);
+      });
+
+      // Focus terminal input when clicking terminal screen
+      document.getElementById("terminal-output").addEventListener("click", () => {
+        if (!window.getSelection().toString()) cliInput.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
+```
